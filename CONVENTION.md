@@ -1,0 +1,65 @@
+# Conventions
+
+Rules for everyone who changes this repo, human or agent. Workflow, issues and PRs are in [CONTRIBUTION.md](CONTRIBUTION.md). Product scope is in [docs/ideas/1-overview-ideas.md](docs/ideas/1-overview-ideas.md).
+
+## Agent rules
+
+- Do not add credits, promotion or sources: no "Co-Authored-By" lines, no "Generated with ..." footers, no tool or vendor names, and no links in commits, PRs, issues, code comments or docs unless the link is needed to understand the change.
+- Write only what the reader needs. No filler, no restating the diff.
+- Never run `git push`, merge, or open a PR against `main` unless the owner asks for it explicitly for that task.
+- Never commit secrets (`.env`, API keys, tokens, credentials).
+- Never force-push, rewrite shared history, or delete protected branches.
+
+## Principles
+
+- **Smallest complete change.** No features, options or abstractions nobody asked for. Delete before adding.
+- **Test first (TDD).** Write a failing test, make it pass, then clean up. A bug fix starts with a test that reproduces it.
+- **One concern per change.** One issue, one branch, one PR.
+- **Trust boundaries are strict.** Validate and escape all input from users, forms, scrapers and external pages. The server is the authority. The browser only helps.
+- **Privacy by default.** Store only the email and what users create. Never log emails, tokens or comment text.
+- **Least privilege.** Tokens and bindings get only the access they need. Secrets live in the platform's secret store, never in the repo.
+- **Make illegal states impossible.** Prefer database constraints (unique, foreign key, check) over application checks for rules like one rating per student per course-and-professor pairing.
+- **Budget the free tier.** Every feature states how many dynamic requests and D1 writes it costs. Prefer static or client-side work. See [docs/ideas/2-free-stack.md](docs/ideas/2-free-stack.md).
+- **Accessible and fast UI.** Keyboard operable, readable contrast, semantic HTML, small assets, no heavy client libraries.
+- **Record decisions.** A decision that is hard to reverse (schema, auth, data flow) gets a short note in `docs/decisions/`: context, decision, consequences.
+
+## Best practices
+
+**Code**
+- Names say what a thing is or does. Functions are short and do one thing. Comments explain why, never what.
+- Handle errors where they can be handled. Never swallow them silently. User-facing errors are clear and contain no internals.
+- No dead code, commented-out code, or TODOs without an issue number.
+- Dependencies: add one only when a few lines of code won't do. Pin versions. Review the license and maintenance status. Remove unused ones.
+
+**Data**
+- Schema changes are versioned migrations, reviewed like code. Each migration is safe to run once and is tested on a copy of the data.
+- Never edit an applied migration. Add a new one.
+- Scraped and imported data is validated and written idempotently, so rerunning a job never duplicates rows.
+
+**Testing**
+- Test behavior, not implementation. Unit tests for logic (collision rules, rating bands, graduation rules), integration tests for database constraints and endpoints, end-to-end tests for core flows (sign in, build a timetable, save).
+- Tests are deterministic. No real network, clock or randomness without control.
+- CI must pass before merge. A flaky test is fixed or removed, never retried until green.
+
+**Git**
+- Commits follow [Conventional Commits](https://www.conventionalcommits.org): `type(scope): imperative summary`, where type is `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `perf` or `ci`. Breaking changes are marked `!`.
+- Small, reviewable PRs. Squash-merge into `develop` so history stays linear and readable.
+- Branch names: `type/issue-number-short-slug`, for example `feat/12-timetable-collision-check`.
+
+**Security**
+- OAuth: verify the ID token signature, audience, expiry and the ICU domain on the server.
+- Cookies: `HttpOnly`, `Secure`, `SameSite=Lax` or stricter. CSRF protection on every state-changing request.
+- Escape output by default. Set a strict Content-Security-Policy.
+- Rate-limit write endpoints.
+- Review dependencies and secrets at each release.
+
+**Operations**
+- Every deploy is reproducible from the repo.
+- Monitor quota usage (requests, D1 reads and writes) and set alerts well below the limits.
+- Take and test backups. A backup that has not been restored once is not a backup.
+
+## To define (through brainstorming)
+
+- Coding style (language settings, lint and format rules)
+- Folder structure
+- System design (modules, data model, request flow)

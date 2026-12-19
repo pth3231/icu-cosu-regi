@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-label="Placeholder: Timetable builder">
+  <rect width="960" height="540" fill="#f5f5f4"/>
+  <rect x="24" y="24" width="912" height="492" rx="12" fill="none" stroke="#a8a29e" stroke-width="2" stroke-dasharray="10 8"/>
+  <text x="480" y="270" text-anchor="middle" font-family="system-ui, sans-serif" font-size="32" fill="#57534e">Timetable builder</text>
+  <text x="480" y="312" text-anchor="middle" font-family="system-ui, sans-serif" font-size="20" fill="#78716c">Screenshot placeholder</text>
+</svg>

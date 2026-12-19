@@ -1,0 +1,14 @@
+{
+  "name": "icu-cosu-regi",
+  "main": "src/index.tsx",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "icu-cosu-regi",
+      "database_id": "REPLACE_WITH_REAL_ID_BEFORE_DEPLOY",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

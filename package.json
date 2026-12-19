@@ -1,0 +1,30 @@
+{
+  "name": "icu-cosu-regi",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm run build && wrangler dev",
+    "build": "npm run build:css && npm run build:js && npm run build:vendor",
+    "build:css": "tailwindcss -i src/client/styles.css -o public/app.css --minify",
+    "build:js": "esbuild src/client/main.ts --bundle --minify --outfile=public/app.js",
+    "build:vendor": "mkdir -p public/vendor && cp node_modules/htmx.org/dist/htmx.min.js public/vendor/htmx.min.js",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "hono": "^5.0.3",
+    "htmx.org": "^2.0.11",
+    "sortablejs": "^1.15.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@tailwindcss/cli": "^4.3.5",
+    "@types/sortablejs": "^1.15.9",
+    "esbuild": "^0.28.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.0"
+  }
+}

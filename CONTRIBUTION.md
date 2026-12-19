@@ -1,0 +1,63 @@
+# Contributing
+
+Rules for code and style are in [CONVENTION.md](CONVENTION.md).
+
+## Branches
+
+| Branch | Purpose | Rules |
+|---|---|---|
+| `main` | Released code. The default branch | Pull request only. Owner approval. No force push. No deletion |
+| `develop` | Integration | Pull request only. Review required (0 approvals while one person maintains the project). No force push. No deletion |
+| `type/issue-number-short-slug` | Work in progress, branched from `develop` | Short-lived. Delete after merge |
+
+The rules are stored in `.github/rulesets/` and applied with the commands in the section "Applying the branch rules" below.
+
+## Workflow
+
+1. Open or pick an issue. Every change starts with an issue.
+2. Branch from `develop`.
+3. Write a failing test, make it pass, then clean up.
+4. Open a PR into `develop` using the PR template. Squash-merge once checks pass and the review is done.
+5. To release, open a PR from `develop` into `main`. Its description lists every included issue as `Closes #N`, one per line. Merge with a merge commit.
+
+### Why issues close on release
+
+GitHub closes an issue automatically only when the PR that says `Closes #N` merges into the default branch (`main`). Feature PRs go into `develop`, so they use `Refs #N`. The release PR carries the `Closes #N` lines, and the issues close when it merges into `main`. Check on the first release that this worked.
+
+## Issues
+
+Create issues from the templates in `.github/ISSUE_TEMPLATE/`. Blank issues are disabled.
+
+- **Title:** imperative, specific, no prefix. For example, "Reject overlapping classes when saving a timetable".
+- **Type labels:** `bug`, `feature`, `task`.
+- **Milestone:** one per roadmap item in the overview (1 Auth, 2 Timetable, 3 Admin, 4 Graduation check, 5 Course changes, 6 Ratings).
+- Every issue has acceptance criteria that can be tested.
+- Features and tasks state their free-tier cost (dynamic requests, D1 writes) or "none".
+
+| Template | Required sections |
+|---|---|
+| Feature | Problem, proposed behavior, acceptance criteria, free-tier cost, out of scope |
+| Bug | What happened, expected behavior, steps to reproduce, environment |
+| Task | Goal, acceptance criteria, notes |
+
+## Pull requests
+
+Use the template in `.github/pull_request_template.md`.
+
+- **Title:** a Conventional Commit, for example `feat(timetable): reject overlapping classes`. It becomes the squash commit message.
+- **Body:** summary (why), linked issue, what changed, how it was tested, screenshots for UI changes, and the checklist.
+- Keep it small enough to review in one sitting. Split larger work.
+- No credits, promotional text or tool names, in line with the agent rules in CONVENTION.md.
+
+## Applying the branch rules
+
+Needs a GitHub repository with `main` as the default branch. Rulesets on private repositories need a paid GitHub plan, so on the free plan the repository has to be public.
+
+```sh
+gh api repos/OWNER/REPO/rulesets --method POST --input .github/rulesets/main.json
+gh api repos/OWNER/REPO/rulesets --method POST --input .github/rulesets/develop.json
+```
+
+## Security
+
+Never commit `.env` files, API keys or other sensitive information. If a secret is committed, revoke it first, then clean the history.
