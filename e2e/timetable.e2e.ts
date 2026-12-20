@@ -291,7 +291,7 @@ test.describe("timetable page: slot-first mode", () => {
     await showPlan(page, info);
     await cellButton(page, day, period).click();
     const chip = page.locator("#tt-slotchip");
-    await expect(chip).toHaveText(`${formatPeriod(day, period)} ×`);
+    await expect(chip).toHaveText(formatPeriod(day, period));
     await expect(page.locator("#tt-count")).toContainText(
       `${fit} ${fit === 1 ? "course fits" : "courses fit"} this time`,
     );
@@ -740,5 +740,36 @@ test.describe("timetable page: plans, draft and account", () => {
         .map((el) => el.textContent),
     );
     expect(small).toEqual([]);
+  });
+});
+
+test.describe("timetable page: empty and error states", () => {
+  test("says so when the course list cannot be loaded", async ({ page }) => {
+    await page.route("**/catalog/index.json", (r) => r.abort());
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-error")).toContainText("could not be loaded");
+    await expect(page.locator("#tt-error")).toBeVisible();
+  });
+
+  test("says so when a term's file fails, and when no list is published", async ({ page }) => {
+    await page.route(/\/catalog\/\d{4}[SAW]\.json$/, (r) => r.fulfill({ status: 500, body: "" }));
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-error")).toContainText("could not be loaded");
+
+    const empty = await page.context().newPage();
+    await empty.route("**/catalog/index.json", (r) => r.fulfill({ json: { terms: [] } }));
+    await empty.goto("/timetable");
+    await expect(empty.locator("#tt-count")).toHaveText("No course list has been published yet.");
+    await empty.close();
+  });
+
+  test("a search with no match says so and the plan area explains what to do", async ({ page }) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    await page.getByLabel("Search courses").fill("zzzz-nothing");
+    await expect(page.locator("#tt-count")).toHaveText("No courses match.");
+    await expect(page.locator("#tt-summary")).toContainText(
+      "No courses yet. Add one from the list.",
+    );
   });
 });
