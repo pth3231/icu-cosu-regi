@@ -1,0 +1,659 @@
+import { type Catalog, type Course, validateCatalog } from "../timetable/catalog";
+import { searchCourses } from "../timetable/filter";
+import { blocksOf, gridShape, periodRows, refusalMessage } from "../timetable/grid";
+import { canAdd, totalCredits } from "../timetable/plan";
+import { type Day, type Range, slotRange } from "../timetable/schedule";
+import { type Conflict, displayName, edit, getPlan, setActive } from "../timetable/store";
+import {
+  currentTerm,
+  formatPeriod,
+  formatSlot,
+  formatSlots,
+  sortTerms,
+  termLabel,
+} from "../timetable/terms";
+import { makeDraggable } from "./drag";
+import * as plans from "./plans";
+
+const PAGE = 40;
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const root = $("timetable");
+
+const state = {
+  terms: [] as string[],
+  term: "",
+  catalogs: new Map<string, Catalog>(),
+  text: "",
+  lang: "" as "" | "E" | "J",
+  shown: PAGE,
+  slot: null as { day: Day; period: number } | null,
+};
+
+const PX_MIN = 0.6; // a 75 minute block stays 45px tall, the smallest comfortable tap target
+const PX_MAX = 1.3;
+let lastGrid = { key: "", ids: new Set<string>() }; // what the grid showed last, to animate only what is new
+let px = 0.75; // pixels per minute on the grid, fitted to the space by renderPlan
+let dragging = false;
+const HEAD = 36; // height of the day header row, px
+const cellRange = (s: { day: Day; period: number }): Range =>
+  slotRange({ day: s.day, period: s.period, super: false });
+const DAY_LABEL: Record<Day, string> = {
+  M: "Mon",
+  TU: "Tue",
+  W: "Wed",
+  TH: "Thu",
+  F: "Fri",
+  SA: "Sat",
+};
+
+function fail(message: string) {
+  const box = $("tt-error");
+  box.textContent = message;
+  box.hidden = false;
+}
+
+/** One request per file for the whole visit. The files are static assets, so the browser cache keeps them too. */
+async function loadCatalog(term: string): Promise<Catalog> {
+  const cached = state.catalogs.get(term);
+  if (cached) return cached;
+  const res = await fetch(`/catalog/${term}.json`);
+  if (!res.ok) throw new Error("catalog");
+  const v = validateCatalog(await res.json());
+  if (!v.ok) throw new Error("catalog");
+  state.catalogs.set(term, v.catalog);
+  return v.catalog;
+}
+
+const el = (tag: string, cls = "", text = "") => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+};
+
+function card(c: Course): HTMLLIElement {
+  const li = el("li", "tt-card") as HTMLLIElement;
+  li.dataset.id = c.id;
+  const head = el("p", "tt-card-head");
+  head.appendChild(el("span", "tt-code", c.section ? `${c.code} ${c.section}` : c.code));
+  head.appendChild(el("span", "tt-meta", `${c.creditsCounted ? c.credits : 0} cr`));
+  if (c.lang) head.appendChild(el("span", "tt-meta", { E: "EN", J: "JP", O: "Other" }[c.lang]));
+  li.appendChild(head);
+  li.appendChild(el("p", "tt-title", c.title));
+  const sub = [c.titleJa, c.instructors.join(", ")].filter(Boolean).join(" · ");
+  if (sub) li.appendChild(el("p", "tt-sub", sub));
+  li.appendChild(el("p", "tt-slots", formatSlots(c.slots)));
+  const b = el("button", "btn tt-add") as HTMLButtonElement;
+  b.type = "button";
+  b.dataset.add = c.id;
+  li.appendChild(b);
+  paintButton(li, c);
+  return li;
+}
+
+const slotNo = () => plans.current().active?.slot ?? 1;
+const draft = () => getPlan(plans.current(), state.term, slotNo());
+const planIds = () => draft().courseIds;
+
+const planCourses = (): Course[] => {
+  const catalog = state.catalogs.get(state.term);
+  return planIds().flatMap((id) => catalog?.courses.find((c) => c.id === id) ?? []);
+};
+
+function paintButton(li: HTMLElement, c: Course) {
+  const b = li.querySelector<HTMLButtonElement>("[data-add]");
+  if (!b) return;
+  const inPlan = planIds().includes(c.id);
+  b.textContent = inPlan ? "Remove" : "Add";
+  b.setAttribute("aria-label", `${inPlan ? "Remove" : "Add"} ${c.code}`);
+  b.classList.toggle("btn-quiet", inPlan);
+  b.classList.toggle("btn-primary", !inPlan);
+}
+
+function say(message: string) {
+  const t = $("tt-toast");
+  t.textContent = message;
+  t.hidden = message === "";
+  clearTimeout(toastTimer);
+  if (message) toastTimer = window.setTimeout(() => say(""), 5000);
+}
+let toastTimer = 0;
+
+function renderList() {
+  const catalog = state.catalogs.get(state.term);
+  if (!catalog) return;
+  const slot = state.slot ? cellRange(state.slot) : null;
+  const found = searchCourses(catalog.courses, {
+    text: state.text,
+    lang: state.lang,
+    slot,
+    plan: planCourses(),
+  });
+  const chip = $("tt-slotchip");
+  chip.hidden = !state.slot;
+  if (state.slot) {
+    const name = formatPeriod(state.slot.day, state.slot.period);
+    chip.textContent = name;
+    const x = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    x.setAttribute("viewBox", "0 0 12 12");
+    x.setAttribute("class", "tt-x");
+    x.setAttribute("aria-hidden", "true");
+    x.innerHTML =
+      '<path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
+    chip.appendChild(x);
+    chip.setAttribute("aria-label", `Clear the time filter: ${name}`);
+  }
+  const list = $("tt-list");
+  list.replaceChildren(...found.slice(0, state.shown).map(card));
+  $("tt-more").hidden = found.length <= state.shown;
+  const n = found.length;
+  const what = `${n} ${n === 1 ? "course" : "courses"}`;
+  $("tt-count").textContent =
+    n === 0
+      ? state.slot
+        ? "No course fits this time."
+        : "No courses match."
+      : state.slot
+        ? `${what} fit this time`
+        : what;
+}
+
+/** The grid. While a card is dragged, `ghost` also shows where it would land, in green or red. */
+function renderPlan(ghost?: { course: Course; ok: boolean }) {
+  const plan = planCourses();
+  const blocks = blocksOf(plan);
+  const at = plans.current().active;
+  const key = `${state.term}/${at?.slot ?? 1}`;
+  const ghostBlocks = ghost ? blocksOf([ghost.course]) : [];
+  const shape = gridShape([...blocks, ...ghostBlocks]);
+  const rows = periodRows(shape.end);
+  // Fit the grid to the room it has, so the frame does not scroll. It scrolls inside only on tiny screens.
+  const room = $("tt-gridwrap").clientHeight;
+  px =
+    room > 0
+      ? Math.min(PX_MAX, Math.max(PX_MIN, (room - HEAD - 4) / (shape.end - shape.start)))
+      : 0.75;
+  const n = plan.length;
+  const summary = $("tt-summary");
+  if (n) {
+    const credits = el("span", "tt-credits");
+    credits.appendChild(el("b", "", String(totalCredits(plan))));
+    credits.appendChild(document.createTextNode(" credits"));
+    summary.replaceChildren(
+      document.createTextNode(`${n} ${n === 1 ? "course" : "courses"} `),
+      credits,
+    );
+  } else {
+    summary.textContent = "No courses yet. Add one from the list.";
+  }
+
+  const table = el("table", "tt-grid") as HTMLTableElement;
+  table.appendChild(el("caption", "sr-only", `Weekly timetable, ${termLabel(state.term)}`));
+  const head = el("tr");
+  head.style.height = `${HEAD}px`;
+  head.appendChild(el("td", "tt-corner"));
+  for (const d of shape.days) {
+    const th = el("th", "tt-day", DAY_LABEL[d]);
+    th.setAttribute("scope", "col");
+    head.appendChild(th);
+  }
+  const thead = el("thead");
+  thead.appendChild(head);
+  table.appendChild(thead);
+  const body = el("tbody");
+  for (const row of rows) {
+    const tr = el("tr", row.label === "Lunch" ? "tt-lunch" : "");
+    tr.style.height = `${(row.end - row.start) * px}px`;
+    const th = el("th", "tt-period", row.label === "Lunch" ? "Lunch" : row.label);
+    th.setAttribute("scope", "row");
+    tr.appendChild(th);
+    for (const d of shape.days) {
+      const td = el("td", "tt-cell");
+      if (row.label !== "Lunch") {
+        const period = Number(row.label);
+        const r = cellRange({ day: d, period });
+        const taken = blocks.some((b) => b.day === d && b.start < r.end && r.start < b.end);
+        if (!taken) {
+          const b = el("button", "tt-cell-btn") as HTMLButtonElement;
+          b.type = "button";
+          b.dataset.day = d;
+          b.dataset.period = String(period);
+          b.setAttribute("aria-label", `${formatPeriod(d, period)}: show courses that fit`);
+          td.appendChild(b);
+        }
+      }
+      tr.appendChild(td);
+    }
+    body.appendChild(tr);
+  }
+  table.appendChild(body);
+
+  const layer = el("div", "tt-blocks");
+  layer.style.top = `${HEAD}px`;
+  for (const b of blocks) {
+    const course = plan.find((c) => c.id === b.id) as Course;
+    const btn = el("button", `tt-block tt-block-${course.lang || "O"}`) as HTMLButtonElement;
+    if (lastGrid.key === key && !lastGrid.ids.has(b.id)) btn.classList.add("tt-new");
+    btn.type = "button";
+    btn.dataset.block = b.id;
+    place(btn, b, shape);
+    // The name starts with the visible text (code, and "Super" when shown), as WCAG label-in-name asks.
+    const shownText = b.super ? `${course.code} Super` : course.code;
+    btn.setAttribute("aria-label", `${shownText} ${course.title}, ${DAY_LABEL[b.day]}. Details`);
+    btn.appendChild(el("span", "tt-block-code", course.code));
+    if (b.super) btn.appendChild(el("span", "tt-block-tag", "Super"));
+    layer.appendChild(btn);
+  }
+  for (const b of ghostBlocks) {
+    const g = el(
+      "div",
+      `tt-ghost-slot ${ghost?.ok ? "tt-ghost-ok" : "tt-ghost-bad"}`,
+      ghost?.ok ? "Fits" : "Clash",
+    );
+    place(g, b, shape);
+    layer.appendChild(g);
+  }
+  const inner = el("div", "tt-gridinner");
+  if (lastGrid.key !== key) inner.classList.add("tt-swap");
+  lastGrid = { key, ids: new Set(blocks.map((b) => b.id)) };
+  inner.appendChild(table);
+  inner.appendChild(layer);
+  $("tt-gridwrap").replaceChildren(inner);
+}
+
+function place(
+  node: HTMLElement,
+  b: { day: Day; start: number; end: number },
+  shape: { days: Day[]; start: number },
+) {
+  node.style.top = `${(b.start - shape.start) * px}px`;
+  node.style.height = `${(b.end - b.start) * px}px`;
+  node.style.left = `${(shape.days.indexOf(b.day) / shape.days.length) * 100}%`;
+  node.style.width = `${100 / shape.days.length}%`;
+}
+
+function syncButtons() {
+  const catalog = state.catalogs.get(state.term);
+  for (const li of $("tt-list").querySelectorAll<HTMLElement>("li[data-id]")) {
+    const c = catalog?.courses.find((x) => x.id === li.dataset.id);
+    if (c) paintButton(li, c);
+  }
+}
+
+function pulse(id: string) {
+  for (const b of $("tt-gridwrap").querySelectorAll<HTMLElement>(`[data-block="${id}"]`)) {
+    b.classList.remove("tt-pulse");
+    void b.offsetWidth;
+    b.classList.add("tt-pulse");
+    // One pulse only: the outline must not stay behind.
+    window.setTimeout(() => b.classList.remove("tt-pulse"), 1000);
+  }
+}
+
+const setCourses = (courseIds: string[]) =>
+  plans.change((s) => edit(s, state.term, slotNo(), { courseIds }));
+
+function addCourse(c: Course) {
+  const plan = planCourses();
+  const result = canAdd(plan, c);
+  if (!result.ok) {
+    say(refusalMessage(c, result, plan));
+    for (const id of result.with) pulse(id);
+    return;
+  }
+  setCourses([...planIds(), c.id]);
+  afterChange(`Added ${c.code}.`);
+}
+
+function removeCourse(c: Course) {
+  setCourses(planIds().filter((id) => id !== c.id));
+  afterChange(`Removed ${c.code}.`);
+}
+
+function afterChange(message: string) {
+  say(message);
+  renderPlan();
+  if (state.slot) renderList();
+  syncButtons();
+}
+
+const courseById = (id: string | undefined) =>
+  state.catalogs.get(state.term)?.courses.find((c) => c.id === id);
+
+function openDetail(c: Course) {
+  const dlg = $<HTMLDialogElement>("tt-detail");
+  $("tt-detail-title").textContent = `${c.code}${c.section ? ` ${c.section}` : ""} ${c.title}`;
+  const rows: [string, string][] = [
+    ["Japanese title", c.titleJa],
+    ["Instructors", c.instructors.join(", ")],
+    ["Times", c.slots.map(formatSlot).join(", ")],
+    ["Credits", c.creditsText],
+    ["Room", c.room],
+    ["Mode", c.mode],
+    ["Note", c.note],
+  ];
+  const dl = $("tt-detail-body");
+  dl.replaceChildren();
+  for (const [k, v] of rows) {
+    if (!v) continue;
+    dl.appendChild(el("dt", "", k));
+    dl.appendChild(el("dd", "", v));
+  }
+  dlg.dataset.id = c.id;
+  dlg.showModal();
+}
+
+function renderPlanBar() {
+  const ref = { term: state.term, slot: slotNo() };
+  $("tt-plans").replaceChildren(
+    $("tt-plans").querySelector("legend") as HTMLElement,
+    ...[1, 2, 3].map((n) => {
+      const b = el(
+        "button",
+        "",
+        displayName(n, getPlan(plans.current(), state.term, n).name),
+      ) as HTMLButtonElement;
+      b.type = "button";
+      b.dataset.slot = String(n);
+      b.setAttribute("aria-pressed", String(n === ref.slot));
+      return b;
+    }),
+    (() => {
+      const b = el("button", "tt-more-btn", "Options") as HTMLButtonElement;
+      b.type = "button";
+      b.id = "tt-open-menu";
+      b.setAttribute("aria-label", `Options for ${displayName(ref.slot, draft().name)}`);
+      return b;
+    })(),
+  );
+  const s = plans.status(ref);
+  const line = $("tt-save");
+  line.textContent = s.text;
+  line.dataset.kind = s.kind;
+  $("tt-save-now").hidden = !(s.kind === "dirty" || s.kind === "refused");
+}
+
+/** Everything that depends on which plan is open or what the account sent. */
+function refreshAll() {
+  renderPlanBar();
+  renderPlan();
+  renderList();
+  syncButtons();
+}
+
+function switchSlot(n: number) {
+  plans.change((s) => setActive(s, state.term, n), { quiet: true });
+  state.slot = null;
+  refreshAll();
+}
+
+function openMenu() {
+  const dlg = $<HTMLDialogElement>("tt-menu");
+  $<HTMLInputElement>("tt-name").value = draft().name;
+  $("tt-clear").textContent = "Clear this plan";
+  dlg.showModal();
+}
+
+function ask(c: Conflict): Promise<"mine" | "saved"> {
+  const dlg = $<HTMLDialogElement>("tt-conflict");
+  const mine = getPlan(plans.current(), c.term, c.slot).courseIds.length;
+  const saved = c.server.courseIds.length;
+  $("tt-conflict-text").textContent =
+    `${termLabel(c.term)}, ${displayName(c.slot, c.server.name)}: this device has ${mine} ${mine === 1 ? "course" : "courses"} and your account has ${saved}. Which one should stay?`;
+  return new Promise((resolve) => {
+    const done = (choice: "mine" | "saved") => {
+      dlg.close();
+      resolve(choice);
+    };
+    $("tt-keep-mine").addEventListener("click", () => done("mine"), { once: true });
+    $("tt-use-saved").addEventListener("click", () => done("saved"), { once: true });
+    dlg.addEventListener("cancel", (e) => e.preventDefault(), { once: true }); // a choice is needed
+    dlg.showModal();
+  });
+}
+
+/** A newer catalog may have dropped courses a saved plan still lists. */
+function pruneUnknown(term: string) {
+  const known = new Set(state.catalogs.get(term)?.courses.map((c) => c.id));
+  let removed = 0;
+  for (const n of [1, 2, 3]) {
+    const ids = getPlan(plans.current(), term, n).courseIds;
+    const keep = ids.filter((id) => known.has(id));
+    if (keep.length === ids.length) continue;
+    removed += ids.length - keep.length;
+    plans.change((s) => edit(s, term, n, { courseIds: keep }));
+  }
+  if (removed) {
+    say(
+      `${removed} ${removed === 1 ? "course" : "courses"} in your plans ${removed === 1 ? "is" : "are"} no longer offered and ${removed === 1 ? "was" : "were"} removed.`,
+    );
+  }
+}
+
+function renderTerms() {
+  const box = $("tt-terms");
+  box.replaceChildren(
+    ...state.terms.map((t) => {
+      const b = el("button", "", termLabel(t)) as HTMLButtonElement;
+      b.type = "button";
+      b.dataset.term = t;
+      b.setAttribute("aria-pressed", String(t === state.term));
+      return b;
+    }),
+  );
+}
+
+async function pickTerm(term: string) {
+  state.term = term;
+  state.shown = PAGE;
+  state.slot = null;
+  plans.change((s) => setActive(s, term, slotNo()), { quiet: true });
+  renderTerms();
+  try {
+    await loadCatalog(term);
+    $("tt-error").hidden = true;
+    pruneUnknown(term);
+    refreshAll();
+  } catch {
+    $("tt-list").replaceChildren();
+    $("tt-count").textContent = "";
+    fail("The course list could not be loaded. Check your connection and reload the page.");
+  }
+}
+
+function setView(view: "courses" | "plan") {
+  root.dataset.view = view;
+  for (const b of root.querySelectorAll<HTMLButtonElement>("[data-view-button]")) {
+    b.setAttribute("aria-pressed", String(b.dataset.viewButton === view));
+  }
+}
+
+// Drag is an extra path. Tapping Add, Remove and the detail sheet always work.
+function wireDrag() {
+  let kind: "add" | "remove" | null = null;
+  let course: Course | undefined;
+  const inside = (under: Element | null, id: string) => !!under?.closest(`#${id}`);
+  makeDraggable(root, {
+    pick(target) {
+      // A card can be grabbed anywhere, its Add/Remove button included: a drag swallows the click.
+      return target.closest<HTMLElement>("li.tt-card, .tt-block");
+    },
+    start(item) {
+      if (item.matches(".tt-block")) {
+        kind = "remove";
+        course = courseById(item.dataset.block);
+        $("tt-trash").hidden = false;
+      } else {
+        kind = "add";
+        course = courseById(item.dataset.id);
+        if ($("tt-plan").offsetParent === null) return false; // the grid is not on screen (phone)
+        const verdict = course ? canAdd(planCourses(), course) : null;
+        // Only a time clash has a place on the grid to show; a duplicate or a full plan is told on drop.
+        if (course && verdict && (verdict.ok || verdict.reason === "clash")) {
+          renderPlan({ course, ok: verdict.ok });
+        }
+      }
+      dragging = !!course;
+      return course ? undefined : false;
+    },
+    over(_item, under) {
+      $("tt-gridwrap").classList.toggle("tt-over", kind === "add" && inside(under, "tt-gridwrap"));
+      $("tt-trash").classList.toggle("tt-over", kind === "remove" && inside(under, "tt-trash"));
+    },
+    drop(_item, under) {
+      if (!course) return;
+      if (kind === "add" && inside(under, "tt-gridwrap")) addCourse(course);
+      if (kind === "remove" && inside(under, "tt-trash")) removeCourse(course);
+    },
+    end() {
+      dragging = false;
+      $("tt-trash").hidden = true;
+      $("tt-trash").classList.remove("tt-over");
+      $("tt-gridwrap").classList.remove("tt-over");
+      if (kind === "add") renderPlan();
+      kind = null;
+      course = undefined;
+    },
+  });
+}
+
+function wireDraft() {
+  $("tt-plans").addEventListener("click", (e) => {
+    const t = e.target as HTMLElement;
+    const b = t.closest<HTMLButtonElement>("[data-slot]");
+    if (b?.dataset.slot) switchSlot(Number(b.dataset.slot));
+    else if (t.closest("#tt-open-menu")) openMenu();
+  });
+  const menu = $<HTMLDialogElement>("tt-menu");
+  $("tt-menu-close").addEventListener("click", () => menu.close());
+  $("tt-name-save").addEventListener("click", () => {
+    const name = $<HTMLInputElement>("tt-name").value.trim();
+    plans.change((s) => edit(s, state.term, slotNo(), { name }));
+    menu.close();
+    refreshAll();
+  });
+  $("tt-clear").addEventListener("click", () => {
+    const b = $("tt-clear");
+    if (b.textContent !== "Tap again to clear") {
+      b.textContent = "Tap again to clear";
+      return;
+    }
+    plans.change((s) => edit(s, state.term, slotNo(), { name: "", courseIds: [] }));
+    menu.close();
+    say("Plan cleared.");
+    refreshAll();
+  });
+  $("tt-save-now").addEventListener("click", () => void plans.flush());
+}
+
+function wire() {
+  wireDrag();
+  // The grid fits the room it has: redraw when that changes (window resize, view switch on a phone).
+  let lastRoom = 0;
+  new ResizeObserver(() => {
+    const room = $("tt-gridwrap").clientHeight;
+    if (Math.abs(room - lastRoom) < 2 || dragging) return;
+    lastRoom = room;
+    if (state.catalogs.has(state.term)) renderPlan();
+  }).observe($("tt-gridwrap"));
+  wireDraft();
+  let timer = 0;
+  $<HTMLInputElement>("tt-text").addEventListener("input", (e) => {
+    clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      state.text = (e.target as HTMLInputElement).value;
+      state.shown = PAGE;
+      renderList();
+    }, 120);
+  });
+  $("tt-lang").addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-lang]");
+    if (!b) return;
+    state.lang = b.dataset.lang as typeof state.lang;
+    for (const x of $("tt-lang").querySelectorAll("button"))
+      x.setAttribute("aria-pressed", String(x === b));
+    state.shown = PAGE;
+    renderList();
+  });
+  $("tt-list").addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-add]");
+    const c = courseById(b?.dataset.add);
+    if (!c) return;
+    if (planIds().includes(c.id)) removeCourse(c);
+    else addCourse(c);
+  });
+  $("tt-gridwrap").addEventListener("click", (e) => {
+    const cell = (e.target as HTMLElement).closest<HTMLElement>("[data-period]");
+    if (cell?.dataset.day) {
+      state.slot = { day: cell.dataset.day as Day, period: Number(cell.dataset.period) };
+      state.shown = PAGE;
+      renderList();
+      setView("courses");
+      return;
+    }
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-block]");
+    const c = courseById(b?.dataset.block);
+    if (c) openDetail(c);
+  });
+  const dlg = $<HTMLDialogElement>("tt-detail");
+  $("tt-detail-close").addEventListener("click", () => dlg.close());
+  $("tt-detail-remove").addEventListener("click", () => {
+    const c = courseById(dlg.dataset.id);
+    dlg.close();
+    if (c) removeCourse(c);
+  });
+  dlg.addEventListener("click", (e) => {
+    if (e.target === dlg) dlg.close(); // a tap on the backdrop
+  });
+  $("tt-slotchip").addEventListener("click", () => {
+    state.slot = null;
+    state.shown = PAGE;
+    renderList();
+  });
+  $("tt-more").addEventListener("click", () => {
+    state.shown += PAGE;
+    renderList();
+  });
+  $("tt-terms").addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-term]");
+    if (b?.dataset.term) void pickTerm(b.dataset.term);
+  });
+  for (const b of root.querySelectorAll<HTMLButtonElement>("[data-view-button]")) {
+    b.addEventListener("click", () => setView(b.dataset.viewButton as "courses" | "plan"));
+  }
+}
+
+async function start() {
+  wire();
+  plans.init({
+    signedIn: root.dataset.signedIn === "true",
+    onChange: renderPlanBar,
+    onData: () => state.catalogs.has(state.term) && refreshAll(),
+    ask,
+  });
+  try {
+    const res = await fetch("/catalog/index.json");
+    if (!res.ok) throw new Error("index");
+    const index = (await res.json()) as { terms: { term: string }[] };
+    state.terms = sortTerms(index.terms.map((t) => t.term));
+  } catch {
+    fail("The course list could not be loaded. Check your connection and reload the page.");
+    return;
+  }
+  if (state.terms.length === 0) {
+    $("tt-count").textContent = "No course list has been published yet.";
+    return;
+  }
+  const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+  const now = currentTerm(today);
+  const remembered = plans.current().active?.term ?? "";
+  const first = state.terms.includes(remembered)
+    ? remembered
+    : state.terms.includes(now)
+      ? now
+      : (state.terms.at(-1) ?? "");
+  await pickTerm(first);
+  await plans.pull();
+}
+
+void start();

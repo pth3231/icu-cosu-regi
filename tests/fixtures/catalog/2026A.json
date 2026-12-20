@@ -1,0 +1,644 @@
+{
+ "term": "2026A",
+ "season": "Autumn",
+ "updated": "2026-12-01",
+ "courses": [
+  {
+   "id": "30001",
+   "code": "GEX001",
+   "section": "",
+   "title": "X: Sample Introduction to Ethics",
+   "titleJa": "サンプル倫理入門",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SAMPLE, Aiko"
+   ],
+   "slots": [
+    "3/M",
+    "3/W",
+    "3/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30002",
+   "code": "GEX002",
+   "section": "",
+   "title": "X: Sample Introduction to Literature",
+   "titleJa": "サンプル文学入門",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SAMPLE, Ben"
+   ],
+   "slots": [
+    "1/TU",
+    "1/TH"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30003",
+   "code": "GEX003",
+   "section": "",
+   "title": "X: Sample Modern History",
+   "titleJa": "サンプル近現代史",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SAMPLE, Chie"
+   ],
+   "slots": [
+    "2/M",
+    "2/W"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30004",
+   "code": "GEX004",
+   "section": "",
+   "title": "X: Sample Philosophy",
+   "titleJa": "サンプル哲学",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SAMPLE, Daiki"
+   ],
+   "slots": [
+    "4/TU",
+    "4/TH"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30005",
+   "code": "GEX005",
+   "section": "",
+   "title": "X: Sample Economics",
+   "titleJa": "サンプル経済学",
+   "lang": "O",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SAMPLE, Emi"
+   ],
+   "slots": [
+    "5/M",
+    "5/W"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30006",
+   "code": "GEX006",
+   "section": "",
+   "title": "X: Sample Sociology",
+   "titleJa": "サンプル社会学",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SAMPLE, Aiko"
+   ],
+   "slots": [
+    "6/TU",
+    "6/TH"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30007",
+   "code": "GEX007",
+   "section": "",
+   "title": "X: Sample Evening Seminar",
+   "titleJa": "サンプル夜間ゼミ",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SAMPLE, Ben"
+   ],
+   "slots": [
+    "7/M",
+    "7/W"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30008",
+   "code": "GEX008",
+   "section": "",
+   "title": "X: Sample Weekend Workshop",
+   "titleJa": "サンプル週末講座",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SAMPLE, Chie"
+   ],
+   "slots": [
+    "1/SA",
+    "2/SA"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30009",
+   "code": "GEX009",
+   "section": "",
+   "title": "X: Sample Saturday Lab",
+   "titleJa": "サンプル土曜実習",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "SAMPLE, Daiki"
+   ],
+   "slots": [
+    "3/SA",
+    "4/SA"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30010",
+   "code": "GEX010",
+   "section": "",
+   "title": "X: Sample Late Saturday",
+   "titleJa": "サンプル土曜午後",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "SAMPLE, Emi"
+   ],
+   "slots": [
+    "5/SA",
+    "6/SA"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30011",
+   "code": "GEX011",
+   "section": "",
+   "title": "X: Sample Super Period Seminar",
+   "titleJa": "サンプルスーパー演習",
+   "lang": "E",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "SAMPLE, Aiko"
+   ],
+   "slots": [
+    "*4/M",
+    "*4/W"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30012",
+   "code": "GEX012",
+   "section": "",
+   "title": "X: Sample Afternoon Super",
+   "titleJa": "サンプル午後スーパー",
+   "lang": "J",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "SAMPLE, Ben"
+   ],
+   "slots": [
+    "*5/TH",
+    "*5/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30013",
+   "code": "GEX013",
+   "section": "",
+   "title": "X: Sample Evening Super",
+   "titleJa": "サンプル夜スーパー",
+   "lang": "J",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "SAMPLE, Chie"
+   ],
+   "slots": [
+    "*7/M",
+    "*7/TH"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30014",
+   "code": "ELA010",
+   "section": "",
+   "title": "English for Liberal Arts Program (Sample 1): Reading",
+   "titleJa": "サンプル英語1",
+   "lang": "E",
+   "credits": 6,
+   "creditsCounted": false,
+   "creditsText": "(6)",
+   "instructors": [
+    "SAMPLE, Daiki"
+   ],
+   "slots": [
+    "1/M",
+    "1/W",
+    "1/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30015",
+   "code": "ELA020",
+   "section": "",
+   "title": "English for Liberal Arts Program (Sample 2): Writing",
+   "titleJa": "サンプル英語2",
+   "lang": "E",
+   "credits": 6,
+   "creditsCounted": false,
+   "creditsText": "(6)",
+   "instructors": [
+    "SAMPLE, Emi"
+   ],
+   "slots": [
+    "2/TU",
+    "2/TH",
+    "2/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30016",
+   "code": "JLP010",
+   "section": "",
+   "title": "J1: Japanese Sample",
+   "titleJa": "日本語サンプル1",
+   "lang": "",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "SAMPLE, Aiko",
+    "SAMPLE, Ben"
+   ],
+   "slots": [
+    "1/M",
+    "1/TU",
+    "1/W",
+    "1/TH"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30017",
+   "code": "BIO103",
+   "section": "",
+   "title": "Laboratory in Sample Biology",
+   "titleJa": "サンプル生物学実験",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "SAMPLE, Chie"
+   ],
+   "slots": [
+    "4/M",
+    "5/M",
+    "6/M",
+    "7/M"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30018",
+   "code": "CHM102",
+   "section": "",
+   "title": "Sample Chemistry Laboratory",
+   "titleJa": "サンプル化学実験",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "SAMPLE, Daiki"
+   ],
+   "slots": [
+    "4/F",
+    "5/F",
+    "6/F",
+    "7/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30019",
+   "code": "GEX019",
+   "section": "",
+   "title": "X: Sample Intensive Course",
+   "titleJa": "サンプル集中講義",
+   "lang": "J",
+   "credits": 1,
+   "creditsCounted": true,
+   "creditsText": "1",
+   "instructors": [
+    "SAMPLE, Emi"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "Face to Face",
+   "note": "Intensive, dates to be announced"
+  },
+  {
+   "id": "30020",
+   "code": "GEX020",
+   "section": "",
+   "title": "X: Sample Online Lecture",
+   "titleJa": "サンプルオンライン講義",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SAMPLE, Aiko"
+   ],
+   "slots": [
+    "2/W",
+    "2/F"
+   ],
+   "room": "",
+   "mode": "Online",
+   "note": ""
+  },
+  {
+   "id": "30021",
+   "code": "QEMR601",
+   "section": "",
+   "title": "Sample Graduate Research Methods",
+   "titleJa": "サンプル大学院研究法",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "SAMPLE, Ben"
+   ],
+   "slots": [
+    "8/TU",
+    "8/W"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30022",
+   "code": "QPMR601",
+   "section": "",
+   "title": "Sample Graduate Seminar",
+   "titleJa": "サンプル大学院ゼミ",
+   "lang": "",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "SAMPLE, Chie"
+   ],
+   "slots": [
+    "8/M"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30023",
+   "code": "MAT101",
+   "section": "A",
+   "title": "Sample Calculus",
+   "titleJa": "サンプル微積分",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SAMPLE, Daiki"
+   ],
+   "slots": [
+    "3/TU",
+    "3/TH",
+    "3/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30024",
+   "code": "MAT101",
+   "section": "B",
+   "title": "Sample Calculus",
+   "titleJa": "サンプル微積分",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SAMPLE, Emi"
+   ],
+   "slots": [
+    "3/TU",
+    "3/TH",
+    "3/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30025",
+   "code": "GEX025",
+   "section": "",
+   "title": "X: Sample Art History",
+   "titleJa": "サンプル美術史",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SAMPLE, Aiko"
+   ],
+   "slots": [
+    "4/W",
+    "4/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30026",
+   "code": "GEX026",
+   "section": "",
+   "title": "X: Sample Music",
+   "titleJa": "サンプル音楽",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "SAMPLE, Ben"
+   ],
+   "slots": [
+    "6/M",
+    "6/W"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30027",
+   "code": "GEX027",
+   "section": "",
+   "title": "X: Sample Media Studies",
+   "titleJa": "サンプルメディア論",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SAMPLE, Chie"
+   ],
+   "slots": [
+    "2/TU",
+    "2/TH"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30028",
+   "code": "GEX028",
+   "section": "",
+   "title": "X: Sample Statistics",
+   "titleJa": "サンプル統計学",
+   "lang": "O",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SAMPLE, Daiki"
+   ],
+   "slots": [
+    "5/TU",
+    "5/TH"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30029",
+   "code": "GEX029",
+   "section": "",
+   "title": "X: Sample Linguistics",
+   "titleJa": "サンプル言語学",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SAMPLE, Emi"
+   ],
+   "slots": [
+    "3/M",
+    "3/W"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "30030",
+   "code": "PED101",
+   "section": "",
+   "title": "Sample Physical Education",
+   "titleJa": "サンプル体育",
+   "lang": "J",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "SAMPLE, Aiko"
+   ],
+   "slots": [
+    "4/TH"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  }
+ ]
+}

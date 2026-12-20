@@ -32,9 +32,23 @@
     outline-offset: 2px;
     border-radius: 6px;
   }
+  body {
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
   button,
   a {
     touch-action: manipulation;
+  }
+  button:not(:disabled),
+  [role="button"],
+  a[href],
+  summary,
+  select {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
   }
   textarea,
   input,
@@ -49,30 +63,83 @@
     min-height: 44px;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    border-radius: 0.875rem;
-    padding: 0.5rem 1.1rem;
+    gap: 0.4rem;
+    /* The 4px transparent border keeps a 44px tap target around a 36px pill. */
+    border: 4px solid transparent;
+    background-clip: padding-box;
+    border-radius: 999px;
+    padding: 0 1.05rem;
+    font-size: 0.8125rem;
     font-weight: 600;
+    letter-spacing: 0.01em;
     transition:
-      background-color 0.15s,
-      transform 0.15s;
+      background-color 0.2s,
+      box-shadow 0.2s,
+      transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .btn:active {
-    transform: scale(0.98);
+    transform: scale(0.96);
   }
   .btn-primary {
-    background: var(--color-ink);
+    background-color: var(--color-ink);
     color: var(--color-surface);
+    box-shadow: 0 1px 2px rgb(43 29 18 / 0.25);
   }
   .btn-primary:hover {
-    background: #46301d;
+    background-color: #46301d;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px -6px rgb(43 29 18 / 0.5);
   }
   .btn-quiet {
-    background: var(--color-sunken);
+    background-color: var(--color-surface);
     color: var(--color-ink);
+    box-shadow: inset 0 0 0 1px var(--color-line);
   }
   .btn-quiet:hover {
-    background: var(--color-line);
+    background-color: var(--color-sunken);
+    transform: translateY(-1px);
+    box-shadow: inset 0 0 0 1px #d2bf99;
+  }
+  /* Top nav: a soft tray with pill links; the current page is a raised pill. */
+  .nav-tray {
+    display: flex;
+    align-items: center;
+    gap: 0.1rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-sunken) 60%, transparent);
+    padding: 0.1rem;
+    box-shadow: inset 0 0 0 1px var(--color-line);
+  }
+  .nav-link {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    border: 4px solid transparent;
+    background-clip: padding-box;
+    border-radius: 999px;
+    padding: 0 0.95rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--color-ink-soft);
+    transition:
+      background-color 0.2s,
+      color 0.2s,
+      box-shadow 0.2s,
+      transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .nav-link:hover {
+    background-color: color-mix(in srgb, var(--color-surface) 70%, transparent);
+    color: var(--color-ink);
+  }
+  .nav-link:active {
+    transform: scale(0.96);
+  }
+  .nav-link-on,
+  .nav-link-on:hover {
+    background-color: var(--color-surface);
+    font-weight: 600;
+    color: var(--color-ink);
+    box-shadow: 0 1px 3px rgb(60 38 12 / 0.16);
   }
   .field {
     width: 100%;
@@ -94,6 +161,600 @@
   }
 }
 
+/* Timetable page. Warm paper tokens; state is shown by text and shape, never by colour alone. */
+@layer components {
+  .tt-frame {
+    display: flex;
+    height: 100%;
+    min-height: 0;
+    flex-direction: column;
+    gap: 0.7rem;
+  }
+  .tt-switch {
+    display: grid;
+    flex: none;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.25rem;
+    border-radius: 0.9rem;
+    background: var(--color-sunken);
+    padding: 0.25rem;
+  }
+  .tt-switch button {
+    min-height: 44px;
+    border-radius: 0.7rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-ink-soft);
+  }
+  .tt-switch button[aria-pressed="true"] {
+    background: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-card);
+  }
+  .tt-fieldset {
+    min-width: 0;
+    border: 0;
+    padding: 0;
+  }
+  .tt-terms {
+    display: flex;
+    flex: none;
+    gap: 0.6rem;
+    overflow-x: auto;
+    padding: 0.15rem;
+    scrollbar-width: none;
+  }
+  .tt-terms button,
+  .tt-chips button {
+    min-height: 44px;
+    flex: none;
+    border: 4px solid transparent;
+    background-clip: padding-box;
+    border-radius: 999px;
+    background-color: var(--color-surface);
+    padding: 0 0.95rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--color-ink-soft);
+    box-shadow: inset 0 0 0 1px var(--color-line);
+    transition:
+      background-color 0.25s,
+      color 0.25s,
+      box-shadow 0.25s,
+      transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .tt-terms button:hover,
+  .tt-chips button:hover {
+    color: var(--color-ink);
+    transform: translateY(-1px);
+    box-shadow: inset 0 0 0 1px #c9b48b;
+  }
+  .tt-terms button:active,
+  .tt-chips button:active {
+    transform: scale(0.95);
+  }
+  .tt-terms button[aria-pressed="true"],
+  .tt-chips button[aria-pressed="true"] {
+    background-color: var(--color-ink);
+    color: var(--color-surface);
+    box-shadow: 0 6px 12px -8px rgb(43 29 18 / 0.6);
+  }
+  #tt-plans .tt-more-btn {
+    background: transparent;
+    box-shadow: none;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .tt-layout {
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+  @media (min-width: 1024px) {
+    .tt-layout {
+      grid-template-columns: minmax(0, 22.5rem) minmax(0, 1fr);
+      gap: 1.75rem;
+    }
+  }
+  .tt-courses,
+  .tt-plan {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .tt-search {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 0.8rem;
+    padding: 0.15rem;
+  }
+  .tt-chips {
+    display: flex;
+    gap: 0.6rem;
+    overflow-x: auto;
+  }
+  .tt-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.15rem 0.5rem 1.25rem 0.15rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
+  }
+  .tt-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  .tt-card,
+  .tt-block {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .tt-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+    align-items: center;
+    border-radius: 1.1rem;
+    background: var(--color-surface);
+    padding: 0.9rem 0.95rem 0.9rem 1.1rem;
+    box-shadow:
+      inset 0 0 0 1px var(--color-line),
+      0 1px 2px rgb(60 38 12 / 0.04);
+    transition: box-shadow 0.18s;
+  }
+  .tt-card:hover {
+    box-shadow:
+      inset 0 0 0 1px #d2bf99,
+      0 10px 22px -14px rgb(60 38 12 / 0.35);
+  }
+  .tt-card > * {
+    grid-column: 1;
+  }
+  .tt-card > .tt-add {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    min-width: 3.9rem;
+  }
+  .tt-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.75rem;
+  }
+  .tt-code {
+    font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+  .tt-meta {
+    border-radius: 999px;
+    background: var(--color-sunken);
+    padding: 0 0.5rem;
+    color: var(--color-ink-soft);
+  }
+  .tt-title {
+    margin-top: 0.3rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .tt-sub {
+    font-size: 0.8rem;
+    color: var(--color-ink-soft);
+  }
+  .tt-slots {
+    margin-top: 0.4rem;
+    font-size: 0.8rem;
+    font-weight: 500;
+  }
+  .tt-slotchip {
+    align-self: flex-start;
+    min-height: 44px;
+    border-radius: 999px;
+    background: var(--color-surface);
+    padding: 0 1.05rem;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--color-amber-deep);
+    box-shadow: inset 0 0 0 2px var(--color-amber-deep);
+  }
+  .tt-slotchip[hidden] {
+    display: none;
+  }
+  .tt-filterrow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .tt-count {
+    flex: none;
+    font-size: 0.75rem;
+    color: var(--color-ink-soft);
+  }
+  /* Term chips on the left, plan chips above the grid: one row, so the grid sits higher. */
+  .tt-toprow {
+    display: flex;
+    flex: none;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+  @media (min-width: 1024px) {
+    .tt-toprow {
+      display: grid;
+      grid-template-columns: minmax(0, 22.5rem) minmax(0, 1fr);
+      gap: 1.75rem;
+      overflow: visible;
+    }
+  }
+  @media (max-width: 1023px) {
+    #timetable[data-view="courses"] #tt-plans {
+      display: none;
+    }
+  }
+  /* The count, credits and save state sit grouped on the right under the grid, with no box. */
+  .tt-bar {
+    position: relative;
+    display: flex;
+    flex: none;
+    min-height: 44px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.3rem 0.7rem;
+    padding: 0 0.25rem;
+  }
+  .tt-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .tt-credits {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.3rem;
+    border-radius: 999px;
+    background: var(--color-ink);
+    padding: 0.2rem 0.8rem 0.2rem 0.7rem;
+    font-size: 0.75rem;
+    color: var(--color-surface);
+  }
+  .tt-credits b {
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1;
+    color: #f6d98f;
+  }
+  .tt-save {
+    border-radius: 999px;
+    background: var(--color-sunken);
+    padding: 0.15rem 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-ink-soft);
+  }
+  .tt-save:empty {
+    display: none;
+  }
+  .tt-save[data-kind="saved"] {
+    color: var(--color-ok);
+  }
+  .tt-save[data-kind="refused"],
+  .tt-save[data-kind="choose"] {
+    color: var(--color-danger);
+  }
+  @media (max-width: 480px) {
+    .tt-bar {
+      gap: 0.2rem 0.45rem;
+    }
+    .tt-save {
+      padding: 0.1rem 0.55rem;
+      font-size: 0.7rem;
+    }
+    #tt-save-now {
+      padding: 0 0.7rem;
+      font-size: 0.75rem;
+    }
+  }
+  .tt-note {
+    flex: none;
+    font-size: 0.75rem;
+    color: var(--color-ink-soft);
+  }
+  .tt-gridwrap {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    border-radius: 1rem;
+    background: var(--color-surface);
+    box-shadow:
+      inset 0 0 0 1px var(--color-line),
+      var(--shadow-card);
+  }
+  .tt-gridinner {
+    position: relative;
+  }
+  .tt-grid {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+  }
+  .tt-grid th,
+  .tt-grid td {
+    border: 1px solid var(--color-line);
+    padding: 0;
+  }
+  .tt-grid tr > :first-child {
+    border-left: 0;
+  }
+  .tt-grid tr > :last-child {
+    border-right: 0;
+  }
+  .tt-grid thead th {
+    border-top: 0;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: var(--color-ink-soft);
+  }
+  .tt-grid tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+  .tt-corner,
+  .tt-period {
+    width: 2.6rem;
+  }
+  .tt-period {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--color-ink-soft);
+    text-align: center;
+    vertical-align: middle;
+  }
+  .tt-lunch {
+    background: repeating-linear-gradient(
+      135deg,
+      var(--color-sunken) 0 6px,
+      var(--color-surface) 6px 12px
+    );
+  }
+  .tt-cell {
+    position: relative;
+  }
+  /* Fills the whole cell, so the hover lights the full box. */
+  .tt-cell-btn {
+    position: absolute;
+    inset: 0;
+    transition:
+      background-color 0.2s,
+      box-shadow 0.2s;
+  }
+  .tt-cell-btn:hover {
+    background: var(--color-sunken);
+    box-shadow: inset 0 0 0 2px #e3d3b0;
+  }
+  .tt-blocks {
+    position: absolute;
+    left: 2.6rem;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+  }
+  .tt-block {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.1rem;
+    overflow: hidden;
+    /* A transparent border insets the colour from the cell, so the grid lines stay visible. */
+    border: 5px solid transparent;
+    background-clip: padding-box;
+    border-radius: 1rem;
+    padding: 0.1rem;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--color-ink);
+    pointer-events: auto;
+    transition:
+      transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      filter 0.2s;
+  }
+  .tt-block:hover {
+    transform: translateY(-1px);
+    filter: drop-shadow(0 5px 6px rgb(43 29 18 / 0.18));
+  }
+  .tt-block.tt-new {
+    animation: pop 0.38s cubic-bezier(0.2, 1.1, 0.3, 1) both;
+  }
+  .tt-gridinner.tt-swap {
+    animation: fade 0.28s ease-out both;
+  }
+  .tt-block-E {
+    background-color: #f6d98f;
+  }
+  .tt-block-J {
+    background-color: #bfd9c6;
+  }
+  .tt-block-O {
+    background-color: #d9c9e4;
+  }
+  .tt-block-tag {
+    border-radius: 999px;
+    background: var(--color-ink);
+    padding: 0 0.35rem;
+    font-size: 0.58rem;
+    color: var(--color-surface);
+  }
+  .tt-pulse {
+    animation: pulse 0.9s ease-out 1;
+    outline: 3px solid var(--color-danger);
+  }
+  .tt-dragging {
+    opacity: 0.4;
+  }
+  .tt-ghost-drag {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 50;
+    pointer-events: none;
+    box-shadow: var(--shadow-card);
+    opacity: 0.94;
+  }
+  .tt-ghost-slot {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.7rem;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    pointer-events: none;
+  }
+  .tt-ghost-ok {
+    border: 2px dashed var(--color-ok);
+    background: rgb(44 107 75 / 0.16);
+    color: var(--color-ok);
+  }
+  .tt-ghost-bad {
+    border: 2px solid var(--color-danger);
+    background: rgb(163 38 31 / 0.14);
+    color: var(--color-danger);
+  }
+  .tt-gridwrap.tt-over {
+    box-shadow:
+      inset 0 0 0 3px var(--color-amber-deep),
+      var(--shadow-card);
+  }
+  .tt-trash {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 1.1rem;
+    background: var(--color-surface);
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--color-danger);
+    box-shadow: inset 0 0 0 2px var(--color-danger);
+  }
+  .tt-trash[hidden] {
+    display: none;
+  }
+  .tt-trash.tt-over {
+    background: var(--color-danger);
+    color: var(--color-surface);
+  }
+  .tt-toast {
+    position: fixed;
+    left: 50%;
+    top: 4rem;
+    z-index: 30;
+    width: max-content;
+    max-width: calc(100vw - 2rem);
+    transform: translateX(-50%);
+    border-radius: 0.9rem;
+    background: var(--color-ink);
+    padding: 0.7rem 1.1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-surface);
+    box-shadow: var(--shadow-card);
+  }
+  .tt-toast[hidden] {
+    display: none;
+  }
+  .tt-dialog {
+    margin: auto;
+    width: min(26rem, calc(100vw - 2rem));
+    border: 1px solid var(--color-line);
+    border-radius: 1.25rem;
+    background: var(--color-surface);
+    padding: 1.5rem;
+    color: var(--color-ink);
+  }
+  .tt-dialog::backdrop {
+    background: rgb(43 29 18 / 0.45);
+  }
+  .tt-facts {
+    margin-top: 1rem;
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.5rem 1rem;
+    font-size: 0.85rem;
+  }
+  .tt-facts dt {
+    color: var(--color-ink-soft);
+  }
+  .tt-error {
+    margin-top: 1rem;
+    border: 1px solid var(--color-danger);
+    border-radius: 1rem;
+    padding: 0.75rem 1rem;
+    font-size: 0.875rem;
+    color: var(--color-danger);
+    font-weight: 600;
+  }
+  .tt-x {
+    width: 1em;
+    height: 1em;
+    margin-left: 0.35rem;
+    vertical-align: -0.12em;
+  }
+  @media (max-width: 1023px) {
+    #timetable[data-view="courses"] .tt-plan,
+    #timetable[data-view="plan"] .tt-courses {
+      display: none;
+    }
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    transform: none;
+  }
+  35% {
+    transform: scale(1.08);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
 @keyframes rise {
   from {
     opacity: 0.001;
@@ -111,7 +772,15 @@ main > * {
   main > * {
     animation: none;
   }
-  .btn {
+  .btn,
+  .tt-terms button,
+  .tt-chips button,
+  .tt-cell-btn,
+  .tt-card,
+  .tt-block,
+  .tt-block.tt-new,
+  .tt-gridinner.tt-swap {
+    animation: none;
     transition: none;
   }
 }

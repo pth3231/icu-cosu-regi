@@ -3,18 +3,20 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "npm run build && wrangler dev",
+    "dev": "npm run build && wrangler d1 migrations apply DB --local && wrangler dev",
     "build": "npm run build:css && npm run build:js && npm run build:vendor",
     "build:css": "tailwindcss -i src/client/styles.css -o public/app.css --minify",
-    "build:js": "esbuild src/client/main.ts --bundle --minify --outfile=public/app.js",
+    "build:js": "esbuild src/client/main.ts --bundle --minify --outfile=public/app.js && esbuild src/client/timetable.ts --bundle --minify --outfile=public/timetable.js",
     "build:vendor": "mkdir -p public/vendor && cp node_modules/htmx.org/dist/htmx.min.js public/vendor/htmx.min.js",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:preview": "wrangler d1 migrations apply DB --remote --config wrangler.preview.jsonc",
     "lint": "biome check --error-on-warnings .",
     "lint:fix": "biome check --write .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "catalog:login-check": "esbuild scripts/catalog/login-check.ts --bundle --platform=node --format=esm --log-level=warning --outfile=.build/login-check.mjs && node .build/login-check.mjs",
+    "catalog:update": "esbuild scripts/catalog/update.ts --bundle --platform=node --format=esm --log-level=warning --outfile=.build/update.mjs && node .build/update.mjs"
   },
   "dependencies": {
     "hono": "^5.0.3",
@@ -26,6 +28,7 @@
     "@cloudflare/workers-types": "^5.20261217.1",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/cli": "^4.3.5",
+    "@types/node": "^24.19.5",
     "@types/sortablejs": "^1.15.9",
     "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.5",

@@ -1,6 +1,15 @@
 {
   "files": {
-    "includes": ["**", "!public", "!node_modules", "!.wrangler", "!package-lock.json", "!**/*.md"]
+    "includes": [
+      "**",
+      "!public",
+      "!node_modules",
+      "!.wrangler",
+      "!.build",
+      "!package-lock.json",
+      "!**/*.md",
+      "!tests/fixtures"
+    ]
   },
   "formatter": {
     "indentStyle": "space",

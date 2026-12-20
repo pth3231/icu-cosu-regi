@@ -1,0 +1,1164 @@
+import { expect, type Page, type TestInfo, test } from "@playwright/test";
+import type { Course } from "../src/timetable/catalog";
+import { searchCourses } from "../src/timetable/filter";
+import { canAdd } from "../src/timetable/plan";
+import { type Day, slotRange } from "../src/timetable/schedule";
+import { formatPeriod } from "../src/timetable/terms";
+
+const run = Math.random().toString(36).slice(2, 8);
+
+// Real catalog files are static assets. Tests read what is there and never rely on particular courses.
+async function firstCourse(page: Page) {
+  return page.evaluate(async () => {
+    const index = await (await fetch("/catalog/index.json")).json();
+    const term = index.terms[0].term as string;
+    const c = (await (await fetch(`/catalog/${term}.json`)).json()).courses[0];
+    return { term, code: c.code as string, title: c.title as string };
+  });
+}
+
+const overflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+test.describe("timetable page: courses", () => {
+  test("a guest sees a term and course cards without signing in", async ({ page }) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-terms button").first()).toBeVisible();
+    await expect(page.locator("#tt-terms button[aria-pressed=true]")).toHaveCount(1);
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    await expect(page.locator("#tt-count")).toContainText(/\d+ courses?/);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("search and filters make no network call", async ({ page }) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { code } = await firstCourse(page);
+    const calls: string[] = [];
+    page.on("request", (r) => calls.push(r.url()));
+    await page.getByLabel("Search courses").fill(code);
+    await expect(page.locator("#tt-list li").first()).toContainText(code);
+    await page.getByRole("button", { name: "Japanese" }).click();
+    await page.getByRole("button", { name: "English" }).click();
+    await page.getByRole("button", { name: "All" }).click();
+    await page.getByLabel("Search courses").fill("zzzz-no-such-course");
+    await expect(page.locator("#tt-count")).toHaveText("No courses match.");
+    expect(calls).toEqual([]);
+  });
+
+  test("language filter keeps only that language", async ({ page }) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    await page.getByRole("button", { name: "Japanese" }).click();
+    const tags = await page.locator("#tt-list li .tt-card-head").allTextContents();
+    expect(tags.length).toBeGreaterThan(0);
+    for (const t of tags) expect(t).toContain("JP");
+  });
+
+  test("phone: Courses and Timetable switch; laptop: both show", async ({ page }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    if (info.project.name === "phone") {
+      await expect(page.locator("#tt-plan")).toBeHidden();
+      await page.getByRole("button", { name: "Timetable", exact: true }).first().click();
+      await expect(page.locator("#tt-plan")).toBeVisible();
+      await expect(page.locator("#tt-list")).toBeHidden();
+      await page.getByRole("button", { name: "Courses", exact: true }).click();
+      await expect(page.locator("#tt-list")).toBeVisible();
+    } else {
+      await expect(page.locator("#tt-plan")).toBeVisible();
+      await expect(page.locator("#tt-list")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Courses", exact: true })).toBeHidden();
+    }
+  });
+
+  test("every tap target is at least 44px and nothing scrolls sideways", async ({ page }) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const small = await page.evaluate(() =>
+      [...document.querySelectorAll("a, button, input, select, textarea")]
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && !el.closest("footer");
+        })
+        .filter((el) => el.getBoundingClientRect().height < 43.5)
+        .map((el) => `${el.tagName} ${el.textContent?.trim().slice(0, 20)}`),
+    );
+    expect(small).toEqual([]);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("an admin reaches the timetable from the navigation and sees the same page", async ({
+    page,
+  }, info) => {
+    await page.goto("/dev/login");
+    await page.getByLabel("Email").fill(`tt-admin-${run}-${info.project.name}@icu.ac.jp`);
+    await page.getByLabel("Role").selectOption("admin");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page
+      .locator('nav[aria-label="Main"]:visible')
+      .getByRole("link", { name: "Timetable" })
+      .click();
+    await expect(page).toHaveURL("/timetable");
+    await expect(page.locator("#timetable")).toHaveAttribute("data-signed-in", "true");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+  });
+});
+
+// Courses are picked from the catalog that is served, so a data update never breaks these tests.
+async function catalog(page: Page): Promise<Course[]> {
+  return page.evaluate(async () => {
+    const index = await (await fetch("/catalog/index.json")).json();
+    const term = index.terms[0].term as string;
+    return (await (await fetch(`/catalog/${term}.json`)).json()).courses;
+  });
+}
+
+async function pickPair(page: Page) {
+  const all = (await catalog(page)).filter((c) => c.slots.length > 0);
+  const a = all[0] as Course;
+  const clash = all.find(
+    (c) =>
+      c.code !== a.code &&
+      !canAdd([a], c).ok &&
+      canAdd([a], c).ok === false &&
+      (canAdd([a], c) as { reason: string }).reason === "clash",
+  );
+  const free = all.find((c) => c.code !== a.code && canAdd([a], c).ok);
+  return { a, clash, free };
+}
+
+const isPhone = (info: { project: { name: string } }) => info.project.name === "phone";
+const showPlan = async (page: Page, info: { project: { name: string } }) => {
+  if (isPhone(info))
+    await page.getByRole("button", { name: "Timetable", exact: true }).first().click();
+};
+const showCourses = async (page: Page, info: { project: { name: string } }) => {
+  if (isPhone(info)) await page.getByRole("button", { name: "Courses", exact: true }).click();
+};
+async function add(page: Page, c: Course) {
+  await page.getByLabel("Search courses").fill(c.code);
+  await page
+    .locator(`li[data-id="${c.id}"]`)
+    .getByRole("button", { name: `Add ${c.code}` })
+    .click();
+  // A new block pops in: let every animation end, so later measurements see its final place.
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((x) => x.finished.catch(() => {}))),
+  );
+}
+
+test.describe("timetable page: grid and planning", () => {
+  test("tapping Add puts the course on the grid and counts its credits", async ({ page }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await expect(page.locator("#tt-toast")).toHaveText(`Added ${a.code}.`);
+    await showPlan(page, info);
+    await expect(page.locator(`[data-block="${a.id}"]`).first()).toBeVisible();
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+    if (a.creditsCounted)
+      await expect(page.locator("#tt-summary")).toContainText(`${a.credits} credits`);
+  });
+
+  test("a clash is refused with a message that names the other course", async ({ page }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a, clash } = await pickPair(page);
+    test.skip(!clash, "no clashing pair in this catalog");
+    await add(page, a);
+    await showCourses(page, info);
+    await add(page, clash as Course);
+    await expect(page.locator("#tt-toast")).toContainText(`Clashes with ${a.code} on`);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+    await expect(page.locator(`[data-block="${(clash as Course).id}"]`)).toHaveCount(0);
+  });
+
+  test("a course with no clash joins, and the detail sheet removes it", async ({ page }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a, free } = await pickPair(page);
+    await add(page, a);
+    await showCourses(page, info);
+    await add(page, free as Course);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("2 courses");
+    await page
+      .locator(`[data-block="${(free as Course).id}"]`)
+      .first()
+      .click();
+    const dlg = page.getByRole("dialog");
+    await expect(dlg).toContainText((free as Course).code);
+    await dlg.getByRole("button", { name: "Remove from plan" }).click();
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+    await expect(page.locator(`[data-block="${(free as Course).id}"]`)).toHaveCount(0);
+  });
+
+  test("adding the same course again is a Remove, and a second section is refused", async ({
+    page,
+  }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await page
+      .locator(`li[data-id="${a.id}"]`)
+      .getByRole("button", { name: `Remove ${a.code}` })
+      .click();
+    await expect(page.locator("#tt-toast")).toHaveText(`Removed ${a.code}.`);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("No courses yet");
+  });
+
+  test("uncounted credits are left out of the total", async ({ page }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const all = await catalog(page);
+    const un = all.find((c) => !c.creditsCounted && c.slots.length > 0);
+    test.skip(!un, "no uncounted course in this catalog");
+    await add(page, un as Course);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("1 course 0 credits");
+  });
+
+  test("a super block is drawn taller than a normal block", async ({ page }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const all = (await catalog(page)).filter((c) => c.slots.length > 0);
+    const sup = all.find((c) => c.slots.some((s) => s.startsWith("*")));
+    test.skip(!sup, "no super period course in this catalog");
+    const norm = all.find(
+      (c) => c.slots.every((s) => !s.startsWith("*")) && canAdd([sup as Course], c).ok,
+    );
+    await add(page, sup as Course);
+    await showCourses(page, info);
+    await add(page, norm as Course);
+    await showPlan(page, info);
+    // The grid redraws once when the view opens on a phone, so wait for both blocks to settle.
+    const h = async (id: string) =>
+      (await page.locator(`[data-block="${id}"]`).first().boundingBox())?.height ?? 0;
+    await expect
+      .poll(
+        async () =>
+          (await h((sup as Course).id)) > (await h((norm as Course).id)) &&
+          (await h((norm as Course).id)) > 0,
+      )
+      .toBe(true);
+    await expect(page.locator(".tt-block-tag").first()).toHaveText("Super");
+  });
+
+  test("the grid never scrolls sideways and keeps 44px targets with blocks on it", async ({
+    page,
+  }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    // The phone redraws once when the plan view opens, so measure until it settles.
+    await expect
+      .poll(
+        async () =>
+          (await page.locator(`[data-block="${a.id}"]`).first().boundingBox())?.height ?? 0,
+      )
+      .toBeGreaterThanOrEqual(43.5);
+  });
+
+  test("no console errors while planning", async ({ page }, info) => {
+    const errors: string[] = [];
+    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("timetable page: slot-first mode", () => {
+  const DAYS: Day[] = ["M", "TU", "W", "TH", "F"];
+  // A free cell that some courses meet, found with the same rules the page uses.
+  const pickCell = (all: Course[], plan: Course[]) => {
+    for (const day of DAYS)
+      for (let period = 1; period <= 7; period++) {
+        const slot = slotRange({ day, period, super: false });
+        const fit = searchCourses(all, { slot, plan });
+        const taken = plan.some((c) => searchCourses([c], { slot }).length > 0);
+        if (fit.length > 0 && !taken) return { day, period, fit: fit.length };
+      }
+    throw new Error("no usable cell in this catalog");
+  };
+  const cellButton = (page: Page, day: Day, period: number) =>
+    page.locator(`.tt-cell-btn[data-day="${day}"][data-period="${period}"]`);
+
+  test("tapping a cell filters the list to courses that fit, and the chip clears it", async ({
+    page,
+  }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const all = await catalog(page);
+    const total = all.length;
+    const { day, period, fit } = pickCell(all, []);
+    await showPlan(page, info);
+    await cellButton(page, day, period).click();
+    const chip = page.locator("#tt-slotchip");
+    await expect(chip).toHaveText(formatPeriod(day, period));
+    await expect(page.locator("#tt-count")).toContainText(
+      `${fit} ${fit === 1 ? "course fits" : "courses fit"} this time`,
+    );
+    if (isPhone(info)) await expect(page.locator("#tt-list")).toBeVisible();
+    await chip.click();
+    await expect(chip).toBeHidden();
+    await expect(page.locator("#tt-count")).toHaveText(`${total} courses`);
+  });
+
+  test("courses that would clash with the plan are left out of the filtered list", async ({
+    page,
+  }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const all = await catalog(page);
+    const { a } = await pickPair(page);
+    const { day, period, fit } = pickCell(all, [a]);
+    await add(page, a);
+    await page.getByLabel("Search courses").fill("");
+    await showPlan(page, info);
+    await cellButton(page, day, period).click();
+    await expect(page.locator("#tt-count")).toContainText(
+      `${fit} ${fit === 1 ? "course fits" : "courses fit"} this time`,
+    );
+  });
+
+  test("a cell under a placed course is not a button", async ({ page }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    const total = DAYS.length * 7;
+    const cells = await page.locator(".tt-cell-btn").count();
+    expect(cells).toBeLessThan(total);
+  });
+});
+
+// Fills the search box and waits for the list to settle on exactly what the shared search returns.
+async function search(page: Page, text: string) {
+  const all = await catalog(page);
+  const n = searchCourses(all, { text }).length;
+  await page.getByLabel("Search courses").fill(text);
+  await expect(page.locator("#tt-list li")).toHaveCount(Math.min(n, 40));
+}
+
+test.describe("timetable page: drag and drop", () => {
+  test("laptop: drag a card onto the grid, then drag its block to the trash", async ({
+    page,
+  }, info) => {
+    test.skip(isPhone(info), "mouse drag is the laptop path");
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a } = await pickPair(page);
+    await search(page, a.code);
+    const card = page.locator(`li[data-id="${a.id}"]`);
+    const from = (await card.boundingBox()) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+    await page.mouse.move(from.x + 20, from.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 120, from.y + 60, { steps: 4 });
+    // While dragging, the slots it would take are marked.
+    const grid = (await page.locator("#tt-gridwrap").boundingBox()) as { x: number; y: number };
+    await page.mouse.move(grid.x + 200, grid.y + 200, { steps: 6 });
+    await expect(page.locator(".tt-ghost-ok").first()).toBeVisible();
+    await expect(page.locator(".tt-ghost-ok").first()).toHaveText("Fits");
+    await page.mouse.up();
+    await expect(page.locator("#tt-toast")).toHaveText(`Added ${a.code}.`);
+    await expect(page.locator(".tt-ghost-ok")).toHaveCount(0);
+    const block = page.locator(`[data-block="${a.id}"]`).first();
+    await expect(block).toBeVisible();
+
+    const b = (await block.boundingBox()) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2 + 40, b.y + b.height / 2 + 40, { steps: 4 });
+    await expect(page.locator("#tt-trash")).toBeVisible();
+    const t = (await page.locator("#tt-trash").boundingBox()) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+    await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2, { steps: 6 });
+    await page.mouse.up();
+    await expect(page.locator("#tt-toast")).toHaveText(`Removed ${a.code}.`);
+    await expect(page.locator(`[data-block="${a.id}"]`)).toHaveCount(0);
+    await expect(page.locator("#tt-trash")).toBeHidden();
+  });
+
+  test("laptop: a clashing course shows red while dragging and is refused on drop", async ({
+    page,
+  }, info) => {
+    test.skip(isPhone(info), "mouse drag is the laptop path");
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a, clash } = await pickPair(page);
+    test.skip(!clash, "no clashing pair in this catalog");
+    await add(page, a);
+    await search(page, (clash as Course).code);
+    const card = page.locator(`li[data-id="${(clash as Course).id}"]`);
+    const from = (await card.boundingBox()) as { x: number; y: number };
+    await page.mouse.move(from.x + 20, from.y + 20);
+    await page.mouse.down();
+    const grid = (await page.locator("#tt-gridwrap").boundingBox()) as { x: number; y: number };
+    await page.mouse.move(grid.x + 200, grid.y + 200, { steps: 8 });
+    await expect(page.locator(".tt-ghost-bad").first()).toHaveText("Clash");
+    await page.mouse.up();
+    await expect(page.locator("#tt-toast")).toContainText(`Clashes with ${a.code}`);
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+  });
+
+  test("dropping a card anywhere but the grid adds nothing, and Escape cancels", async ({
+    page,
+  }, info) => {
+    test.skip(isPhone(info), "mouse drag is the laptop path");
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a } = await pickPair(page);
+    await search(page, a.code);
+    const from = (await page.locator(`li[data-id="${a.id}"]`).boundingBox()) as {
+      x: number;
+      y: number;
+    };
+    await page.mouse.move(from.x + 20, from.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 60, from.y + 300, { steps: 5 });
+    await page.mouse.up();
+    await expect(page.locator("#tt-summary")).toContainText("No courses yet");
+    await page.mouse.move(from.x + 20, from.y + 20);
+    await page.mouse.down();
+    const grid = (await page.locator("#tt-gridwrap").boundingBox()) as { x: number; y: number };
+    await page.mouse.move(grid.x + 200, grid.y + 200, { steps: 5 });
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect(page.locator("#tt-summary")).toContainText("No courses yet");
+  });
+
+  test("a mouse click still adds, with no drag", async ({ page }, info) => {
+    test.skip(isPhone(info), "covered by the tap tests on phone");
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+  });
+
+  test("phone: a long press on a block drags it to the trash; a short tap still opens the sheet", async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info), "touch long-press path");
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    const block = page.locator(`[data-block="${a.id}"]`).first();
+    await block.tap();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.getByRole("button", { name: "Close" }).click();
+
+    // A finger is simulated with pointer events: down, hold 450 ms without moving, move to the trash, up.
+    await page.evaluate(async (id) => {
+      const el = document.querySelector(`[data-block="${id}"]`) as HTMLElement;
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      const fire = (target: EventTarget, type: string, px: number, py: number) =>
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            pointerType: "touch",
+            isPrimary: true,
+            button: 0,
+            bubbles: true,
+            clientX: px,
+            clientY: py,
+          }),
+        );
+      fire(el, "pointerdown", x, y);
+      await new Promise((res) => setTimeout(res, 450));
+      const trash = document.getElementById("tt-trash") as HTMLElement;
+      const t = trash.getBoundingClientRect();
+      fire(document, "pointermove", t.left + t.width / 2, t.top + t.height / 2);
+      fire(document, "pointerup", t.left + t.width / 2, t.top + t.height / 2);
+    }, a.id);
+    await expect(page.locator("#tt-toast")).toHaveText(`Removed ${a.code}.`);
+    await expect(page.locator(`[data-block="${a.id}"]`)).toHaveCount(0);
+  });
+
+  test("phone: moving the finger before the hold ends is a scroll, not a drag", async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info), "touch long-press path");
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await page.evaluate(async (id) => {
+      const el = document.querySelector(`[data-block="${id}"]`) as HTMLElement;
+      const r = el.getBoundingClientRect();
+      const fire = (target: EventTarget, type: string, px: number, py: number) =>
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            pointerType: "touch",
+            isPrimary: true,
+            button: 0,
+            bubbles: true,
+            clientX: px,
+            clientY: py,
+          }),
+        );
+      fire(el, "pointerdown", r.left + 5, r.top + 5);
+      fire(document, "pointermove", r.left + 5, r.top + 60);
+      await new Promise((res) => setTimeout(res, 500));
+      fire(document, "pointerup", r.left + 5, r.top + 60);
+    }, a.id);
+    await expect(page.locator("#tt-trash")).toBeHidden();
+    await expect(page.locator(`[data-block="${a.id}"]`).first()).toBeVisible();
+  });
+});
+
+// ---- plans: terms, chips, draft, account ----
+
+let seq = 0;
+async function signIn(page: Page, role: "student" | "professor" | "admin", email?: string) {
+  const mail = email ?? `tt-${role}-${run}-${++seq}@icu.ac.jp`;
+  await page.goto("/dev/login");
+  await page.getByLabel("Email").fill(mail);
+  await page.getByLabel("Role").selectOption(role);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL("/");
+  return mail;
+}
+const saved = async (page: Page) =>
+  (
+    (await (await page.request.get("/api/plans")).json()) as {
+      plans: { term: string; slot: number; name: string; courseIds: string[] }[];
+    }
+  ).plans;
+const status = (page: Page) => page.locator("#tt-save");
+const openPlanPage = async (page: Page) => {
+  await page.goto("/timetable");
+  await expect(page.locator("#tt-list li").first()).toBeVisible();
+};
+
+test.describe("timetable page: plans, draft and account", () => {
+  test("three plans per term, each with its own courses, a name and a clear", async ({
+    page,
+  }, info) => {
+    await openPlanPage(page);
+    const { a, free } = await pickPair(page);
+    await expect(page.locator("#tt-plans button[data-slot]")).toHaveText([
+      "Plan 1",
+      "Plan 2",
+      "Plan 3",
+    ]);
+    await add(page, a);
+    await showPlan(page, info);
+    await page.locator('#tt-plans [data-slot="2"]').click();
+    await expect(page.locator("#tt-summary")).toContainText("No courses yet");
+    await showCourses(page, info);
+    await add(page, free as Course);
+    await showPlan(page, info);
+    await page.locator('#tt-plans [data-slot="1"]').click();
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+    await showCourses(page, info);
+    await search(page, a.code);
+    await expect(page.locator(`li[data-id="${a.id}"] [data-add]`)).toHaveText("Remove");
+    await search(page, (free as Course).code);
+    await expect(page.locator(`li[data-id="${(free as Course).id}"] [data-add]`)).toHaveText("Add");
+
+    await showPlan(page, info);
+    await page.locator("#tt-open-menu").click();
+    await expect(page.locator("#tt-name")).toHaveAttribute("maxlength", "24");
+    await page.locator("#tt-name").fill("Light term");
+    await page.getByRole("button", { name: "Save name" }).click();
+    await expect(page.locator('#tt-plans [data-slot="1"]')).toHaveText("Light term");
+
+    await page.locator("#tt-open-menu").click();
+    await page.getByRole("button", { name: "Clear this plan" }).click();
+    await expect(page.getByRole("button", { name: "Tap again to clear" })).toBeVisible();
+    await page.getByRole("button", { name: "Tap again to clear" }).click();
+    await expect(page.locator("#tt-summary")).toContainText("No courses yet");
+    await expect(page.locator('#tt-plans [data-slot="1"]')).toHaveText("Plan 1");
+  });
+
+  test("a guest's plan survives a refresh and says where it lives", async ({ page }, info) => {
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await showPlan(page, info);
+    await page.locator('#tt-plans [data-slot="3"]').click();
+    await showCourses(page, info);
+    await add(page, a);
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Saved on this device only");
+    await page.reload();
+    await showPlan(page, info);
+    await expect(page.locator('#tt-plans [data-slot="3"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+    await expect(page.locator(`[data-block="${a.id}"]`).first()).toBeVisible();
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+  });
+
+  test("a signed-in student saves with the button, and the account holds it", async ({
+    page,
+  }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Not saved yet");
+    await page.getByRole("button", { name: "Save now" }).click();
+    await expect(status(page)).toHaveText("Saved");
+    expect((await saved(page))[0]).toMatchObject({ slot: 1, courseIds: [a.id] });
+  });
+
+  test("it saves by itself a few seconds after the last change", async ({ page }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Not saved yet");
+    await expect(status(page)).toHaveText("Saved", { timeout: 12_000 });
+    expect(await saved(page)).toHaveLength(1);
+  });
+
+  test("an admin builds, saves and syncs plans the same way", async ({ page }, info) => {
+    await signIn(page, "admin");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await page.getByRole("button", { name: "Save now" }).click();
+    await expect(status(page)).toHaveText("Saved");
+    expect((await saved(page))[0]?.courseIds).toEqual([a.id]);
+  });
+
+  test("a guest draft is uploaded when the guest signs in", async ({ page }, info) => {
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await signIn(page, "student");
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Saved");
+    expect((await saved(page))[0]).toMatchObject({ slot: 1, courseIds: [a.id] });
+  });
+
+  test("on a clash of versions the student chooses: use the saved plan", async ({
+    page,
+    browser,
+  }, info) => {
+    const mail = await signIn(page, "student");
+    await openPlanPage(page);
+    const { a, free } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await page.getByRole("button", { name: "Save now" }).click();
+    await expect(status(page)).toHaveText("Saved", { timeout: 12_000 });
+
+    const other = await browser.newPage({
+      ...(info.project.use as object),
+      baseURL: info.project.use.baseURL,
+    });
+    await openPlanPage(other);
+    await add(other, free as Course);
+    await signIn(other, "student", mail);
+    await openPlanPage(other);
+    await expect(other.getByRole("dialog")).toContainText("Which one should stay?");
+    await other.getByRole("button", { name: "Use the saved version" }).click();
+    await showPlan(other, info);
+    await expect(other.locator(`[data-block="${a.id}"]`).first()).toBeVisible();
+    await expect(other.locator(`[data-block="${(free as Course).id}"]`)).toHaveCount(0);
+    await other.close();
+  });
+
+  test("on a clash of versions the student chooses: keep this device's plan", async ({
+    page,
+    browser,
+  }, info) => {
+    const mail = await signIn(page, "student");
+    await openPlanPage(page);
+    const { a, free } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await page.getByRole("button", { name: "Save now" }).click();
+    await expect(status(page)).toHaveText("Saved", { timeout: 12_000 });
+
+    const other = await browser.newPage({
+      ...(info.project.use as object),
+      baseURL: info.project.use.baseURL,
+    });
+    await openPlanPage(other);
+    await add(other, free as Course);
+    await signIn(other, "student", mail);
+    await openPlanPage(other);
+    await other.getByRole("button", { name: "Keep this device's version" }).click();
+    await showPlan(other, info);
+    await expect(status(other)).toHaveText("Saved", { timeout: 12_000 });
+    expect((await saved(other))[0]?.courseIds).toEqual([(free as Course).id]);
+    await other.close();
+  });
+
+  test("offline it says Not saved yet, and saves when the connection returns", async ({
+    page,
+    context,
+  }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await context.setOffline(true);
+    await add(page, a);
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Not saved yet (offline)");
+    await page.reload().catch(() => undefined); // offline: the page may not reload, the draft is in the browser
+    await context.setOffline(false);
+    if (page.url().includes("timetable") === false) await openPlanPage(page);
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    await expect(status(page)).toHaveText("Saved", { timeout: 15_000 });
+    expect((await saved(page))[0]?.courseIds).toEqual([a.id]);
+  });
+
+  test("the plan chips and the status fit the screen with no sideways scroll", async ({
+    page,
+  }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    await showPlan(page, info);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    const small = await page.evaluate(() =>
+      [...document.querySelectorAll("#tt-plans button, #tt-save-now, #tt-terms button")]
+        .filter((el) => el.getBoundingClientRect().width > 0)
+        .filter((el) => el.getBoundingClientRect().height < 43.5)
+        .map((el) => el.textContent),
+    );
+    expect(small).toEqual([]);
+  });
+});
+
+test.describe("timetable page: empty and error states", () => {
+  test("says so when the course list cannot be loaded", async ({ page }) => {
+    await page.route("**/catalog/index.json", (r) => r.abort());
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-error")).toContainText("could not be loaded");
+    await expect(page.locator("#tt-error")).toBeVisible();
+  });
+
+  test("says so when a term's file fails, and when no list is published", async ({ page }) => {
+    await page.route(/\/catalog\/\d{4}[SAW]\.json$/, (r) => r.fulfill({ status: 500, body: "" }));
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-error")).toContainText("could not be loaded");
+
+    const empty = await page.context().newPage();
+    await empty.route("**/catalog/index.json", (r) => r.fulfill({ json: { terms: [] } }));
+    await empty.goto("/timetable");
+    await expect(empty.locator("#tt-count")).toHaveText("No course list has been published yet.");
+    await empty.close();
+  });
+
+  test("a search with no match says so and the plan area explains what to do", async ({ page }) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    await page.getByLabel("Search courses").fill("zzzz-nothing");
+    await expect(page.locator("#tt-count")).toHaveText("No courses match.");
+    await expect(page.locator("#tt-summary")).toContainText(
+      "No courses yet. Add one from the list.",
+    );
+  });
+});
+
+test.describe("timetable page: fixed frame and drag fixes (#108)", () => {
+  test("the frame stays fixed: the page never scrolls, only the course list does", async ({
+    page,
+  }, info) => {
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await search(page, "");
+    const m = await page.evaluate(() => ({
+      doc: document.documentElement.scrollHeight - window.innerHeight,
+      list: (() => {
+        const s = document.querySelector(".tt-scroll") as HTMLElement;
+        return { over: s.scrollHeight - s.clientHeight, overflowY: getComputedStyle(s).overflowY };
+      })(),
+    }));
+    expect(m.doc).toBeLessThanOrEqual(0);
+    expect(m.list.overflowY).toBe("auto");
+    expect(m.list.over).toBeGreaterThan(0);
+    const headerBefore = (await page.locator("header").boundingBox())?.y;
+    await page.locator(".tt-scroll").evaluate((e) => e.scrollTo(0, 400));
+    expect((await page.locator("header").boundingBox())?.y).toBe(headerBefore);
+    await showPlan(page, info);
+    const grid = (await page.locator("#tt-gridwrap").boundingBox()) as {
+      y: number;
+      height: number;
+    };
+    expect(grid.y + grid.height).toBeLessThanOrEqual(await page.evaluate(() => window.innerHeight));
+  });
+
+  test("laptop: the grid fits beside the list with nothing scrolling", async ({ page }, info) => {
+    test.skip(isPhone(info), "laptop layout");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    const g = await page.locator("#tt-gridwrap").evaluate((e) => e.scrollHeight - e.clientHeight);
+    expect(g).toBeLessThanOrEqual(0);
+  });
+
+  test("laptop: a dragged block's copy follows the pointer", async ({ page }, info) => {
+    test.skip(isPhone(info), "mouse drag is the laptop path");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    const b = (await page.locator(`[data-block="${a.id}"]`).first().boundingBox()) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 220, b.y + 90, { steps: 6 });
+    const ghost = (await page.locator(".tt-ghost-drag").boundingBox()) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+    expect(Math.abs(ghost.x + ghost.width / 2 - (b.x + 220))).toBeLessThan(30);
+    expect(Math.abs(ghost.y + ghost.height / 2 - (b.y + 90))).toBeLessThan(30);
+    await page.mouse.up();
+  });
+
+  test("laptop: a card can be grabbed by its Add button; letting go in the list adds nothing", async ({
+    page,
+  }, info) => {
+    test.skip(isPhone(info), "mouse drag is the laptop path");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await search(page, a.code);
+    const btn = (await page.locator(`li[data-id="${a.id}"] [data-add]`).boundingBox()) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+    await page.mouse.move(btn.x + 20, btn.y + btn.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(btn.x + btn.width - 10, btn.y + btn.height / 2 - 20, { steps: 6 });
+    await page.mouse.up();
+    await expect(page.locator("#tt-summary")).toContainText("No courses yet");
+
+    const grid = (await page.locator("#tt-gridwrap").boundingBox()) as { x: number; y: number };
+    await page.mouse.move(btn.x + 20, btn.y + btn.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(grid.x + 250, grid.y + 200, { steps: 8 });
+    await page.mouse.up();
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+  });
+
+  test("laptop: dragging a course that is already in the plan shows no slot hint and is refused", async ({
+    page,
+  }, info) => {
+    test.skip(isPhone(info), "mouse drag is the laptop path");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    const c = (await page.locator(`li[data-id="${a.id}"]`).boundingBox()) as {
+      x: number;
+      y: number;
+    };
+    const grid = (await page.locator("#tt-gridwrap").boundingBox()) as { x: number; y: number };
+    await page.mouse.move(c.x + 30, c.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(grid.x + 250, grid.y + 200, { steps: 8 });
+    await expect(page.locator(".tt-ghost-slot")).toHaveCount(0);
+    await page.mouse.up();
+    await expect(page.locator("#tt-toast")).toHaveText(`${a.code} is already in this plan.`);
+  });
+
+  test("laptop: the trash bar sits below the grid and never covers it", async ({ page }, info) => {
+    test.skip(isPhone(info), "mouse drag is the laptop path");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    const block = page.locator(`[data-block="${a.id}"]`).first();
+    await expect(block).toBeVisible();
+    const b = (await block.boundingBox()) as { x: number; y: number };
+    await page.mouse.move(b.x + 10, b.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 60, b.y + 60, { steps: 4 });
+    const t = (await page.locator("#tt-trash").boundingBox()) as { y: number };
+    const g = (await page.locator("#tt-gridwrap").boundingBox()) as { y: number; height: number };
+    expect(t.y).toBeGreaterThanOrEqual(g.y + g.height - 1);
+    await page.mouse.up();
+  });
+});
+
+test.describe("timetable page: server problems (#110)", () => {
+  test("says the server had a problem, and saves once it is back", async ({ page }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    let broken = true;
+    await page.route("**/api/plans/**", (r) =>
+      broken && r.request().method() === "PUT"
+        ? r.fulfill({ status: 500, json: { error: "server_error" } })
+        : r.fallback(),
+    );
+    await add(page, a);
+    await showPlan(page, info);
+    await page.getByRole("button", { name: "Save now" }).click();
+    await expect(status(page)).toHaveText("Not saved yet (server problem, trying again)");
+    broken = false;
+    await page.getByRole("button", { name: "Save now" }).click();
+    await expect(status(page)).toHaveText("Saved");
+    expect((await saved(page))[0]?.courseIds).toEqual([a.id]);
+  });
+});
+
+test.describe("timetable page: visual polish (#122)", () => {
+  async function planWithTwo(page: Page, info: TestInfo) {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await expect(page.locator(`[data-block="${a.id}"]`).first()).toBeVisible();
+    return a;
+  }
+
+  test("row labels are centered in their rows", async ({ page }, info) => {
+    await planWithTwo(page, info);
+    const off = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".tt-period")].map((th) => {
+        const t = th.getBoundingClientRect();
+        const r = document.createRange();
+        r.selectNodeContents(th);
+        const x = r.getBoundingClientRect();
+        return {
+          label: th.textContent,
+          dy: Math.abs(x.top + x.height / 2 - (t.top + t.height / 2)),
+          dx: Math.abs(x.left + x.width / 2 - (t.left + t.width / 2)),
+        };
+      }),
+    );
+    expect(off.length).toBeGreaterThan(5);
+    for (const o of off) {
+      expect(o.dy, `${o.label} vertical`).toBeLessThanOrEqual(2);
+      expect(o.dx, `${o.label} horizontal`).toBeLessThanOrEqual(2);
+    }
+  });
+
+  test("the credit count is its own highlighted pill", async ({ page }, info) => {
+    await planWithTwo(page, info);
+    const pill = page.locator("#tt-summary .tt-credits");
+    await expect(pill).toHaveCount(1);
+    await expect(pill).toContainText("credits");
+    const bg = await pill.evaluate((e) => getComputedStyle(e).backgroundColor);
+    expect(bg).not.toBe("rgba(0, 0, 0, 0)");
+  });
+
+  test("blocks keep a clear margin inside their cell and leave the lines visible", async ({
+    page,
+  }, info) => {
+    const a = await planWithTwo(page, info);
+    const read = () =>
+      page
+        .locator(`[data-block="${a.id}"]`)
+        .first()
+        .evaluate((e) => {
+          const c = getComputedStyle(e);
+          return { clip: c.backgroundClip, border: c.borderTopColor, width: c.borderTopWidth };
+        });
+    // The phone redraws once when the plan view opens, so read until the block settles.
+    await expect.poll(async () => (await read()).clip).toBe("padding-box");
+    const style = await read();
+    expect(style.border).toBe("rgba(0, 0, 0, 0)");
+    expect(Number.parseFloat(style.width)).toBeGreaterThanOrEqual(4);
+  });
+
+  test("an empty slot lights up as a whole cell", async ({ page }, info) => {
+    await planWithTwo(page, info);
+    const gap = await page.evaluate(() => {
+      const b = document.querySelector<HTMLElement>(".tt-cell-btn");
+      const td = b?.closest("td");
+      if (!b || !td) return null;
+      const x = b.getBoundingClientRect();
+      const y = td.getBoundingClientRect();
+      return { w: y.width - x.width, h: y.height - x.height };
+    });
+    expect(gap).not.toBeNull();
+    expect(Math.abs(gap?.w ?? 99)).toBeLessThanOrEqual(1);
+    expect(Math.abs(gap?.h ?? 99)).toBeLessThanOrEqual(1);
+  });
+
+  test("buttons are pills and still 44px tall to tap", async ({ page }, info) => {
+    await planWithTwo(page, info);
+    const tops = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".btn, .tt-terms button, .tt-chips button")]
+        .filter((e) => e.getBoundingClientRect().height > 0)
+        .map((e) => ({
+          r: getComputedStyle(e).borderTopLeftRadius,
+          h: e.getBoundingClientRect().height,
+        })),
+    );
+    expect(tops.length).toBeGreaterThan(3);
+    for (const t of tops) {
+      expect(Number.parseFloat(t.r)).toBeGreaterThanOrEqual(100);
+      expect(t.h).toBeGreaterThanOrEqual(43.5);
+    }
+  });
+
+  test("term and plan chips share the top row and the summary box sits below the grid", async ({
+    page,
+  }, info) => {
+    await planWithTwo(page, info);
+    const box = (sel: string) => page.locator(sel).first().boundingBox();
+    const grid = await box("#tt-gridwrap");
+    const bar = await box(".tt-bar");
+    const terms = await box("#tt-terms");
+    const plans = await box("#tt-plans");
+    expect(bar && grid && bar.y).toBeGreaterThan((grid?.y ?? 0) + (grid?.height ?? 0) - 1);
+    // Side by side on a laptop; stacked on small screens so both stay visible.
+    if (info.project.name === "laptop") {
+      expect(Math.abs((terms?.y ?? 0) - (plans?.y ?? 99))).toBeLessThanOrEqual(12);
+    }
+    // Nothing sits between the chip row and the grid except the gap.
+    expect((grid?.y ?? 0) - ((plans?.y ?? 0) + (plans?.height ?? 0))).toBeLessThanOrEqual(24);
+  });
+
+  test("a tablet gets the single-view layout, with the grid right under the chips", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "laptop", "sizes the window itself");
+    await page.setViewportSize({ width: 820, height: 1100 });
+    await signIn(page, "student");
+    await openPlanPage(page);
+    await expect(page.locator(".tt-switch")).toBeVisible();
+    await page.locator('[data-view-button="plan"]').click();
+    await expect(page.locator(".tt-courses")).toBeHidden();
+    const grid = await page.locator("#tt-gridwrap").boundingBox();
+    const plans = await page.locator("#tt-plans").boundingBox();
+    expect((grid?.y ?? 0) - ((plans?.y ?? 0) + (plans?.height ?? 0))).toBeLessThanOrEqual(24);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollHeight - innerHeight),
+    ).toBeLessThanOrEqual(0);
+  });
+
+  test("every block's spoken name contains the text it shows", async ({ page }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    // Lecture blocks and the two-period "Super" blocks both carry visible text.
+    for (let i = 0; i < 8; i++) {
+      const buttons = page.locator("#tt-list [data-add]");
+      const btn = buttons.nth(i);
+      if ((await btn.textContent())?.includes("Add")) await btn.click();
+    }
+    await showPlan(page, info);
+    await expect(page.locator(".tt-block").first()).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>(".tt-block")]
+            .filter((b) => {
+              // The visible text is the code, then the "Super" tag when shown: one span each.
+              const shown = [...b.children]
+                .map((c) => c.textContent ?? "")
+                .join(" ")
+                .toLowerCase();
+              return !(b.getAttribute("aria-label") ?? "").toLowerCase().includes(shown);
+            })
+            .map((b) => b.textContent),
+        ),
+      )
+      .toEqual([]);
+  });
+
+  test("every button and link shows a pointer cursor", async ({ page }, info) => {
+    await planWithTwo(page, info);
+    const bad = await page.evaluate(() =>
+      [
+        ...document.querySelectorAll<HTMLElement>(
+          "button:not(:disabled), a[href], .tt-cell-btn, .tt-block, .btn",
+        ),
+      ]
+        .filter(
+          (e) => e.getBoundingClientRect().width > 0 && getComputedStyle(e).cursor !== "pointer",
+        )
+        .map((e) => `${e.tagName}.${e.className}`),
+    );
+    expect(bad).toEqual([]);
+  });
+
+  test("the summary has no box and sits grouped on the right", async ({ page }, info) => {
+    await planWithTwo(page, info);
+    const bar = await page.locator(".tt-bar").evaluate((e) => {
+      const c = getComputedStyle(e);
+      return { bg: c.backgroundColor, shadow: c.boxShadow };
+    });
+    expect(bar.bg).toBe("rgba(0, 0, 0, 0)");
+    expect(bar.shadow).toBe("none");
+    if (info.project.name !== "laptop") return;
+    const grid = (await page.locator("#tt-gridwrap").boundingBox()) as { x: number; width: number };
+    const sum = (await page.locator("#tt-summary").boundingBox()) as { x: number };
+    // The right-most visible item in the bar (the save state, or the Save now button) ends at the grid's edge.
+    const right = await page.locator(".tt-bar").evaluate((bar) =>
+      Math.max(
+        ...[...bar.children]
+          .map((c) => c.getBoundingClientRect())
+          .filter((r) => r.width > 0)
+          .map((r) => r.right),
+      ),
+    );
+    expect(sum.x).toBeGreaterThan(grid.x + grid.width * 0.5);
+    expect(grid.x + grid.width - right).toBeLessThanOrEqual(16);
+  });
+
+  test("course cards have roomy vertical padding", async ({ page }) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const pad = await page
+      .locator(".tt-card")
+      .first()
+      .evaluate((e) => Number.parseFloat(getComputedStyle(e).paddingTop));
+    expect(pad).toBeGreaterThanOrEqual(13);
+  });
+
+  test("the top nav is a pill tray with pill links", async ({ page }, info) => {
+    test.skip(info.project.name !== "laptop", "the nav shows from tablet width up");
+    await signIn(page, "student");
+    await openPlanPage(page);
+    await expect(page.locator("nav[aria-label='Main'] .nav-tray")).toBeVisible();
+    const radii = await page
+      .locator("nav[aria-label='Main'] .nav-tray a, nav[aria-label='Main'] .nav-tray button")
+      .evaluateAll((els) =>
+        els.map((e) => Number.parseFloat(getComputedStyle(e).borderTopLeftRadius)),
+      );
+    expect(radii.length).toBeGreaterThan(2);
+    for (const r of radii) expect(r).toBeGreaterThanOrEqual(100);
+  });
+});

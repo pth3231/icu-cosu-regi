@@ -3,6 +3,8 @@ import type { User } from "./db/users";
 
 export type Bindings = {
   DB: D1Database;
+  /** Static files (the catalog). Reading one costs no Worker request budget beyond the call itself. */
+  ASSETS: Fetcher;
   SESSION_SECRET: string;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;

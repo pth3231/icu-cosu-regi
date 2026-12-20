@@ -1,13 +1,16 @@
 import { Hono } from "hono";
 import { csrf } from "hono/csrf";
+import { HTTPException } from "hono/http-exception";
 import { sessionMiddleware } from "./auth/session";
 import type { Env } from "./env";
 import { admin } from "./routes/admin";
 import { auth } from "./routes/auth";
 import { dev } from "./routes/dev";
 import { account, home } from "./routes/home";
+import { plans } from "./routes/plans";
 import { privacy } from "./routes/privacy";
 import { professor } from "./routes/professor";
+import { timetable } from "./routes/timetable";
 import { Layout } from "./views/layout";
 
 const app = new Hono<Env>();
@@ -18,8 +21,10 @@ app.use(sessionMiddleware);
 app.route("/admin", admin);
 app.route("/auth", auth);
 app.route("/dev", dev);
+app.route("/api/plans", plans);
 app.route("/privacy", privacy);
 app.route("/professor", professor);
+app.route("/timetable", timetable);
 app.route("/account", account);
 app.route("/", home);
 
@@ -36,6 +41,26 @@ app.notFound((c) => {
       </a>
     </Layout>,
     404,
+  );
+});
+
+// Anything not handled above (for example a database that is behind on migrations). One clear log
+// line with the cause, a JSON body for the API and a page for everything else. Never the stack.
+app.onError((err, c) => {
+  if (err instanceof HTTPException) return err.getResponse();
+  const path = new URL(c.req.url).pathname;
+  console.error(`${c.req.method} ${path} failed: ${err.message.slice(0, 300)}`);
+  if (path.startsWith("/api/")) return c.json({ error: "server_error" }, 500);
+  const session = c.get("session");
+  return c.html(
+    <Layout title="Something went wrong" user={session && { role: session.role }}>
+      <h1 class="text-2xl font-bold tracking-tight">Something went wrong</h1>
+      <p class="mt-2 text-ink-soft">The server had a problem. Please try again in a moment.</p>
+      <a href="/" class="btn btn-primary mt-5">
+        Back to home
+      </a>
+    </Layout>,
+    500,
   );
 });
 

@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bindings } from "../src/env";
 import app from "../src/index";
+import { noAssets } from "./helpers/assets";
 import { createTestDb } from "./helpers/db";
 
 let db: D1Database;
@@ -27,6 +28,7 @@ beforeAll(async () => {
     GOOGLE_CLIENT_ID: "client-1",
     GOOGLE_CLIENT_SECRET: "client-secret-1",
     ICU_EMAIL_DOMAIN: "icu.ac.jp",
+    ASSETS: noAssets,
     ADMIN_EMAIL: "",
   };
 });
