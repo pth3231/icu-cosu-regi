@@ -25,6 +25,8 @@ let canStore = true;
 let signedIn = false;
 let saving = false;
 let timer = 0;
+let retryTimer = 0;
+let serverProblem = false; // the last call got a 5xx answer
 let onChange: () => void = () => {};
 let onData: () => void = () => {};
 let ask: (c: Conflict) => Promise<"mine" | "saved"> = async () => "mine";
@@ -101,6 +103,7 @@ async function push(ref: PlanRef): Promise<"ok" | "retry" | "rejected"> {
     rejected.set(key, { sig: sig(sent), message: await refusalText(res) });
     return "rejected";
   }
+  serverProblem = res.status >= 500;
   if (!res.ok) return "retry"; // 401 after the session ended, or a server error
   rejected.delete(key);
   const saved: ServerPlan = empty
@@ -143,6 +146,11 @@ export async function flush() {
   } finally {
     saving = false;
     onChange();
+    // A server problem is usually brief: try again by itself, once at a time.
+    clearTimeout(retryTimer);
+    if (serverProblem && pending(store).length > 0) {
+      retryTimer = window.setTimeout(() => void flush(), 30_000);
+    }
   }
 }
 
@@ -152,7 +160,11 @@ export async function pull() {
   let plans: ServerPlan[];
   try {
     const res = await fetch("/api/plans");
-    if (!res.ok) return;
+    serverProblem = res.status >= 500;
+    if (!res.ok) {
+      onChange();
+      return;
+    }
     plans = ((await res.json()) as { plans: ServerPlan[] }).plans;
   } catch {
     return; // offline: the dirty plans wait
@@ -193,6 +205,9 @@ export function status(ref: PlanRef): Status {
   if (d.dirty && bad && bad.sig === sig(d))
     return { kind: "refused", text: `Not saved: ${bad.message}` };
   if (d.dirty && saving) return { kind: "saving", text: "Saving…" };
+  if (d.dirty && serverProblem) {
+    return { kind: "dirty", text: "Not saved yet (server problem, trying again)" };
+  }
   if (d.dirty)
     return { kind: "dirty", text: navigator.onLine ? "Not saved yet" : "Not saved yet (offline)" };
   return { kind: "saved", text: d.savedAt ? "Saved" : "Empty" };

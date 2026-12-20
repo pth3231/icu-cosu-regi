@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "npm run build && wrangler dev",
+    "dev": "npm run build && wrangler d1 migrations apply DB --local && wrangler dev",
     "build": "npm run build:css && npm run build:js && npm run build:vendor",
     "build:css": "tailwindcss -i src/client/styles.css -o public/app.css --minify",
     "build:js": "esbuild src/client/main.ts --bundle --minify --outfile=public/app.js && esbuild src/client/timetable.ts --bundle --minify --outfile=public/timetable.js",

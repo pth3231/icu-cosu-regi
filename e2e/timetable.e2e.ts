@@ -254,8 +254,13 @@ test.describe("timetable page: grid and planning", () => {
     await add(page, a);
     await showPlan(page, info);
     expect(await overflow(page)).toBeLessThanOrEqual(0);
-    const box = await page.locator(`[data-block="${a.id}"]`).first().boundingBox();
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5);
+    // The phone redraws once when the plan view opens, so measure until it settles.
+    await expect
+      .poll(
+        async () =>
+          (await page.locator(`[data-block="${a.id}"]`).first().boundingBox())?.height ?? 0,
+      )
+      .toBeGreaterThanOrEqual(43.5);
   });
 
   test("no console errors while planning", async ({ page }, info) => {
@@ -907,5 +912,27 @@ test.describe("timetable page: fixed frame and drag fixes (#108)", () => {
     const g = (await page.locator("#tt-gridwrap").boundingBox()) as { y: number };
     expect(t.y + t.height).toBeLessThanOrEqual(g.y + 1);
     await page.mouse.up();
+  });
+});
+
+test.describe("timetable page: server problems (#110)", () => {
+  test("says the server had a problem, and saves once it is back", async ({ page }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    let broken = true;
+    await page.route("**/api/plans/**", (r) =>
+      broken && r.request().method() === "PUT"
+        ? r.fulfill({ status: 500, json: { error: "server_error" } })
+        : r.fallback(),
+    );
+    await add(page, a);
+    await showPlan(page, info);
+    await page.getByRole("button", { name: "Save now" }).click();
+    await expect(status(page)).toHaveText("Not saved yet (server problem, trying again)");
+    broken = false;
+    await page.getByRole("button", { name: "Save now" }).click();
+    await expect(status(page)).toHaveText("Saved");
+    expect((await saved(page))[0]?.courseIds).toEqual([a.id]);
   });
 });
