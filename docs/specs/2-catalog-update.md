@@ -87,6 +87,19 @@ The catalog is a static file in the repo, so the existing deploy serves it for f
 - Required checks (`check`, `criteria`) do not run on a pull request opened with the default workflow token. The job therefore uses a fine-grained token limited to this repository (contents and pull requests only), stored in the same environment. Alternative: a GitHub App. This is the owner's decision (open question 1).
 - Where it merges: a data PR into `develop` reaches students only with the next release. To reach students daily it has to go into `main`, which needs the owner's explicit permission for the job (open question 2). Recommended: the job opens PRs into `main`; the owner merges the first runs by hand; after a few clean runs the owner may switch on auto-merge, which applies only to runs that passed every gate and are not `needs review`.
 
+## Setup by the owner (once)
+
+All of these are typed by the owner in the GitHub settings. Nobody else handles the values.
+
+1. Environment `catalog` (Settings, Environments). Restrict its deployment branches to `main`.
+2. Environment secrets `ICU_USER` and `ICU_PASS`: the ICU login.
+3. Environment secret `CATALOG_BOT_TOKEN`: a fine-grained token for this repository only, with Contents and Pull requests set to read and write. Pull requests opened with it start the required checks.
+4. Run "Catalog login check" by hand. Then run "Catalog update" by hand with the dry run left on and read the report in the run summary.
+5. When the report looks right, run it once with the dry run off, review and merge the pull request.
+6. Environment variable `CATALOG_ENABLED` set to `true` turns the daily schedule on. Variable `CATALOG_TARGET_BRANCH` chooses where pull requests go (default `develop`). Set it to `main` only when the owner has decided open question 2.
+
+The workflows must exist on `main` to be started by hand or by the schedule, so the first run needs a release.
+
 ## Alerts
 
 A failed run fails the workflow, which emails the owner through GitHub. The failure message names the gate and gives counts and never the data. A successful run with changes is the PR itself.

@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p scripts",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "catalog:login-check": "esbuild scripts/catalog/login-check.ts --bundle --platform=node --format=esm --log-level=warning --outfile=.build/login-check.mjs && node .build/login-check.mjs"
+    "catalog:login-check": "esbuild scripts/catalog/login-check.ts --bundle --platform=node --format=esm --log-level=warning --outfile=.build/login-check.mjs && node .build/login-check.mjs",
+    "catalog:update": "esbuild scripts/catalog/update.ts --bundle --platform=node --format=esm --log-level=warning --outfile=.build/update.mjs && node .build/update.mjs"
   },
   "dependencies": {
     "hono": "^5.0.3",

@@ -42,7 +42,14 @@ export function readForms(html: string): Form[] {
     const fields: Record<string, string> = {};
     for (const i of (f[2] ?? "").matchAll(new RegExp(`<input\\b${TAG_BODY}>`, "gi"))) {
       const ia = attributes(i[1] ?? "");
-      if (ia.name) fields[ia.name] = ia.value ?? "";
+      const type = (ia.type ?? "text").toLowerCase();
+      // Send what a browser would: no buttons or images, and boxes only when ticked.
+      if (!ia.name || ["submit", "button", "image", "reset", "file"].includes(type)) continue;
+      if (type === "checkbox" || type === "radio") {
+        const ticked = /\bchecked\b/i.test((i[1] ?? "").replace(/"[^"]*"|'[^']*'/g, ""));
+        if (!ticked) continue;
+        fields[ia.name] = ia.value ?? "on";
+      } else fields[ia.name] = ia.value ?? "";
     }
     forms.push({ action: a.action ?? "", method: (a.method ?? "get").toLowerCase(), fields });
   }
