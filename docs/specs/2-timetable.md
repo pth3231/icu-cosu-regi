@@ -122,8 +122,8 @@ Lives in `src/timetable/` with no browser or Worker imports, so one set of unit 
 
 - `parseSlot("3/M")` or `parseSlot("*4/M")` returns `{ day, start, end, super }` in minutes, or an error.
 - `clashes(plan, course)` returns the plan courses with a slot whose time range overlaps one of `course`'s slots on the same day.
-- `canAdd(plan, course)` fails with `duplicate`, `clash` or `no_time`.
-- `totalCredits(plan)` skips ELA courses.
+- `canAdd(plan, course)` fails with `duplicate` (the same course, or another section of a course already in the plan), `no_time`, `full` (20 courses) or `clash`, in that order, and names the courses involved.
+- `totalCredits(plan)` adds only counted credits and rounds to 2 decimals (three PE courses of a third make 1).
 - `validatePlan(courseIds, catalog)` is what the Worker runs on Save: unknown id, duplicate, clash, no time, more than 20 courses.
 
 ## Screens
