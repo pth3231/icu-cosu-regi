@@ -2,8 +2,15 @@ import { type Catalog, type Course, validateCatalog } from "../timetable/catalog
 import { searchCourses } from "../timetable/filter";
 import { blocksOf, gridShape, periodRows, refusalMessage } from "../timetable/grid";
 import { canAdd, totalCredits } from "../timetable/plan";
-import type { Day } from "../timetable/schedule";
-import { currentTerm, formatSlot, formatSlots, sortTerms, termLabel } from "../timetable/terms";
+import { type Day, type Range, slotRange } from "../timetable/schedule";
+import {
+  currentTerm,
+  formatPeriod,
+  formatSlot,
+  formatSlots,
+  sortTerms,
+  termLabel,
+} from "../timetable/terms";
 
 const PAGE = 40;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -16,12 +23,15 @@ const state = {
   text: "",
   lang: "" as "" | "E" | "J",
   shown: PAGE,
+  slot: null as { day: Day; period: number } | null,
   // Course ids in the plan, per term. Draft storage and accounts come later; this is the in-page state.
   plans: new Map<string, string[]>(),
 };
 
 const PX = 0.75; // pixels per minute on the grid
 const HEAD = 36; // height of the day header row, px
+const cellRange = (s: { day: Day; period: number }): Range =>
+  slotRange({ day: s.day, period: s.period, super: false });
 const DAY_LABEL: Record<Day, string> = {
   M: "Mon",
   TU: "Tue",
@@ -104,13 +114,33 @@ let toastTimer = 0;
 function renderList() {
   const catalog = state.catalogs.get(state.term);
   if (!catalog) return;
-  const found = searchCourses(catalog.courses, { text: state.text, lang: state.lang });
+  const slot = state.slot ? cellRange(state.slot) : null;
+  const found = searchCourses(catalog.courses, {
+    text: state.text,
+    lang: state.lang,
+    slot,
+    plan: planCourses(),
+  });
+  const chip = $("tt-slotchip");
+  chip.hidden = !state.slot;
+  if (state.slot) {
+    const name = formatPeriod(state.slot.day, state.slot.period);
+    chip.textContent = `${name} ×`;
+    chip.setAttribute("aria-label", `Clear the time filter: ${name}`);
+  }
   const list = $("tt-list");
   list.replaceChildren(...found.slice(0, state.shown).map(card));
   $("tt-more").hidden = found.length <= state.shown;
   const n = found.length;
+  const what = `${n} ${n === 1 ? "course" : "courses"}`;
   $("tt-count").textContent =
-    n === 0 ? "No courses match." : `${n} ${n === 1 ? "course" : "courses"}`;
+    n === 0
+      ? state.slot
+        ? "No course fits this time."
+        : "No courses match."
+      : state.slot
+        ? `${what} fit this time`
+        : what;
 }
 
 function renderPlan() {
@@ -145,8 +175,19 @@ function renderPlan() {
     tr.appendChild(th);
     for (const d of shape.days) {
       const td = el("td", "tt-cell");
-      td.dataset.day = d;
-      td.dataset.period = row.label;
+      if (row.label !== "Lunch") {
+        const period = Number(row.label);
+        const r = cellRange({ day: d, period });
+        const taken = blocks.some((b) => b.day === d && b.start < r.end && r.start < b.end);
+        if (!taken) {
+          const b = el("button", "tt-cell-btn") as HTMLButtonElement;
+          b.type = "button";
+          b.dataset.day = d;
+          b.dataset.period = String(period);
+          b.setAttribute("aria-label", `${formatPeriod(d, period)}: show courses that fit`);
+          td.appendChild(b);
+        }
+      }
       tr.appendChild(td);
     }
     body.appendChild(tr);
@@ -212,6 +253,7 @@ function removeCourse(c: Course) {
 function afterChange(message: string) {
   say(message);
   renderPlan();
+  if (state.slot) renderList();
   syncButtons();
 }
 
@@ -304,6 +346,14 @@ function wire() {
     else addCourse(c);
   });
   $("tt-gridwrap").addEventListener("click", (e) => {
+    const cell = (e.target as HTMLElement).closest<HTMLElement>("[data-period]");
+    if (cell?.dataset.day) {
+      state.slot = { day: cell.dataset.day as Day, period: Number(cell.dataset.period) };
+      state.shown = PAGE;
+      renderList();
+      setView("courses");
+      return;
+    }
     const b = (e.target as HTMLElement).closest<HTMLElement>("[data-block]");
     const c = courseById(b?.dataset.block);
     if (c) openDetail(c);
@@ -317,6 +367,11 @@ function wire() {
   });
   dlg.addEventListener("click", (e) => {
     if (e.target === dlg) dlg.close(); // a tap on the backdrop
+  });
+  $("tt-slotchip").addEventListener("click", () => {
+    state.slot = null;
+    state.shown = PAGE;
+    renderList();
   });
   $("tt-more").addEventListener("click", () => {
     state.shown += PAGE;

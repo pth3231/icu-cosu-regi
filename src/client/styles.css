@@ -213,6 +213,28 @@
   .tt-empty {
     color: var(--color-ink-soft);
   }
+  .tt-slotchip {
+    align-self: flex-start;
+    min-height: 44px;
+    border-radius: 999px;
+    border: 2px solid var(--color-amber-deep);
+    background: var(--color-surface);
+    padding: 0 1rem;
+    font-weight: 700;
+    color: var(--color-amber-deep);
+  }
+  .tt-slotchip[hidden] {
+    display: none;
+  }
+  .tt-cell-btn {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 44px;
+  }
+  .tt-cell-btn:hover {
+    background: var(--color-sunken);
+  }
   .tt-add {
     margin-top: 0.6rem;
     width: 100%;

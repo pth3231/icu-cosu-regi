@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { currentTerm, formatSlot, formatSlots, sortTerms, termLabel } from "../src/timetable/terms";
+import {
+  currentTerm,
+  formatPeriod,
+  formatSlot,
+  formatSlots,
+  sortTerms,
+  termLabel,
+} from "../src/timetable/terms";
 
 describe("terms", () => {
   it("labels a term", () => {
@@ -42,5 +49,14 @@ describe("formatSlot", () => {
   it("joins slots and says so when there are none", () => {
     expect(formatSlots(["3/M", "3/W"])).toBe("Mon 3, Wed 3");
     expect(formatSlots([])).toBe("No set time");
+  });
+});
+
+describe("formatPeriod", () => {
+  it("writes a grid cell with an ordinal", () => {
+    expect(formatPeriod("M", 3)).toBe("Mon 3rd period");
+    expect(formatPeriod("TU", 1)).toBe("Tue 1st period");
+    expect(formatPeriod("W", 2)).toBe("Wed 2nd period");
+    expect(formatPeriod("F", 4)).toBe("Fri 4th period");
   });
 });

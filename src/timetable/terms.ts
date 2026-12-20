@@ -1,4 +1,4 @@
-import { parseSlot } from "./schedule";
+import { type Day, parseSlot } from "./schedule";
 
 const SEASON = { S: "Spring", A: "Autumn", W: "Winter" } as const;
 const ORDER = { S: 0, A: 1, W: 2 } as const;
@@ -36,3 +36,8 @@ export function formatSlot(text: string): string {
 
 export const formatSlots = (slots: string[]) =>
   slots.length ? slots.map(formatSlot).join(", ") : "No set time";
+
+const ORDINAL = ["th", "st", "nd", "rd"];
+/** "Mon 3rd period", for a grid cell. */
+export const formatPeriod = (day: Day, period: number) =>
+  `${DAY_NAME[day]} ${period}${ORDINAL[period] ?? "th"} period`;
