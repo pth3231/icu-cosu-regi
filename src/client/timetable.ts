@@ -30,7 +30,8 @@ const state = {
 };
 
 const PX_MIN = 0.6; // a 75 minute block stays 45px tall, the smallest comfortable tap target
-const PX_MAX = 0.9;
+const PX_MAX = 1.3;
+let lastGrid = { key: "", ids: new Set<string>() }; // what the grid showed last, to animate only what is new
 let px = 0.75; // pixels per minute on the grid, fitted to the space by renderPlan
 let dragging = false;
 const HEAD = 36; // height of the day header row, px
@@ -79,8 +80,8 @@ function card(c: Course): HTMLLIElement {
   if (c.lang) head.appendChild(el("span", "tt-meta", { E: "EN", J: "JP", O: "Other" }[c.lang]));
   li.appendChild(head);
   li.appendChild(el("p", "tt-title", c.title));
-  if (c.titleJa) li.appendChild(el("p", "tt-sub", c.titleJa));
-  if (c.instructors.length) li.appendChild(el("p", "tt-sub", c.instructors.join(", ")));
+  const sub = [c.titleJa, c.instructors.join(", ")].filter(Boolean).join(" · ");
+  if (sub) li.appendChild(el("p", "tt-sub", sub));
   li.appendChild(el("p", "tt-slots", formatSlots(c.slots)));
   const b = el("button", "btn tt-add") as HTMLButtonElement;
   b.type = "button";
@@ -161,6 +162,8 @@ function renderList() {
 function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const plan = planCourses();
   const blocks = blocksOf(plan);
+  const at = plans.current().active;
+  const key = `${state.term}/${at?.slot ?? 1}`;
   const ghostBlocks = ghost ? blocksOf([ghost.course]) : [];
   const shape = gridShape([...blocks, ...ghostBlocks]);
   const rows = periodRows(shape.end);
@@ -171,9 +174,18 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
       ? Math.min(PX_MAX, Math.max(PX_MIN, (room - HEAD - 4) / (shape.end - shape.start)))
       : 0.75;
   const n = plan.length;
-  $("tt-summary").textContent = n
-    ? `${n} ${n === 1 ? "course" : "courses"} · ${totalCredits(plan)} credits`
-    : "No courses yet. Add one from the list.";
+  const summary = $("tt-summary");
+  if (n) {
+    const credits = el("span", "tt-credits");
+    credits.appendChild(el("b", "", String(totalCredits(plan))));
+    credits.appendChild(document.createTextNode(" credits"));
+    summary.replaceChildren(
+      document.createTextNode(`${n} ${n === 1 ? "course" : "courses"} `),
+      credits,
+    );
+  } else {
+    summary.textContent = "No courses yet. Add one from the list.";
+  }
 
   const table = el("table", "tt-grid") as HTMLTableElement;
   table.appendChild(el("caption", "sr-only", `Weekly timetable, ${termLabel(state.term)}`));
@@ -221,10 +233,13 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   for (const b of blocks) {
     const course = plan.find((c) => c.id === b.id) as Course;
     const btn = el("button", `tt-block tt-block-${course.lang || "O"}`) as HTMLButtonElement;
+    if (lastGrid.key === key && !lastGrid.ids.has(b.id)) btn.classList.add("tt-new");
     btn.type = "button";
     btn.dataset.block = b.id;
     place(btn, b, shape);
-    btn.setAttribute("aria-label", `${course.code} ${course.title}, ${DAY_LABEL[b.day]}. Details`);
+    // The name starts with the visible text (code, and "Super" when shown), as WCAG label-in-name asks.
+    const shownText = b.super ? `${course.code} Super` : course.code;
+    btn.setAttribute("aria-label", `${shownText} ${course.title}, ${DAY_LABEL[b.day]}. Details`);
     btn.appendChild(el("span", "tt-block-code", course.code));
     if (b.super) btn.appendChild(el("span", "tt-block-tag", "Super"));
     layer.appendChild(btn);
@@ -239,6 +254,8 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
     layer.appendChild(g);
   }
   const inner = el("div", "tt-gridinner");
+  if (lastGrid.key !== key) inner.classList.add("tt-swap");
+  lastGrid = { key, ids: new Set(blocks.map((b) => b.id)) };
   inner.appendChild(table);
   inner.appendChild(layer);
   $("tt-gridwrap").replaceChildren(inner);

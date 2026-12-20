@@ -17,7 +17,7 @@ timetable.get("/", (c) => {
         data-view="courses"
       >
         <h1 class="sr-only">Timetable</h1>
-        <fieldset class="tt-switch tt-fieldset md:hidden">
+        <fieldset class="tt-switch tt-fieldset lg:hidden">
           <legend class="sr-only">View</legend>
           <button type="button" data-view-button="courses" aria-pressed="true">
             Courses
@@ -26,9 +26,14 @@ timetable.get("/", (c) => {
             Timetable
           </button>
         </fieldset>
-        <fieldset id="tt-terms" class="tt-terms tt-fieldset">
-          <legend class="sr-only">Term</legend>
-        </fieldset>
+        <div class="tt-toprow">
+          <fieldset id="tt-terms" class="tt-terms tt-fieldset">
+            <legend class="sr-only">Term</legend>
+          </fieldset>
+          <fieldset id="tt-plans" class="tt-terms tt-fieldset">
+            <legend class="sr-only">Plan</legend>
+          </fieldset>
+        </div>
         <div class="tt-layout">
           <section class="tt-courses" aria-label="Courses">
             <div class="tt-search">
@@ -43,26 +48,22 @@ timetable.get("/", (c) => {
                 autocomplete="off"
                 enterkeyhint="search"
               />
-              <fieldset id="tt-lang" class="tt-chips tt-fieldset">
-                <legend class="sr-only">Language</legend>
-                <button type="button" data-lang="" aria-pressed="true">
-                  All
-                </button>
-                <button type="button" data-lang="E" aria-pressed="false">
-                  English
-                </button>
-                <button type="button" data-lang="J" aria-pressed="false">
-                  Japanese
-                </button>
-              </fieldset>
+              <div class="tt-filterrow">
+                <fieldset id="tt-lang" class="tt-chips tt-fieldset">
+                  <legend class="sr-only">Language</legend>
+                  <button type="button" data-lang="" aria-pressed="true">
+                    All
+                  </button>
+                  <button type="button" data-lang="E" aria-pressed="false">
+                    English
+                  </button>
+                  <button type="button" data-lang="J" aria-pressed="false">
+                    Japanese
+                  </button>
+                </fieldset>
+                <p id="tt-count" class="tt-count" />
+              </div>
               <button type="button" id="tt-slotchip" class="tt-slotchip" hidden />
-              <p id="tt-count" class="text-sm text-ink-soft" />
-              {!user && (
-                <p class="tt-note">
-                  Sign in to keep this plan on all your devices. Until then it stays on this
-                  browser.
-                </p>
-              )}
             </div>
             <div class="tt-scroll">
               <ul id="tt-list" class="tt-list" />
@@ -72,20 +73,18 @@ timetable.get("/", (c) => {
             </div>
           </section>
           <section class="tt-plan" aria-label="Timetable" id="tt-plan">
-            <fieldset id="tt-plans" class="tt-terms tt-fieldset">
-              <legend class="sr-only">Plan</legend>
-            </fieldset>
+            <div id="tt-gridwrap" class="tt-gridwrap" />
             <div class="tt-bar">
               <p id="tt-summary" class="tt-summary" />
               <p id="tt-save" class="tt-save" role="status" aria-live="polite" />
               <button type="button" id="tt-save-now" class="btn btn-quiet" hidden>
                 Save now
               </button>
+              {!user && <p class="tt-note">Sign in to keep this plan on all your devices.</p>}
               <div id="tt-trash" class="tt-trash" hidden>
                 Drop here to remove
               </div>
             </div>
-            <div id="tt-gridwrap" class="tt-gridwrap" />
           </section>
         </div>
         <p id="tt-toast" class="tt-toast" role="status" aria-live="polite" hidden />
