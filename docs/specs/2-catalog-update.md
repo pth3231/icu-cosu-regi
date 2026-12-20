@@ -113,4 +113,4 @@ One run a day, off peak (early morning Japan time), about 3 requests per run (si
 
 1. Token for pull requests: a fine-grained personal token limited to this repository (simple, recommended), or a GitHub App (cleaner, more setup)?
 2. May the job open data PRs into `main` (recommended), or should they go into `develop` and wait for releases?
-3. What do the parentheses in a schedule mean (for example `(5/SA` and `6/SA)` on one course)? Until answered, those courses are listed without placing them on the grid.
+3. Period 8 time and the meaning of parentheses in a schedule: see the timetable spec. Until answered, those courses are listed without placing them on the grid.

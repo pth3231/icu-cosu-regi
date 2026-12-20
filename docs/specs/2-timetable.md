@@ -87,7 +87,6 @@ Term ids are the academic year plus a letter: `S` Spring, `A` Autumn, `W` Winter
   "courses": [
     {
       "id": "30301",
-      "regNo": "30301",
       "code": "GEX001",
       "section": "",
       "title": "X: Introduction to Christianity",
@@ -97,6 +96,7 @@ Term ids are the academic year plus a letter: `S` Spring, `A` Autumn, `W` Winter
       "creditsCounted": true,
       "instructors": ["NAGAYAMA, Michi"],
       "slots": ["3/M", "3/W", "3/F"],
+      "optionalSlots": [],
       "room": "",
       "mode": "Face to Face",
       "note": ""
@@ -105,9 +105,10 @@ Term ids are the academic year plus a letter: `S` Spring, `A` Autumn, `W` Winter
 }
 ```
 
-- `id` is the ICUMap registration number, unique inside a term. Ratings in milestone 6 attach to course code plus instructor.
+- `id` is the ICUMap registration number (`Reg.No.`), unique inside a term. Ratings in milestone 6 attach to course code plus instructor.
 - `lang` is `J`, `E`, `O` or `""` (as ICUMap shows).
-- `slots` use the ICUMap style `period/day`. A leading `*` (as in `*4/W`) means a super period. The catalog keeps that text as is; the code turns it into a time range through the schedule table. Notations the code does not know fail validation.
+- `slots` use the ICUMap style `period/day`, periods 1 to 8. A leading `*` (as in `*4/W`) means a super period. The catalog keeps that text as is; the code turns it into a time range through the schedule table. Notations the code does not know fail validation. Period 8 (graduate evening courses) is accepted but has no confirmed time, so such a course is listed with "time to be confirmed" and cannot be placed on the grid until the owner gives the time.
+- `optionalSlots` holds the slots ICUMap writes in parentheses, such as `4/M,(5/M,6/M,7/M)` on laboratory courses. They are kept apart from `slots`. Proposed meaning: the lab block runs inside that range, so the grid shades it as "may be needed" and a clash with it is a warning, not a refusal. To be confirmed by the owner.
 - `creditsCounted: false` marks courses whose credits ICUMap shows in parentheses (English for Liberal Arts). They do not add to the total, as in ICUrriculum. To be confirmed against real rows.
 - A course with no slots (intensive, TBA, about 5 percent) is listed but cannot be placed. It shows "no fixed time".
 - Validation: one validator checks the sample now and the update job's output later. Personal data never appears here.
@@ -186,4 +187,6 @@ Guests cost nothing after the page and catalog load. A signed-in student: about 
 
 1. Should the Spring term appear in the tabs before its catalog exists? Default: only terms that have a catalog file get a tab.
 2. Super periods do not appear in the screenshot of the old ICUrriculum grid. Do you want a small "Super" tag on those blocks? Default: yes.
-3. The catalog update questions are listed in `docs/specs/2-catalog-update.md`.
+3. Period 8 (graduate evening courses, such as `8/TU,8/W`): what time is it? Until answered it has no place on the grid.
+4. Parentheses in a schedule: does `4/M,(5/M,6/M,7/M)` mean the lab block runs somewhere inside periods 5 to 7 on Monday? The proposal above treats it that way.
+5. The catalog update questions are listed in `docs/specs/2-catalog-update.md`.
