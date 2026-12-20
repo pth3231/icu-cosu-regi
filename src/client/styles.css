@@ -235,6 +235,69 @@
   .tt-cell-btn:hover {
     background: var(--color-sunken);
   }
+  .tt-card,
+  .tt-block {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .tt-dragging {
+    opacity: 0.4;
+  }
+  .tt-ghost-drag {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 50;
+    pointer-events: none;
+    box-shadow: var(--shadow-card);
+    opacity: 0.92;
+  }
+  .tt-ghost-slot {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.6rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    pointer-events: none;
+  }
+  .tt-ghost-ok {
+    border: 2px dashed var(--color-ok);
+    background: rgb(44 107 75 / 0.16);
+    color: var(--color-ok);
+  }
+  .tt-ghost-bad {
+    border: 2px solid var(--color-danger);
+    background: rgb(163 38 31 / 0.14);
+    color: var(--color-danger);
+  }
+  .tt-gridwrap.tt-over {
+    outline: 3px solid var(--color-amber-deep);
+  }
+  .tt-trash {
+    position: fixed;
+    inset-inline: 1rem;
+    bottom: 5.5rem;
+    z-index: 40;
+    display: flex;
+    min-height: 56px;
+    align-items: center;
+    justify-content: center;
+    border: 2px dashed var(--color-danger);
+    border-radius: 1rem;
+    background: var(--color-surface);
+    font-weight: 700;
+    color: var(--color-danger);
+  }
+  .tt-trash[hidden] {
+    display: none;
+  }
+  .tt-trash.tt-over {
+    background: var(--color-danger);
+    color: var(--color-surface);
+  }
   .tt-add {
     margin-top: 0.6rem;
     width: 100%;
