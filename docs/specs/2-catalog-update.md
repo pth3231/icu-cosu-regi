@@ -96,7 +96,7 @@ All of these are typed by the owner in the GitHub settings. Nobody else handles 
 3. Environment secret `CATALOG_BOT_TOKEN`: a fine-grained token for this repository only, with Contents and Pull requests set to read and write. Pull requests opened with it start the required checks.
 4. Run "Catalog login check" by hand. Then run "Catalog update" by hand with the dry run left on and read the report in the run summary.
 5. When the report looks right, run it once with the dry run off, review and merge the pull request.
-6. Environment variable `CATALOG_ENABLED` set to `true` turns the daily schedule on. Variable `CATALOG_TARGET_BRANCH` chooses where pull requests go (default `develop`). Set it to `main` only when the owner has decided open question 2.
+6. Repository variable (Settings, Secrets and variables, Actions, Variables) `CATALOG_ENABLED` set to `true` turns the daily schedule on. It must be a repository variable, not an environment one, because GitHub checks the job's `if` before it loads the environment. Variable `CATALOG_TARGET_BRANCH` (either kind) chooses where pull requests go (default `develop`). Set it to `main` only when the owner has decided open question 2.
 
 The workflows must exist on `main` to be started by hand or by the schedule, so the first run needs a release.
 
