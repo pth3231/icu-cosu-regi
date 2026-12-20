@@ -24,6 +24,7 @@
 
 ## Checklist
 
+- [ ] Every acceptance criterion in the linked issue is ticked
 - [ ] Tests written first and passing
 - [ ] No secrets, keys or personal data committed
 - [ ] Docs updated if behavior changed
