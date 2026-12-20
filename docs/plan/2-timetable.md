@@ -34,7 +34,7 @@ Part A comes first: 1, then 2 (it removes the biggest risk early), then 3, 4, 5,
 ## Owner actions
 
 - Task 2: add `ICU_USER` and `ICU_PASS` as secrets of a GitHub Actions environment named `catalog`, typed by the owner in the GitHub settings. Nobody else handles them.
-- Task 5: decide the token for pull requests and where data pull requests go (see the open questions in the update spec).
+- Task 5: the setup steps in `docs/specs/2-catalog-update.md` (token for pull requests, `CATALOG_ENABLED`, `CATALOG_TARGET_BRANCH`) and the decision on where data pull requests go.
 
 ## Process for every task
 
