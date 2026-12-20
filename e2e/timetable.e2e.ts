@@ -3,7 +3,7 @@ import type { Course } from "../src/timetable/catalog";
 import { searchCourses } from "../src/timetable/filter";
 import { canAdd } from "../src/timetable/plan";
 import { type Day, slotRange } from "../src/timetable/schedule";
-import { formatPeriod } from "../src/timetable/terms";
+import { slotCode } from "../src/timetable/terms";
 
 const run = Math.random().toString(36).slice(2, 8);
 
@@ -38,7 +38,7 @@ test.describe("timetable page: courses", () => {
     page.on("request", (r) => calls.push(r.url()));
     await page.getByLabel("Search courses").fill(code);
     await expect(page.locator("#tt-list li").first()).toContainText(code);
-    await page.getByRole("button", { name: "Japanese" }).click();
+    await page.locator("#tt-lang").getByRole("button", { name: "Japanese" }).click();
     await page.getByRole("button", { name: "English" }).click();
     await page.getByRole("button", { name: "All" }).click();
     await page.getByLabel("Search courses").fill("zzzz-no-such-course");
@@ -49,7 +49,7 @@ test.describe("timetable page: courses", () => {
   test("language filter keeps only that language", async ({ page }) => {
     await page.goto("/timetable");
     await expect(page.locator("#tt-list li").first()).toBeVisible();
-    await page.getByRole("button", { name: "Japanese" }).click();
+    await page.locator("#tt-lang").getByRole("button", { name: "Japanese" }).click();
     const tags = await page.locator("#tt-list li .tt-card-head").allTextContents();
     expect(tags.length).toBeGreaterThan(0);
     for (const t of tags) expect(t).toContain("JP");
@@ -307,7 +307,7 @@ test.describe("timetable page: slot-first mode", () => {
     await showPlan(page, info);
     await cellButton(page, day, period).click();
     const chip = page.locator("#tt-slotchip");
-    await expect(chip).toHaveText(formatPeriod(day, period));
+    await expect(chip).toHaveText(`Time${slotCode(day, period)}`);
     await expect(page.locator("#tt-count")).toContainText(
       `${fit} ${fit === 1 ? "course fits" : "courses fit"} this time`,
     );
@@ -1160,5 +1160,112 @@ test.describe("timetable page: visual polish (#122)", () => {
       );
     expect(radii.length).toBeGreaterThan(2);
     for (const r of radii) expect(r).toBeGreaterThanOrEqual(100);
+  });
+});
+
+test.describe("timetable page: inspect from the list, footer, fade-out (#124)", () => {
+  test("clicking a course card opens its details; the Add button still adds", async ({ page }) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await page.getByLabel("Search courses").fill(a.code);
+    const card = page.locator(`li[data-id="${a.id}"]`);
+    await expect(card).toBeVisible();
+    await card.locator(".tt-title").click();
+    const dlg = page.locator("#tt-detail");
+    await expect(dlg).toBeVisible();
+    await expect(dlg).toContainText(a.code);
+    await expect(page.locator("#tt-detail-remove")).toHaveText("Add to plan");
+    await page.locator("#tt-detail-remove").click();
+    await expect(dlg).toBeHidden();
+    await expect(card.getByRole("button", { name: `Remove ${a.code}` })).toBeVisible();
+    // The button on the card does not open the dialog.
+    await card.getByRole("button", { name: `Remove ${a.code}` }).click();
+    await expect(dlg).toBeHidden();
+    await expect(card.getByRole("button", { name: `Add ${a.code}` })).toBeVisible();
+  });
+
+  test("the card has a keyboard-reachable details button", async ({ page }) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await page.getByLabel("Search courses").fill(a.code);
+    const open = page
+      .locator(`li[data-id="${a.id}"]`)
+      .getByRole("button", { name: `Details ${a.code}` });
+    await open.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#tt-detail")).toBeVisible();
+  });
+
+  test("the mobile tab bar is a raised sheet that never overlaps the content", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "phone", "the tab bar shows on phones");
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    const bar = page.locator("nav[aria-label='Main'].tabbar");
+    await expect(bar).toBeVisible();
+    const css = await bar.evaluate((e) => {
+      const c = getComputedStyle(e);
+      return {
+        radius: Number.parseFloat(c.borderTopLeftRadius),
+        shadow: c.boxShadow,
+        border: c.borderTopWidth,
+      };
+    });
+    expect(css.radius).toBeGreaterThanOrEqual(16);
+    expect(css.shadow).not.toBe("none");
+    expect(Number.parseFloat(css.border)).toBeGreaterThanOrEqual(1);
+    const tab = (await bar.boundingBox()) as { y: number };
+    const summary = (await page.locator(".tt-bar").boundingBox()) as { y: number; height: number };
+    expect(summary.y + summary.height).toBeLessThanOrEqual(tab.y - 4);
+  });
+
+  test("the page footer has a clear boundary", async ({ page }, info) => {
+    test.skip(info.project.name !== "laptop", "checked once, on the wide layout");
+    await page.goto("/privacy");
+    const css = await page.locator("footer").evaluate((e) => {
+      const c = getComputedStyle(e);
+      return { border: Number.parseFloat(c.borderTopWidth), bg: c.backgroundColor };
+    });
+    expect(css.border).toBeGreaterThanOrEqual(1);
+    expect(css.bg).not.toBe("rgba(0, 0, 0, 0)");
+  });
+
+  test("removing a block fades it out first", async ({ page }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await page.locator(`[data-block="${a.id}"]`).first().click();
+    await expect(page.locator("#tt-detail")).toBeVisible();
+    const fading = await page.evaluate((id) => {
+      (document.getElementById("tt-detail-remove") as HTMLButtonElement).click();
+      return document.querySelectorAll(`[data-block="${id}"].tt-out`).length;
+    }, a.id);
+    expect(fading).toBeGreaterThan(0);
+    await expect(page.locator(`[data-block="${a.id}"]`)).toHaveCount(0);
+  });
+
+  test("a dialog fades out before it closes", async ({ page }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await page.locator(`[data-block="${a.id}"]`).first().click();
+    await expect(page.locator("#tt-detail")).toBeVisible();
+    const state = await page.evaluate(() => {
+      const d = document.getElementById("tt-detail") as HTMLDialogElement;
+      (document.getElementById("tt-detail-close") as HTMLButtonElement).click();
+      return { open: d.open, closing: d.classList.contains("tt-closing") };
+    });
+    expect(state).toEqual({ open: true, closing: true });
+    await expect(page.locator("#tt-detail")).toBeHidden();
   });
 });
