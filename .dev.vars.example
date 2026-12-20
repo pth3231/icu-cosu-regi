@@ -1,0 +1,9 @@
+# Copy to .dev.vars (gitignored) and fill in. Never commit .dev.vars.
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+# Any random string, 32 characters or more: openssl rand -base64 32
+SESSION_SECRET=
+# The ICU email that becomes admin when it signs in
+ADMIN_EMAIL=
+# "dev" turns on /dev/login. Never set this anywhere else.
+ENVIRONMENT=dev

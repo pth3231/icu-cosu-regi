@@ -49,7 +49,13 @@ Needs Node 24 or newer. Local runs use a local D1 database kept in `.wrangler/` 
 5. Look inside the database: `npx wrangler d1 execute DB --local --command "SELECT * FROM users"`.
 6. Start over: stop the server, delete `.wrangler/state`, run step 2 again.
 
-Sign-in is not built yet. When it is, this section will gain the `.dev.vars` steps and the dev-only fake login.
+**Sign in locally**
+
+1. `cp .dev.vars.example .dev.vars` and fill it in (the file is gitignored). `ENVIRONMENT=dev` turns on the fake login.
+2. Fake login, no Google needed: open http://localhost:8787/dev/login, enter any email and a role. It exists only when `ENVIRONMENT=dev`.
+3. Real Google sign-in: open http://localhost:8787/auth/login. Google only allows the redirect URIs registered for the client, so the server must run on port 8787. If something else holds 8787, stop it first.
+4. After editing `.dev.vars`, restart `npm run dev`.
+5. Use two browser profiles (or a private window) to be two people at once.
 
 **Run the automated checks** (CI runs the same four, so run them before opening a PR)
 
