@@ -1,0 +1,150 @@
+# Auth, Setup and Deployment Plan
+
+Milestone 1 (auth and verification) plus the path from a running prototype to automatic deployment. Console details are from memory: Google and Cloudflare rename screens often, so check each step against what you see.
+
+## Order of work
+
+1. **Prototype:** sign-in works locally with `wrangler dev`, then on a manual deploy to `workers.dev`.
+2. **CI with auto-testing:** every PR runs typecheck, tests and build.
+3. **Merge gate:** a PR cannot merge unless the `check` job passes.
+4. **Auto-deploy:** a merge into `main` runs the tests again, applies D1 migrations, then deploys to Cloudflare.
+
+Do not start a step until the one before it works.
+
+## Auth decisions
+
+**Flow.** Authorization code with PKCE, plus `state` and `nonce`. Scopes: `openid email` only.
+
+**Checks on the server after Google returns the ID token.** The token arrives directly from Google over TLS, so the OIDC spec allows validating claims instead of the signature. Check:
+- `iss` is Google
+- `aud` is our client ID
+- `exp` is in the future
+- `nonce` matches
+- `email_verified` is true
+- `hd` equals `ICU_EMAIL_DOMAIN` and the email ends with `@ICU_EMAIL_DOMAIN`
+
+`ICU_EMAIL_DOMAIN` is a config value. Confirm the real domain before the first deploy.
+
+**Data saved.**
+
+| Table | Columns |
+|---|---|
+| `users` | `id`, `email` (unique, case-insensitive), `google_sub` (unique), `role`, `created_at` |
+| `professor_requests` | `user_id`, `status`, `note` (optional), `created_at`, `decided_at` |
+
+Not saved: name, picture, OAuth tokens, IP address, user agent. `google_sub` is Google's stable ID, so it survives email renames.
+
+**Sessions.** A signed cookie (HMAC with `SESSION_SECRET`) holding user id, role and expiry. Lifetime about 30 days. `HttpOnly`, `Secure`, `SameSite=Lax`.
+- Reads trust the cookie. Writes load the user row first, so a banned or demoted user is blocked immediately.
+- If real revocation becomes necessary ("log out everywhere"), add a sessions table. It costs about one D1 read per authenticated request, which fits the free tier.
+
+**Switching accounts.** Clear the cookie, then redirect to Google with `prompt=select_account`. Two accounts at once need two browser profiles.
+
+**Admin.** The account whose email equals `ADMIN_EMAIL` becomes admin on first sign-in. It must be an ICU address, because the domain check applies to everyone.
+
+**Local development.** A fake-login route that exists only when `ENVIRONMENT=dev`. It must never be enabled in production, and a test asserts it is absent when the variable is not `dev`.
+
+**Trade-offs accepted**
+
+| Choice | Gain | Cost |
+|---|---|---|
+| Stateless cookie | No D1 read on reads, fewer failure points at peak | A copied cookie stays valid until it expires |
+| Long sessions | Fewer logins at peak | Longer exposure if stolen |
+| Domain check on `hd` and suffix | Outsiders blocked | Alumni with non-ICU accounts and aliases are locked out |
+| Manual professor approval | Safe with one admin | Depends on the admin responding. One pending request per user, rate-limited |
+| `google_sub` stored | Robust identity | One more identifier than "only the email" |
+
+**Open.** The real ICU email domain. How deleted accounts' ratings are handled (decide at the ratings milestone).
+
+## Setup: Google Cloud Console
+
+Needs a Google account and about 20 minutes. Do this after the Cloudflare account subdomain exists, because the redirect URI uses it.
+
+1. Open https://console.cloud.google.com and create a project (for example `icu-cosu-regi`).
+2. Open **APIs & Services > OAuth consent screen**. In newer consoles this is **Google Auth Platform**, split into Branding, Audience, Data Access and Clients.
+3. **Audience:** choose **External**. Internal only works inside an ICU Google Workspace organization.
+4. **Branding:** set the app name, user support email, and developer contact email. Add the app home page URL, the privacy policy URL and, if the console asks, the authorized domain. Without a verifiable domain, leave those fields as the console allows.
+5. **Data access (scopes):** add only `openid` and `.../auth/userinfo.email`. No sensitive scopes.
+6. **Publish:** set publishing status to **In production**. In "Testing", only listed test users can sign in and sessions expire after 7 days.
+7. **Clients > Create client:** type **Web application**.
+   - Authorized JavaScript origins: `http://localhost:8787` and the production URL.
+   - Authorized redirect URIs: `http://localhost:8787/auth/callback` and `https://<worker>.<account>.workers.dev/auth/callback`.
+8. Copy the **Client ID** and **Client secret**. Put them in `.dev.vars` locally and in Cloudflare secrets for production (next section). Never commit them.
+9. Test: sign in with an ICU account (should work) and with a personal Gmail (must be rejected by our domain check).
+
+Notes:
+- The "unverified app" screen is expected mainly for sensitive scopes or Testing status. With only `openid email` in production it should not appear, but this is not guaranteed.
+- If a free `workers.dev` address is rejected as an authorized domain, use a free subdomain such as `is-a.dev` or `js.org` and update the redirect URIs.
+
+## Setup: Cloudflare
+
+1. Create a free account at https://dash.cloudflare.com.
+2. Choose your **workers.dev subdomain** (Workers & Pages). It becomes part of the public URL, so pick a name you are happy to show.
+3. Log in from the terminal: `npx wrangler login`.
+4. Create the database with a location hint near ICU: `npx wrangler d1 create icu-cosu-regi --location apac`. Copy the printed `database_id` into `wrangler.jsonc`. The id is not a secret.
+5. Apply migrations to the remote database: `npx wrangler d1 migrations apply DB --remote`.
+6. Set secrets, one command each (each prompts for the value):
+   - `npx wrangler secret put GOOGLE_CLIENT_ID`
+   - `npx wrangler secret put GOOGLE_CLIENT_SECRET`
+   - `npx wrangler secret put SESSION_SECRET` (random, 32 bytes or more: `openssl rand -base64 32`)
+   - `npx wrangler secret put ADMIN_EMAIL`
+7. Put `ICU_EMAIL_DOMAIN` in `wrangler.jsonc` under `vars`. It is not a secret.
+8. First deploy by hand: `npx wrangler deploy`. Note the URL and add it to the Google redirect URIs.
+9. Create the CI token (used in the auto-deploy step):
+   - **My Profile > API Tokens > Create Token > Edit Cloudflare Workers** template, then add **Account > D1 > Edit**.
+   - Restrict it to your account. Use no broader permissions.
+   - Note the **Account ID** (Workers & Pages overview).
+10. Check usage once a week in the dashboard, and daily during registration week: requests, D1 reads and writes. There is no paid fallback.
+
+## Step 1: Running prototype
+
+Build test first. Done when:
+- [ ] Signing in with an ICU account creates a user (with `google_sub`) and sets the cookie
+- [ ] A non-ICU account is rejected with a clear message
+- [ ] A second sign-in with the same email reuses the same user
+- [ ] A signed-in student can request the professor role. A second pending request is refused
+- [ ] The admin sees pending requests and approves or rejects them. The role changes on the next write
+- [ ] Switching account works (cookie cleared, Google shows the chooser)
+- [ ] The dev-only fake login exists only when `ENVIRONMENT=dev`
+- [ ] The same flow works on the manual `workers.dev` deploy
+
+Tests to write first: claim validation (each failing claim), cookie sign and verify (tampered, expired), domain check, one-account-per-email, one-pending-request, role change.
+
+Migration change before this step: add `google_sub TEXT NOT NULL UNIQUE` to `users`.
+
+## Step 2: CI with auto-testing
+
+`.github/workflows/ci.yml` already runs typecheck, tests and build in a job named `check`. Add:
+- a migration check that applies all migrations to an empty local D1 (catches broken SQL)
+- the end-to-end sign-in test against `wrangler dev` with the fake login, once it exists
+
+CI never receives production secrets. Fork PRs cannot read secrets, which is fine.
+
+## Step 3: Merge gate
+
+Add a third ruleset, `require-checks`, targeting `main` and `develop` with **no bypass actors**, containing a `required_status_checks` rule for the `check` context with strict mode on (the branch must be up to date). A separate ruleset is needed because the existing `main` ruleset lets the admin bypass the approval step, and a bypass there would also skip the checks.
+
+Apply it with the same `gh api .../rulesets` command as the others. The check must have run at least once before GitHub lets you require it (it has).
+
+## Step 4: Auto-deploy to Cloudflare
+
+Add `.github/workflows/deploy.yml`:
+- Trigger: push to `main` only.
+- Jobs: `check` (same steps as CI), then `deploy` which `needs: check`.
+- `deploy` steps: install, build, `npx wrangler d1 migrations apply DB --remote`, `npx wrangler deploy`.
+- Secrets in GitHub (Settings > Secrets): `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
+- `concurrency` group so two deploys never overlap. Minimal `permissions: contents: read`.
+- Run wrangler through `npx`, with no third-party deploy action.
+
+Rules for safe deploys:
+- Migrations run before the new code, so they must be backward compatible with the code still serving. Add columns and tables first, remove them in a later release.
+- If the migration step fails, the deploy does not run.
+- Rollback: `npx wrangler rollback` for the Worker. D1 Time Travel restores the database (retention on the free plan is short, so keep your own export too).
+
+Optional later: a staging Worker deployed from `develop` with its own D1 database and OAuth redirect URI.
+
+## Risks
+
+- **Domain.** A `workers.dev` address may not be accepted as an authorized domain. Check in step 4 of the Google setup.
+- **Peak limits.** Auth is a small share of requests, but a login rush on opening day can still spike them. Keep the cookie long-lived and the callback cheap.
+- **Untested.** Console steps and rule fields are from memory and have not been run yet.
