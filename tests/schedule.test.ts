@@ -14,7 +14,7 @@ describe("parseSlot", () => {
     expect(parseSlot("*7/F")).toEqual({ day: "F", period: 7, super: true });
   });
 
-  it("knows period 8 (graduate evening) even though its time is not confirmed", () => {
+  it("knows period 8 (graduate evening)", () => {
     expect(parseSlot("8/TU")).toEqual({ day: "TU", period: 8, super: false });
   });
 
@@ -64,9 +64,22 @@ describe("slotRange (official New Timetable, academic year 2025)", () => {
     expect(slot && slotRange(slot)).toEqual({ day: slot?.day, start, end });
   });
 
-  it("has no confirmed time for period 8", () => {
-    const slot = parseSlot("8/TU");
-    expect(slot && slotRange(slot)).toBeNull();
+  it("puts period 8 after period 7 with the same 10 minute break and 75 minute length (inferred)", () => {
+    for (const day of ["M", "TU", "W", "TH", "F", "SA"]) {
+      const slot = parseSlot(`8/${day}`);
+      expect(slot && slotRange(slot)).toEqual({ day, start: hm(19, 40), end: hm(20, 55) });
+    }
+  });
+
+  it("makes period 8 clash with a super period 7 but not with period 7", () => {
+    const r = (t: string) => {
+      const s = parseSlot(t);
+      const x = s && slotRange(s);
+      if (!x) throw new Error(t);
+      return x;
+    };
+    expect(r("8/M").start < r("*7/M").end).toBe(true);
+    expect(r("8/M").start < r("7/M").end).toBe(false);
   });
 
   it("makes a super period overlap its neighbours but not the next free period", () => {

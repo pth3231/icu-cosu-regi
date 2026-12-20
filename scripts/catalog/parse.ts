@@ -52,10 +52,9 @@ const text = (html: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-/** `3/M,5/TU,(5/SA,6/SA)`: plain slots, and parenthesised groups kept apart as optional slots. */
-function readSlots(schedule: string): { slots: string[]; optionalSlots: string[] } {
+/** `3/M,5/TU,(5/SA,6/SA)`: parentheses group lab blocks. Their slots are regular slots. */
+function readSlots(schedule: string): { slots: string[] } {
   const slots: string[] = [];
-  const optionalSlots: string[] = [];
   let open = false;
   for (const raw of schedule.split(",")) {
     let t = raw.trim();
@@ -71,19 +70,34 @@ function readSlots(schedule: string): { slots: string[]; optionalSlots: string[]
       t = t.slice(0, -1);
     }
     if (!parseSlot(t)) throw new ParseError("unknown-slot");
-    (open ? optionalSlots : slots).push(t);
+    slots.push(t);
     if (closes) open = false;
   }
   if (open) throw new ParseError("unbalanced-slots");
-  return { slots, optionalSlots };
+  return { slots };
 }
 
-/** Credits as written: `3`, `0`, `(9)` (not counted), `1/3` and `3/(9)` (the first number is used). */
+const NUM = String.raw`\d+(?:\.\d+)?`;
+const CREDITS: [RegExp, (m: RegExpExecArray) => [number, boolean] | null][] = [
+  // 3, 0: counted credits
+  [new RegExp(`^(${NUM})$`), (m) => [Number(m[1]), true]],
+  // (9): shown in parentheses, not counted (English for Liberal Arts)
+  [new RegExp(`^\\((${NUM})\\)$`), (m) => [Number(m[1]), false]],
+  // 1/3: a third of a credit (physical education)
+  [/^(\d+)\/(\d+)$/, (m) => (Number(m[2]) > 0 ? [Number(m[1]) / Number(m[2]), true] : null)],
+  // 3/(9): 3 credits each term, 9 in total over the terms (senior thesis). The term's credits are 3.
+  [new RegExp(`^(${NUM})/\\(${NUM}\\)$`), (m) => [Number(m[1]), true]],
+];
+
+/** Credits as ICUMap writes them. A shape it has not seen fails the run. */
 function readCredits(raw: string): Pick<Course, "credits" | "creditsCounted" | "creditsText"> {
   if (raw === "") return { credits: null, creditsCounted: true, creditsText: "" };
-  const m = /^(\()?(\d+(?:\.\d+)?)(\))?(?:\/\(?\d+(?:\.\d+)?\)?)?$/.exec(raw);
-  if (!m || Boolean(m[1]) !== Boolean(m[3])) throw new ParseError("unknown-credits");
-  return { credits: Number(m[2]), creditsCounted: !m[1], creditsText: raw };
+  for (const [re, read] of CREDITS) {
+    const m = re.exec(raw);
+    const got = m && read(m);
+    if (got) return { credits: got[0], creditsCounted: got[1], creditsText: raw };
+  }
+  throw new ParseError("unknown-credits");
 }
 
 function readRow(row: string): Offering {

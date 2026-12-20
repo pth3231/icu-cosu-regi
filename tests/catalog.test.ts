@@ -14,7 +14,6 @@ const course = (over: Record<string, unknown> = {}) => ({
   creditsText: "3",
   instructors: ["SAMPLE, Aiko"],
   slots: ["3/M", "3/W"],
-  optionalSlots: [],
   room: "",
   mode: "Face to Face",
   note: "",
@@ -43,11 +42,15 @@ describe("validateCatalog", () => {
     );
   });
 
-  it("accepts optional slots (parenthesised lab blocks) and period 8", () => {
-    const c = course({ slots: ["4/M"], optionalSlots: ["5/M", "6/M", "7/M"] });
+  it("accepts lab blocks as regular slots, and period 8", () => {
+    const c = course({ slots: ["4/M", "5/M", "6/M", "7/M"] });
     expect(validateCatalog(catalog([c, course({ id: "30002", slots: ["8/TU", "8/W"] })])).ok).toBe(
       true,
     );
+  });
+
+  it("no longer has a separate optional slots field", () => {
+    expect(validateCatalog(catalog([course({ optionalSlots: [] })])).ok).toBe(false);
   });
 
   it.each([
@@ -69,7 +72,7 @@ describe("validateCatalog", () => {
 
   it.each([
     ["unknown slot notation", { slots: ["3/X"] }],
-    ["unknown optional slot", { optionalSlots: ["(5/M"] }],
+    ["a slot still in parentheses", { slots: ["(5/M"] }],
     ["super period on Tuesday", { slots: ["*4/TU"] }],
     ["super period on Saturday", { slots: ["*5/SA"] }],
     ["empty id", { id: "" }],
@@ -128,7 +131,8 @@ describe("the sample catalog", () => {
     expect(new Set(cs.map((c) => c.lang))).toEqual(new Set(["J", "E", "O", ""]));
     expect(cs.some((c) => c.slots.length === 0)).toBe(true);
     expect(cs.some((c) => !c.creditsCounted)).toBe(true);
-    expect(cs.some((c) => c.optionalSlots.length > 0)).toBe(true);
+    expect(cs.some((c) => c.slots.length >= 4)).toBe(true);
+    expect(cs.some((c) => c.credits !== null && !Number.isInteger(c.credits))).toBe(true);
     expect(cs.some((c) => c.slots.length === 3)).toBe(true);
   });
 });

@@ -15,6 +15,9 @@ const NORMAL: Record<number, [number, number]> = {
   5: [hm(15, 25), hm(16, 40)],
   6: [hm(16, 50), hm(18, 5)],
   7: [hm(18, 15), hm(19, 30)],
+  // Period 8 (graduate evening courses) is not in the official table. Inferred: the same 10 minute
+  // break and 75 minute class after period 7. Confirm with the Graduate School timetable.
+  8: [hm(19, 40), hm(20, 55)],
 };
 
 /** Super periods (about 1.5 normal periods). Only on these days, never Tuesday or Saturday. */
@@ -24,9 +27,6 @@ const SUPER: Record<number, [number, number]> = {
   7: [hm(18, 15), hm(20, 10)],
 };
 const SUPER_DAYS: readonly Day[] = ["M", "W", "TH", "F"];
-
-/** ICUMap also lists period 8 (graduate evening courses). Its time is not confirmed, so it has no range. */
-const LAST_PERIOD = 8;
 
 export type Slot = { day: Day; period: number; super: boolean };
 export type Range = { day: Day; start: number; end: number };
@@ -40,13 +40,12 @@ export function parseSlot(text: string): Slot | null {
   const period = Number(m[2]);
   const day = m[3] as Day;
   const isSuper = m[1] === "*";
-  if (period > LAST_PERIOD) return null;
   if (isSuper && (!(period in SUPER) || !SUPER_DAYS.includes(day))) return null;
   return { day, period, super: isSuper };
 }
 
-/** Minutes since midnight, or null when the time is not confirmed (period 8). */
-export function slotRange(slot: Slot): Range | null {
-  const t = (slot.super ? SUPER : NORMAL)[slot.period];
-  return t ? { day: slot.day, start: t[0], end: t[1] } : null;
+/** Minutes since midnight. A parsed slot always has a time. */
+export function slotRange(slot: Slot): Range {
+  const t = (slot.super ? SUPER : NORMAL)[slot.period] as [number, number];
+  return { day: slot.day, start: t[0], end: t[1] };
 }

@@ -42,7 +42,6 @@ describe("parseOfferings on the real-shaped fixture", () => {
       creditsCounted: true,
       creditsText: "3",
       slots: ["3/M", "3/W", "3/F"],
-      optionalSlots: [],
       room: "H-323",
       mode: "Face to Face",
     });
@@ -63,14 +62,11 @@ describe("parseOfferings on the real-shaped fixture", () => {
     expect(byId("10507").slots).toEqual(["*4/W", "*5/W", "*4/F", "*5/F"]);
   });
 
-  it("reads parenthesised slots as optional slots", () => {
-    expect(byId("10616")).toMatchObject({
-      slots: ["2/TH", "3/TH"],
-      optionalSlots: ["5/SA", "6/SA"],
-    });
-    expect(byId("11135")).toMatchObject({ slots: ["4/M"], optionalSlots: ["5/M", "6/M", "7/M"] });
-    expect(byId("11156")).toMatchObject({ slots: [], optionalSlots: ["4/F", "5/F", "6/F", "7/F"] });
-    expect(byId("11208")).toMatchObject({ slots: ["5/F"], optionalSlots: ["6/F", "7/F"] });
+  it("reads parenthesised slots (lab blocks) as regular slots", () => {
+    expect(byId("10616").slots).toEqual(["2/TH", "3/TH", "5/SA", "6/SA"]);
+    expect(byId("11135").slots).toEqual(["4/M", "5/M", "6/M", "7/M"]);
+    expect(byId("11156").slots).toEqual(["4/F", "5/F", "6/F", "7/F"]);
+    expect(byId("11208").slots).toEqual(["5/F", "6/F", "7/F"]);
   });
 
   it("reads period 8, no schedule and no language", () => {
@@ -82,7 +78,11 @@ describe("parseOfferings on the real-shaped fixture", () => {
   it("reads each credits shape and keeps the text as written", () => {
     expect(byId("10104")).toMatchObject({ credits: 9, creditsCounted: false, creditsText: "(9)" });
     expect(byId("10103")).toMatchObject({ credits: 1, creditsCounted: false, creditsText: "(1)" });
-    expect(byId("10409")).toMatchObject({ credits: 1, creditsCounted: true, creditsText: "1/3" });
+    expect(byId("10409")).toMatchObject({
+      credits: 1 / 3,
+      creditsCounted: true,
+      creditsText: "1/3",
+    });
     expect(byId("11001")).toMatchObject({ credits: 3, creditsCounted: true, creditsText: "3/(9)" });
   });
 
@@ -104,7 +104,6 @@ describe("parseOfferings on the real-shaped fixture", () => {
         "lang",
         "mode",
         "note",
-        "optionalSlots",
         "room",
         "section",
         "slots",
@@ -150,6 +149,8 @@ describe("parseOfferings fails instead of guessing", () => {
     ],
     ["a group that never opens", change("5/F,(6/F,7/F)", "5/F,6/F,7/F)"), "unbalanced-slots"],
     ["a credits format it has not seen", change(">3/(9)<", ">3 pts<"), "unknown-credits"],
+    ["a fraction with zero below", change(">1/3<", ">1/0<"), "unknown-credits"],
+    ["a fraction of three numbers", change(">1/3<", ">1/3/4<"), "unknown-credits"],
     ["an unknown term", change(">Winter<", ">Summer<"), "unknown-season"],
     ["a row that lost a field", change("_lbl_schedule", "_lbl_timing"), "bad-row"],
   ])("%s", (_name, html, code) => {
