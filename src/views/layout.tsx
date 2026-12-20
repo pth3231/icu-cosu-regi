@@ -21,6 +21,7 @@ export const Layout = ({
   user = null,
   tab,
   script,
+  fixed = false,
   children,
 }: {
   title: string;
@@ -28,6 +29,8 @@ export const Layout = ({
   tab?: Tab;
   /** An extra script for one page, on top of the shared one. */
   script?: string;
+  /** App-like page: the frame fills the window and the page itself never scrolls. */
+  fixed?: boolean;
   children?: Child;
 }) => {
   const roleLabel = user?.role === "admin" ? "Requests" : "Professor";
@@ -54,7 +57,11 @@ export const Layout = ({
           <script src="/app.js" defer></script>
           {script && <script src={script} defer></script>}
         </head>
-        <body class="flex min-h-screen flex-col bg-paper pb-20 text-ink antialiased md:pb-0">
+        <body
+          class={`flex flex-col bg-paper text-ink antialiased ${
+            fixed ? "h-dvh overflow-hidden pb-14" : "min-h-screen pb-20 md:pb-0"
+          } ${fixed ? "md:pb-0" : ""}`}
+        >
           <header class="sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur">
             <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2 md:px-6">
               <a href="/" class="flex min-h-11 items-center gap-2 font-bold tracking-tight">
@@ -104,12 +111,20 @@ export const Layout = ({
               </nav>
             </div>
           </header>
-          <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-6 md:py-10">{children}</main>
-          <footer class="mx-auto w-full max-w-6xl px-4 pb-8 text-sm text-ink-soft md:px-6">
-            <a class="underline underline-offset-4" href="/privacy">
-              Privacy
-            </a>
-          </footer>
+          <main
+            class={`mx-auto w-full max-w-6xl flex-1 px-4 md:px-6 ${
+              fixed ? "min-h-0 overflow-hidden py-3 md:py-5" : "py-6 md:py-10"
+            }`}
+          >
+            {children}
+          </main>
+          {!fixed && (
+            <footer class="mx-auto w-full max-w-6xl px-4 pb-8 text-sm text-ink-soft md:px-6">
+              <a class="underline underline-offset-4" href="/privacy">
+                Privacy
+              </a>
+            </footer>
+          )}
           <nav
             class="fixed inset-x-0 bottom-0 z-10 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
             aria-label="Main"
