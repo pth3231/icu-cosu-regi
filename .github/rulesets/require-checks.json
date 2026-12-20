@@ -4,7 +4,10 @@
   "enforcement": "active",
   "conditions": {
     "ref_name": {
-      "include": ["refs/heads/main", "refs/heads/develop"],
+      "include": [
+        "refs/heads/main",
+        "refs/heads/develop"
+      ],
       "exclude": []
     }
   },
@@ -13,13 +16,15 @@
     {
       "type": "required_status_checks",
       "parameters": {
-        "strict_required_status_checks_policy": false,
+        "strict_required_status_checks_policy": true,
         "required_status_checks": [
           {
-            "context": "check"
+            "context": "check",
+            "integration_id": 15368
           },
           {
-            "context": "criteria"
+            "context": "criteria",
+            "integration_id": 15368
           }
         ]
       }

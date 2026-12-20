@@ -27,7 +27,7 @@ Branches are deleted automatically after their PR merges (repository setting "Au
 
 Each milestone has one tracker issue (label `tracking`) with a checklist of its issues. Tick an item when its PR is merged. A milestone is done when every item is ticked. Do not open a PR for an issue whose own acceptance criteria are not all ticked.
 
-The `criteria` check enforces this. It reads the PR description, finds every `Refs #N` or `Closes #N`, and fails if no child issue is linked or any linked child issue still has an unticked `- [ ]` box. Issues with the label `tracking` are ignored, because a tracker stays open until its milestone ends; a PR that links only trackers fails. It is required on `main` and `develop` through `.github/rulesets/require-checks.json`. The script is `.github/scripts/check-criteria.sh`.
+The `criteria` check enforces this. It reads the PR description, finds every `Refs #N` or `Closes #N`, and fails if no child issue is linked or any linked child issue still has an unticked `- [ ]` box. Issues with the label `tracking` are ignored, because a tracker stays open until its milestone ends; a PR that links only trackers fails. It is required on `main` and `develop` through `.github/rulesets/require-checks.json`. The rule is strict: `check` (lint, typecheck, unit tests, build and the browser tests) and `criteria` must pass on the final code, the branch must be up to date with its base before it can merge, and only GitHub Actions can report these checks. No one has a bypass. A failing test therefore blocks every merge into `develop` and `main`. The script is `.github/scripts/check-criteria.sh`.
 
 ### Why issues close on release
 
