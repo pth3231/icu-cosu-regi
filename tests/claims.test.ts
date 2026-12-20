@@ -17,7 +17,11 @@ const fails = (change: Record<string, unknown>, reason: string) =>
 
 describe("validateClaims", () => {
   it("accepts a good token and returns the lowercase email and sub", () => {
-    expect(validateClaims(good, expected)).toEqual({ ok: true, email: "ann@icu.ac.jp", googleSub: "sub-1" });
+    expect(validateClaims(good, expected)).toEqual({
+      ok: true,
+      email: "ann@icu.ac.jp",
+      googleSub: "sub-1",
+    });
   });
 
   it("accepts both Google issuer spellings", () => {
@@ -33,10 +37,12 @@ describe("validateClaims", () => {
   it("rejects a token that expires right now", () => fails({ exp: 1_000_000 }, "expired"));
   it("rejects a wrong nonce", () => fails({ nonce: "other" }, "nonce"));
   it("rejects an unverified email", () => fails({ email_verified: false }, "email_unverified"));
-  it("rejects a missing email_verified", () => fails({ email_verified: undefined }, "email_unverified"));
+  it("rejects a missing email_verified", () =>
+    fails({ email_verified: undefined }, "email_unverified"));
   it("rejects a wrong hd", () => fails({ hd: "gmail.com" }, "domain"));
   it("rejects a missing hd", () => fails({ hd: undefined }, "domain"));
-  it("rejects an email outside the domain even when hd matches", () => fails({ email: "ann@gmail.com" }, "domain"));
+  it("rejects an email outside the domain even when hd matches", () =>
+    fails({ email: "ann@gmail.com" }, "domain"));
   it("rejects look-alike domains", () => {
     fails({ email: "ann@icu.ac.jp.evil.com" }, "domain");
     fails({ email: "ann@evilicu.ac.jp" }, "domain");
@@ -47,7 +53,10 @@ describe("validateClaims", () => {
 
 describe("decodeIdTokenPayload", () => {
   const b64url = (o: unknown) =>
-    btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o))))
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "");
 
   it("reads the payload of a JWT", () => {
     expect(decodeIdTokenPayload(`h.${b64url({ sub: "é", n: 1 })}.s`)).toEqual({ sub: "é", n: 1 });
