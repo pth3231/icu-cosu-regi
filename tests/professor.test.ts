@@ -1,0 +1,111 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { Bindings } from "../src/env";
+import app from "../src/index";
+import { createTestDb } from "./helpers/db";
+
+let db: D1Database;
+let dispose: () => Promise<void>;
+let env: Bindings;
+
+const ORIGIN = "http://localhost:8787";
+const formInit = (cookie: string, fields: Record<string, string> = {}) => ({
+  method: "POST",
+  headers: { cookie, origin: ORIGIN, "content-type": "application/x-www-form-urlencoded" },
+  body: new URLSearchParams(fields).toString(),
+});
+const call = (path: string, init: RequestInit = {}) => app.request(`${ORIGIN}${path}`, init, env);
+
+async function signInAs(email: string, role: string) {
+  const res = await call("/dev/login", formInit("", { email, role }));
+  return (
+    (res.headers.getSetCookie().find((c) => c.startsWith("session=")) ?? "").split(";")[0] ?? ""
+  );
+}
+const requests = async () =>
+  (
+    await db
+      .prepare("SELECT status, note, decided_at FROM professor_requests")
+      .all<{ status: string; note: string | null; decided_at: string | null }>()
+  ).results;
+
+beforeAll(async () => {
+  ({ db, dispose } = await createTestDb());
+  env = {
+    DB: db,
+    SESSION_SECRET: "test-secret-test-secret-test-secret",
+    GOOGLE_CLIENT_ID: "client-1",
+    GOOGLE_CLIENT_SECRET: "client-secret-1",
+    ICU_EMAIL_DOMAIN: "icu.ac.jp",
+    ADMIN_EMAIL: "",
+    ENVIRONMENT: "dev",
+  };
+});
+afterAll(() => dispose());
+beforeEach(async () => {
+  await db.batch([db.prepare("DELETE FROM professor_requests"), db.prepare("DELETE FROM users")]);
+});
+
+describe("professor role request", () => {
+  it("sends a signed-out visitor to sign in", async () => {
+    const res = await call("/professor");
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/auth/login");
+  });
+
+  it("refuses a post with no session", async () => {
+    expect((await call("/professor/request", formInit(""))).status).toBe(401);
+  });
+
+  it("lets a student ask, with an optional note, and shows the status", async () => {
+    const cookie = await signInAs("ann@icu.ac.jp", "student");
+    const res = await call("/professor/request", formInit(cookie, { note: "  Faculty page: x  " }));
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("/professor");
+    expect(await requests()).toEqual([
+      { status: "pending", note: "Faculty page: x", decided_at: null },
+    ]);
+    const html = await (await call("/professor", { headers: { cookie } })).text();
+    expect(html).toContain("pending");
+  });
+
+  it("works without a note and cuts a long note to 500 characters", async () => {
+    const cookie = await signInAs("ann@icu.ac.jp", "student");
+    await call("/professor/request", formInit(cookie, { note: "x".repeat(900) }));
+    expect((await requests())[0]?.note).toHaveLength(500);
+    await db.prepare("DELETE FROM professor_requests").run();
+    await call("/professor/request", formInit(cookie));
+    expect((await requests())[0]?.note).toBeNull();
+  });
+
+  it("allows only one pending request per user", async () => {
+    const cookie = await signInAs("ann@icu.ac.jp", "student");
+    await call("/professor/request", formInit(cookie, { note: "first" }));
+    const again = await call("/professor/request", formInit(cookie, { note: "second" }));
+    expect(again.status).toBe(409);
+    expect(await requests()).toEqual([{ status: "pending", note: "first", decided_at: null }]);
+  });
+
+  it("only students may ask", async () => {
+    for (const role of ["professor", "admin"]) {
+      const cookie = await signInAs(`${role}@icu.ac.jp`, role);
+      expect((await call("/professor/request", formInit(cookie))).status).toBe(403);
+    }
+    expect(await requests()).toEqual([]);
+  });
+
+  it("makes a rejected user wait 24 hours, then lets them ask again", async () => {
+    const cookie = await signInAs("ann@icu.ac.jp", "student");
+    await call("/professor/request", formInit(cookie));
+    await db
+      .prepare("UPDATE professor_requests SET status = 'rejected', decided_at = datetime('now')")
+      .run();
+    expect((await call("/professor/request", formInit(cookie))).status).toBe(429);
+    await db
+      .prepare("UPDATE professor_requests SET decided_at = datetime('now', '-25 hours')")
+      .run();
+    expect((await call("/professor/request", formInit(cookie, { note: "again" }))).status).toBe(
+      303,
+    );
+    expect(await requests()).toEqual([{ status: "pending", note: "again", decided_at: null }]);
+  });
+});

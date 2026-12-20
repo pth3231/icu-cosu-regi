@@ -4,6 +4,7 @@ import { sessionMiddleware } from "./auth/session";
 import type { Env } from "./env";
 import { auth } from "./routes/auth";
 import { dev } from "./routes/dev";
+import { professor } from "./routes/professor";
 import { Layout } from "./views/layout";
 
 const app = new Hono<Env>();
@@ -13,6 +14,7 @@ app.use(csrf());
 app.use(sessionMiddleware);
 app.route("/auth", auth);
 app.route("/dev", dev);
+app.route("/professor", professor);
 
 app.get("/health", (c) => c.json({ ok: true }));
 
