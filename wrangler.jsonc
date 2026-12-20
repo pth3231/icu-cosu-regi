@@ -11,9 +11,45 @@
       "migrations_dir": "migrations"
     }
   ],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": true,
+      "persist": true
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "persist": true
+    },
+    "issue_detection": {
+      "enabled": true
+    }
+  },
   "previews": {
     "d1_databases": [
       { "binding": "DB", "database_id": "c9e1ee5e-ad27-476b-a769-3852ba46b3ba" }
-    ]
+    ],
+    "observability": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "logs": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "invocation_logs": true,
+        "persist": true
+      },
+      "traces": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "persist": true
+      },
+      "issue_detection": {
+        "enabled": true
+      }
+    }
   }
 }
