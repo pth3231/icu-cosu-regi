@@ -16,6 +16,13 @@ export const HomeIcon = () => (
     <path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4v-5H9v5H5a1 1 0 0 1-1-1z" />
   </svg>
 );
+export const CalendarIcon = () => (
+  <svg {...base}>
+    <title>Timetable</title>
+    <rect x="4" y="5" width="16" height="15" rx="2" />
+    <path d="M4 10h16M9 5v-2M15 5v-2M9 14h2M13 14h2M9 17h2" />
+  </svg>
+);
 export const CapIcon = () => (
   <svg {...base}>
     <title>Professor</title>

@@ -14,6 +14,11 @@ export function academicYear(date: string): number {
   return Number(date.slice(5, 7)) >= 4 ? year : year - 1;
 }
 
+export const INDEX_PATH = "public/catalog/index.json";
+
+export const renderIndex = (catalogs: Catalog[]) =>
+  `${JSON.stringify({ terms: catalogs.map((c) => ({ term: c.term, season: c.season, updated: c.updated })) }, null, 1)}\n`;
+
 export function buildUpdate(input: {
   prev: Catalog[];
   pages: YearPage[];
@@ -65,5 +70,7 @@ export function buildUpdate(input: {
             content: `${JSON.stringify(c, null, 1)}\n`,
           }))
       : [];
+  // The timetable page reads this list to know which terms exist.
+  if (files.length > 0) files.push({ path: INDEX_PATH, content: renderIndex(next) });
   return { verdict, results, report, files, skipped };
 }

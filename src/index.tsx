@@ -9,6 +9,7 @@ import { account, home } from "./routes/home";
 import { plans } from "./routes/plans";
 import { privacy } from "./routes/privacy";
 import { professor } from "./routes/professor";
+import { timetable } from "./routes/timetable";
 import { Layout } from "./views/layout";
 
 const app = new Hono<Env>();
@@ -22,6 +23,7 @@ app.route("/dev", dev);
 app.route("/api/plans", plans);
 app.route("/privacy", privacy);
 app.route("/professor", professor);
+app.route("/timetable", timetable);
 app.route("/account", account);
 app.route("/", home);
 

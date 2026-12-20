@@ -94,6 +94,146 @@
   }
 }
 
+/* Timetable page. Warm paper tokens; state is shown by text and shape, never by colour alone. */
+@layer components {
+  .tt-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.25rem;
+    border-radius: 1rem;
+    background: var(--color-sunken);
+    padding: 0.25rem;
+  }
+  .tt-switch button {
+    min-height: 44px;
+    border-radius: 0.8rem;
+    font-weight: 600;
+    color: var(--color-ink-soft);
+  }
+  .tt-switch button[aria-pressed="true"] {
+    background: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-card);
+  }
+  .tt-terms {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    padding: 0.75rem 0.1rem;
+    scrollbar-width: none;
+  }
+  .tt-terms button,
+  .tt-chips button {
+    min-height: 44px;
+    flex: none;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: var(--color-surface);
+    padding: 0 1rem;
+    font-weight: 600;
+    color: var(--color-ink-soft);
+  }
+  .tt-terms button[aria-pressed="true"],
+  .tt-chips button[aria-pressed="true"] {
+    border-color: var(--color-ink);
+    background: var(--color-ink);
+    color: var(--color-surface);
+  }
+  .tt-layout {
+    display: grid;
+    gap: 1.25rem;
+  }
+  @media (min-width: 768px) {
+    .tt-layout {
+      grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
+      align-items: start;
+    }
+    .tt-courses {
+      position: sticky;
+      top: 4.5rem;
+      max-height: calc(100vh - 5.5rem);
+      overflow-y: auto;
+      padding-right: 0.25rem;
+    }
+  }
+  .tt-search {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+  .tt-chips {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+  }
+  .tt-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .tt-card {
+    border: 1px solid var(--color-line);
+    border-radius: 1rem;
+    background: var(--color-surface);
+    padding: 0.75rem 0.9rem;
+  }
+  .tt-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+  }
+  .tt-code {
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  .tt-meta {
+    border-radius: 999px;
+    background: var(--color-sunken);
+    padding: 0 0.5rem;
+    color: var(--color-ink-soft);
+  }
+  .tt-title {
+    margin-top: 0.25rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .tt-sub {
+    font-size: 0.85rem;
+    color: var(--color-ink-soft);
+  }
+  .tt-slots {
+    margin-top: 0.25rem;
+    font-size: 0.85rem;
+    font-weight: 500;
+  }
+  .tt-plan,
+  .tt-empty {
+    color: var(--color-ink-soft);
+  }
+  .tt-fieldset {
+    min-width: 0;
+    border: 0;
+    padding: 0;
+  }
+  .tt-error {
+    margin-top: 1rem;
+    border: 1px solid var(--color-danger);
+    border-radius: 1rem;
+    padding: 0.75rem 1rem;
+    color: var(--color-danger);
+    font-weight: 600;
+  }
+  @media (max-width: 767px) {
+    #timetable[data-view="courses"] .tt-plan,
+    #timetable[data-view="plan"] .tt-courses {
+      display: none;
+    }
+  }
+}
+
 @keyframes rise {
   from {
     opacity: 0.001;

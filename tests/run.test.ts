@@ -33,8 +33,9 @@ describe("buildUpdate", () => {
       "public/catalog/2026A.json",
       "public/catalog/2026S.json",
       "public/catalog/2026W.json",
+      "public/catalog/index.json",
     ]);
-    for (const f of r.files) {
+    for (const f of r.files.filter((f) => !f.path.endsWith("index.json"))) {
       const v = validateCatalog(JSON.parse(f.content));
       expect(v.ok).toBe(true);
       expect(f.content.endsWith("}\n")).toBe(true);
@@ -54,7 +55,12 @@ describe("buildUpdate", () => {
     const winter = prev.find((c) => c.term === "2026W") as Catalog;
     winter.courses = winter.courses.map((c) => ({ ...c, instructors: ["SAMPLE, Old"] }));
     const r = buildUpdate({ prev, pages: [page()], date: DATE });
-    expect(r.files.map((f) => f.path)).toEqual(["public/catalog/2026W.json"]);
+    expect(r.files.map((f) => f.path)).toEqual([
+      "public/catalog/2026W.json",
+      "public/catalog/index.json",
+    ]);
+    const index = JSON.parse(r.files[1]?.content ?? "{}");
+    expect(index.terms.map((t: { term: string }) => t.term)).toEqual(["2026A", "2026S", "2026W"]);
   });
 
   it("rejects, and writes nothing, when the new page has far fewer courses", () => {

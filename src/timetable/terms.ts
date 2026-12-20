@@ -1,0 +1,38 @@
+import { parseSlot } from "./schedule";
+
+const SEASON = { S: "Spring", A: "Autumn", W: "Winter" } as const;
+const ORDER = { S: 0, A: 1, W: 2 } as const;
+const DAY_NAME = { M: "Mon", TU: "Tue", W: "Wed", TH: "Thu", F: "Fri", SA: "Sat" } as const;
+
+type Letter = keyof typeof SEASON;
+const split = (term: string) => ({
+  year: Number(term.slice(0, 4)),
+  letter: term.slice(4) as Letter,
+});
+
+export const termLabel = (term: string) => `${term.slice(0, 4)} ${SEASON[split(term).letter]}`;
+
+/** Spring, Autumn, Winter within an academic year, oldest first. */
+export const sortTerms = (terms: string[]) =>
+  [...terms].sort((a, b) => {
+    const x = split(a);
+    const y = split(b);
+    return x.year - y.year || ORDER[x.letter] - ORDER[y.letter];
+  });
+
+/** The term a date (YYYY-MM-DD) falls in. The academic year starts in April, so January to March is the previous year's Winter. */
+export function currentTerm(date: string): string {
+  const year = Number(date.slice(0, 4));
+  const month = Number(date.slice(5, 7));
+  if (month >= 9) return `${year}A`;
+  if (month >= 4) return `${year}S`;
+  return `${year - 1}W`;
+}
+
+export function formatSlot(text: string): string {
+  const s = parseSlot(text);
+  return s ? `${DAY_NAME[s.day]} ${s.period}${s.super ? " super" : ""}` : text;
+}
+
+export const formatSlots = (slots: string[]) =>
+  slots.length ? slots.map(formatSlot).join(", ") : "No set time";

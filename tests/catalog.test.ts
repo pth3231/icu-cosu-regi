@@ -106,7 +106,7 @@ describe("validateCatalog", () => {
 
 describe("the sample catalog", () => {
   const dir = "public/catalog";
-  const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
+  const files = readdirSync(dir).filter((f) => f.endsWith(".json") && f !== "index.json");
 
   it("exists", () => {
     expect(files).toContain("2026A.json");
@@ -115,6 +115,17 @@ describe("the sample catalog", () => {
   it.each(files)("%s passes the validator", (f) => {
     const r = validateCatalog(JSON.parse(readFileSync(`${dir}/${f}`, "utf8")));
     expect(r.ok ? [] : r.errors).toEqual([]);
+  });
+
+  it("has an index that lists exactly the catalog files", () => {
+    const index = JSON.parse(readFileSync(`${dir}/index.json`, "utf8"));
+    expect(index.terms.map((t: { term: string }) => t.term)).toEqual(
+      files.map((f) => f.replace(".json", "")).sort(),
+    );
+    for (const t of index.terms) {
+      const c = JSON.parse(readFileSync(`${dir}/${t.term}.json`, "utf8"));
+      expect(t).toEqual({ term: c.term, season: c.season, updated: c.updated });
+    }
   });
 
   it("covers every day, every period, super periods and the odd cases", () => {
