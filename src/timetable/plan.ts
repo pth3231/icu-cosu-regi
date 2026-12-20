@@ -1,0 +1,72 @@
+// Plan rules. Pure functions, shared by the browser and the Worker (no imports from either).
+import type { Course } from "./catalog";
+import { parseSlot, type Range, slotRange } from "./schedule";
+
+export const MAX_COURSES = 20;
+
+export type AddFailure = "duplicate" | "no_time" | "full" | "clash";
+export type AddResult = { ok: true } | { ok: false; reason: AddFailure; with: string[] };
+export type PlanError = {
+  id?: string;
+  reason: AddFailure | "unknown" | "too_many";
+  with?: string[];
+};
+
+const ranges = (c: Course): Range[] =>
+  c.slots.flatMap((s) => {
+    const slot = parseSlot(s);
+    return slot ? [slotRange(slot)] : [];
+  });
+
+const overlap = (a: Range, b: Range) => a.day === b.day && a.start < b.end && b.start < a.end;
+
+/** The plan's courses whose time overlaps `course` on the same day, in plan order. */
+export function clashes(plan: Course[], course: Course): Course[] {
+  const mine = ranges(course);
+  return plan.filter((p) => ranges(p).some((r) => mine.some((m) => overlap(r, m))));
+}
+
+/**
+ * Whether `course` may join `plan`. Another section of a course already in the plan counts as a
+ * duplicate, because a student cannot take the same course twice in a term.
+ */
+export function canAdd(plan: Course[], course: Course): AddResult {
+  const same = plan.filter((p) => p.id === course.id || p.code === course.code);
+  if (same.length) return { ok: false, reason: "duplicate", with: same.map((p) => p.id) };
+  if (course.slots.length === 0) return { ok: false, reason: "no_time", with: [] };
+  if (plan.length >= MAX_COURSES) return { ok: false, reason: "full", with: [] };
+  const hit = clashes(plan, course);
+  if (hit.length) return { ok: false, reason: "clash", with: hit.map((p) => p.id) };
+  return { ok: true };
+}
+
+/** Credits that count toward the total, rounded to 2 decimals (so three thirds make 1). */
+export function totalCredits(plan: Course[]): number {
+  const sum = plan.reduce(
+    (t, c) => (c.creditsCounted && c.credits !== null ? t + c.credits : t),
+    0,
+  );
+  return Math.round(sum * 100) / 100;
+}
+
+/** What the Worker runs on Save. Errors name ids and reasons only. */
+export function validatePlan(
+  courseIds: string[],
+  catalog: Course[],
+): { ok: true; plan: Course[] } | { ok: false; errors: PlanError[] } {
+  if (courseIds.length > MAX_COURSES) return { ok: false, errors: [{ reason: "too_many" }] };
+  const byId = new Map(catalog.map((c) => [c.id, c]));
+  const plan: Course[] = [];
+  const errors: PlanError[] = [];
+  for (const id of courseIds) {
+    const course = byId.get(id);
+    if (!course) {
+      errors.push({ id, reason: "unknown" });
+      continue;
+    }
+    const r = canAdd(plan, course);
+    if (r.ok) plan.push(course);
+    else errors.push({ id, reason: r.reason, with: r.with });
+  }
+  return errors.length ? { ok: false, errors } : { ok: true, plan };
+}
