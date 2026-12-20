@@ -56,6 +56,7 @@ Needs a GitHub repository with `main` as the default branch. Rulesets on private
 ```sh
 gh api repos/OWNER/REPO/rulesets --method POST --input .github/rulesets/main.json
 gh api repos/OWNER/REPO/rulesets --method POST --input .github/rulesets/develop.json
+gh api repos/OWNER/REPO/rulesets --method POST --input .github/rulesets/require-checks.json
 ```
 
 ## Licensing of contributions
