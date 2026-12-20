@@ -1,0 +1,199 @@
+// Plans in the browser: the localStorage draft, saving to the account, and what to show about it.
+// The rules live in src/timetable/store.ts; this file only does storage and network.
+import {
+  type Conflict,
+  type Draft,
+  emptyStore,
+  getPlan,
+  keepMine,
+  markSaved,
+  type PlanRef,
+  parseStore,
+  pending,
+  planKey,
+  reconcile,
+  type ServerPlan,
+  type Store,
+  useServer,
+} from "../timetable/store";
+
+const KEY = "icu:timetable:v1";
+const AUTOSAVE_MS = 5000;
+
+let store: Store = emptyStore();
+let canStore = true;
+let signedIn = false;
+let saving = false;
+let timer = 0;
+let onChange: () => void = () => {};
+let onData: () => void = () => {};
+let ask: (c: Conflict) => Promise<"mine" | "saved"> = async () => "mine";
+const rejected = new Map<string, { sig: string; message: string }>(); // plan key -> why the account refused it
+const waiting = new Set<string>(); // plan keys whose conflict the student has not answered yet
+
+export const current = () => store;
+export const storageWorks = () => canStore;
+const sig = (d: Draft) => JSON.stringify([d.name, d.courseIds]);
+
+function persist() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(store));
+    canStore = true;
+  } catch {
+    canStore = false; // private mode or a full disk: the plan lives in this page only
+  }
+}
+
+export function init(opts: {
+  signedIn: boolean;
+  onChange: () => void;
+  /** Called when plans were replaced by what the account holds, so the page must redraw everything. */
+  onData: () => void;
+  ask: (c: Conflict) => Promise<"mine" | "saved">;
+}) {
+  signedIn = opts.signedIn;
+  onChange = opts.onChange;
+  onData = opts.onData;
+  ask = opts.ask;
+  try {
+    store = parseStore(localStorage.getItem(KEY));
+  } catch {
+    canStore = false;
+  }
+  window.addEventListener("online", () => void flush());
+}
+
+/** A change by the student or a move between plans. Saved to the browser at once, to the account soon. */
+export function change(fn: (s: Store) => Store, opts: { quiet?: boolean } = {}) {
+  store = fn(store);
+  persist();
+  onChange();
+  if (!opts.quiet) schedule();
+}
+
+function schedule() {
+  if (!signedIn) return;
+  clearTimeout(timer);
+  timer = window.setTimeout(() => void flush(), AUTOSAVE_MS);
+}
+
+async function push(ref: PlanRef): Promise<"ok" | "retry" | "rejected"> {
+  const key = planKey(ref.term, ref.slot);
+  const sent = { ...getPlan(store, ref.term, ref.slot) };
+  const empty = sent.name === "" && sent.courseIds.length === 0;
+  const url = `/api/plans/${ref.term}/${ref.slot}`;
+  let res: Response;
+  try {
+    res = await fetch(
+      url,
+      empty
+        ? { method: "DELETE" }
+        : {
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ name: sent.name, courseIds: sent.courseIds }),
+          },
+    );
+  } catch {
+    return "retry";
+  }
+  if (res.status === 422 || res.status === 400 || res.status === 404) {
+    rejected.set(key, { sig: sig(sent), message: await refusalText(res) });
+    return "rejected";
+  }
+  if (!res.ok) return "retry"; // 401 after the session ended, or a server error
+  rejected.delete(key);
+  const saved: ServerPlan = empty
+    ? { ...ref, name: "", courseIds: [], updatedAt: new Date().toISOString() }
+    : ((await res.json()) as ServerPlan);
+  store = markSaved(store, ref.term, ref.slot, saved, sent);
+  persist();
+  return "ok";
+}
+
+async function refusalText(res: Response): Promise<string> {
+  if (res.status === 404) return "this term's course list is not available";
+  try {
+    const body = (await res.json()) as { errors?: { reason: string }[] };
+    const reasons = new Set((body.errors ?? []).map((e) => e.reason));
+    if (reasons.has("unknown")) return "a course is no longer offered";
+    if (reasons.has("clash")) return "two courses overlap in time";
+    if (reasons.has("duplicate")) return "the same course is in the plan twice";
+    if (reasons.has("no_time")) return "a course has no set time";
+    if (reasons.has("too_many")) return "a plan holds at most 20 courses";
+  } catch {
+    // fall through to the general text
+  }
+  return "the plan is not valid";
+}
+
+/** Sends every dirty plan. Stops quietly when offline; the next try is on reconnect or the next change. */
+export async function flush() {
+  if (!signedIn || saving || !navigator.onLine) return;
+  saving = true;
+  onChange();
+  try {
+    for (const ref of pending(store)) {
+      const key = planKey(ref.term, ref.slot);
+      const bad = rejected.get(key);
+      if (waiting.has(key) || (bad && bad.sig === sig(getPlan(store, ref.term, ref.slot))))
+        continue;
+      if ((await push(ref)) === "retry") break;
+    }
+  } finally {
+    saving = false;
+    onChange();
+  }
+}
+
+/** Once per visit: fetch the saved plans, merge them, ask about differences, send what is ahead. */
+export async function pull() {
+  if (!signedIn) return;
+  let plans: ServerPlan[];
+  try {
+    const res = await fetch("/api/plans");
+    if (!res.ok) return;
+    plans = ((await res.json()) as { plans: ServerPlan[] }).plans;
+  } catch {
+    return; // offline: the dirty plans wait
+  }
+  const r = reconcile(store, plans);
+  store = r.store;
+  persist();
+  for (const c of r.conflicts) waiting.add(planKey(c.term, c.slot));
+  onData();
+  for (const c of r.conflicts) {
+    const choice = await ask(c);
+    store = choice === "mine" ? keepMine(store, c.server) : useServer(store, c.server);
+    waiting.delete(planKey(c.term, c.slot));
+    persist();
+    onData();
+  }
+  await flush();
+  onData();
+}
+
+export type Status = {
+  kind: "guest" | "saved" | "dirty" | "saving" | "choose" | "refused";
+  text: string;
+};
+
+/** What to tell the student about the plan they are looking at. */
+export function status(ref: PlanRef): Status {
+  const d = getPlan(store, ref.term, ref.slot);
+  const key = planKey(ref.term, ref.slot);
+  if (!signedIn) {
+    return {
+      kind: "guest",
+      text: canStore ? "Saved on this device only" : "Not kept: this browser blocks storage",
+    };
+  }
+  if (waiting.has(key)) return { kind: "choose", text: "Choose which version to keep" };
+  const bad = rejected.get(key);
+  if (d.dirty && bad && bad.sig === sig(d))
+    return { kind: "refused", text: `Not saved: ${bad.message}` };
+  if (d.dirty && saving) return { kind: "saving", text: "Saving…" };
+  if (d.dirty)
+    return { kind: "dirty", text: navigator.onLine ? "Not saved yet" : "Not saved yet (offline)" };
+  return { kind: "saved", text: d.savedAt ? "Saved" : "Empty" };
+}

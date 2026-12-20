@@ -298,12 +298,40 @@
     background: var(--color-danger);
     color: var(--color-surface);
   }
+  .tt-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+  .tt-save {
+    border-radius: 999px;
+    background: var(--color-sunken);
+    padding: 0.15rem 0.7rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--color-ink-soft);
+  }
+  .tt-save:empty {
+    display: none;
+  }
+  .tt-save[data-kind="saved"] {
+    color: var(--color-ok);
+  }
+  .tt-save[data-kind="refused"],
+  .tt-save[data-kind="choose"] {
+    color: var(--color-danger);
+  }
+  .tt-more-btn {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
   .tt-add {
     margin-top: 0.6rem;
     width: 100%;
   }
   .tt-summary {
-    margin-bottom: 0.75rem;
     font-weight: 600;
   }
   .tt-gridwrap {

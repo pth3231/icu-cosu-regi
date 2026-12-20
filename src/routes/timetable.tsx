@@ -59,7 +59,16 @@ timetable.get("/", (c) => {
             </button>
           </section>
           <section class="tt-plan" aria-label="Timetable" id="tt-plan">
-            <p id="tt-summary" class="tt-summary" />
+            <fieldset id="tt-plans" class="tt-terms tt-fieldset">
+              <legend class="sr-only">Plan</legend>
+            </fieldset>
+            <div class="tt-bar">
+              <p id="tt-summary" class="tt-summary" />
+              <p id="tt-save" class="tt-save" role="status" aria-live="polite" />
+              <button type="button" id="tt-save-now" class="btn btn-quiet" hidden>
+                Save now
+              </button>
+            </div>
             <div id="tt-gridwrap" class="tt-gridwrap" />
             {!user && (
               <p class="mt-3 text-sm text-ink-soft">
@@ -73,6 +82,40 @@ timetable.get("/", (c) => {
         </div>
         <p id="tt-toast" class="tt-toast" role="status" aria-live="polite" hidden />
         <p id="tt-error" class="tt-error" role="alert" hidden />
+        <dialog id="tt-menu" class="tt-dialog" aria-labelledby="tt-menu-title">
+          <h2 id="tt-menu-title" class="text-lg font-bold">
+            Plan options
+          </h2>
+          <label for="tt-name" class="mt-3 block text-sm text-ink-soft">
+            Plan name
+          </label>
+          <input id="tt-name" class="field mt-1" maxlength={24} autocomplete="off" />
+          <div class="mt-4 flex gap-3">
+            <button type="button" id="tt-name-save" class="btn btn-primary flex-1">
+              Save name
+            </button>
+            <button type="button" id="tt-menu-close" class="btn btn-quiet">
+              Close
+            </button>
+          </div>
+          <button type="button" id="tt-clear" class="btn btn-quiet mt-3 w-full">
+            Clear this plan
+          </button>
+        </dialog>
+        <dialog id="tt-conflict" class="tt-dialog" aria-labelledby="tt-conflict-title">
+          <h2 id="tt-conflict-title" class="text-lg font-bold">
+            Two versions of this plan
+          </h2>
+          <p id="tt-conflict-text" class="mt-2 text-sm text-ink-soft" />
+          <div class="mt-5 flex flex-col gap-3">
+            <button type="button" id="tt-keep-mine" class="btn btn-primary">
+              Keep this device's version
+            </button>
+            <button type="button" id="tt-use-saved" class="btn btn-quiet">
+              Use the saved version
+            </button>
+          </div>
+        </dialog>
         <dialog id="tt-detail" class="tt-dialog" aria-labelledby="tt-detail-title">
           <h2 id="tt-detail-title" class="text-lg font-bold">
             Course details

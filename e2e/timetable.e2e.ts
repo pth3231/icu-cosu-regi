@@ -522,3 +522,223 @@ test.describe("timetable page: drag and drop", () => {
     await expect(page.locator(`[data-block="${a.id}"]`).first()).toBeVisible();
   });
 });
+
+// ---- plans: terms, chips, draft, account ----
+
+let seq = 0;
+async function signIn(page: Page, role: "student" | "professor" | "admin", email?: string) {
+  const mail = email ?? `tt-${role}-${run}-${++seq}@icu.ac.jp`;
+  await page.goto("/dev/login");
+  await page.getByLabel("Email").fill(mail);
+  await page.getByLabel("Role").selectOption(role);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL("/");
+  return mail;
+}
+const saved = async (page: Page) =>
+  (
+    (await (await page.request.get("/api/plans")).json()) as {
+      plans: { term: string; slot: number; name: string; courseIds: string[] }[];
+    }
+  ).plans;
+const status = (page: Page) => page.locator("#tt-save");
+const openPlanPage = async (page: Page) => {
+  await page.goto("/timetable");
+  await expect(page.locator("#tt-list li").first()).toBeVisible();
+};
+
+test.describe("timetable page: plans, draft and account", () => {
+  test("three plans per term, each with its own courses, a name and a clear", async ({
+    page,
+  }, info) => {
+    await openPlanPage(page);
+    const { a, free } = await pickPair(page);
+    await expect(page.locator("#tt-plans button[data-slot]")).toHaveText([
+      "Plan 1",
+      "Plan 2",
+      "Plan 3",
+    ]);
+    await add(page, a);
+    await showPlan(page, info);
+    await page.locator('#tt-plans [data-slot="2"]').click();
+    await expect(page.locator("#tt-summary")).toContainText("No courses yet");
+    await showCourses(page, info);
+    await add(page, free as Course);
+    await showPlan(page, info);
+    await page.locator('#tt-plans [data-slot="1"]').click();
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+    await showCourses(page, info);
+    await search(page, a.code);
+    await expect(page.locator(`li[data-id="${a.id}"] [data-add]`)).toHaveText("Remove");
+    await search(page, (free as Course).code);
+    await expect(page.locator(`li[data-id="${(free as Course).id}"] [data-add]`)).toHaveText("Add");
+
+    await showPlan(page, info);
+    await page.locator("#tt-open-menu").click();
+    await expect(page.locator("#tt-name")).toHaveAttribute("maxlength", "24");
+    await page.locator("#tt-name").fill("Light term");
+    await page.getByRole("button", { name: "Save name" }).click();
+    await expect(page.locator('#tt-plans [data-slot="1"]')).toHaveText("Light term");
+
+    await page.locator("#tt-open-menu").click();
+    await page.getByRole("button", { name: "Clear this plan" }).click();
+    await expect(page.getByRole("button", { name: "Tap again to clear" })).toBeVisible();
+    await page.getByRole("button", { name: "Tap again to clear" }).click();
+    await expect(page.locator("#tt-summary")).toContainText("No courses yet");
+    await expect(page.locator('#tt-plans [data-slot="1"]')).toHaveText("Plan 1");
+  });
+
+  test("a guest's plan survives a refresh and says where it lives", async ({ page }, info) => {
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await showPlan(page, info);
+    await page.locator('#tt-plans [data-slot="3"]').click();
+    await showCourses(page, info);
+    await add(page, a);
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Saved on this device only");
+    await page.reload();
+    await showPlan(page, info);
+    await expect(page.locator('#tt-plans [data-slot="3"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+    await expect(page.locator(`[data-block="${a.id}"]`).first()).toBeVisible();
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+  });
+
+  test("a signed-in student saves with the button, and the account holds it", async ({
+    page,
+  }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Not saved yet");
+    await page.getByRole("button", { name: "Save now" }).click();
+    await expect(status(page)).toHaveText("Saved");
+    expect((await saved(page))[0]).toMatchObject({ slot: 1, courseIds: [a.id] });
+  });
+
+  test("it saves by itself a few seconds after the last change", async ({ page }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Not saved yet");
+    await expect(status(page)).toHaveText("Saved", { timeout: 12_000 });
+    expect(await saved(page)).toHaveLength(1);
+  });
+
+  test("an admin builds, saves and syncs plans the same way", async ({ page }, info) => {
+    await signIn(page, "admin");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await page.getByRole("button", { name: "Save now" }).click();
+    await expect(status(page)).toHaveText("Saved");
+    expect((await saved(page))[0]?.courseIds).toEqual([a.id]);
+  });
+
+  test("a guest draft is uploaded when the guest signs in", async ({ page }, info) => {
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await signIn(page, "student");
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Saved");
+    expect((await saved(page))[0]).toMatchObject({ slot: 1, courseIds: [a.id] });
+  });
+
+  test("on a clash of versions the student chooses: use the saved plan", async ({
+    page,
+    browser,
+  }, info) => {
+    const mail = await signIn(page, "student");
+    await openPlanPage(page);
+    const { a, free } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await page.getByRole("button", { name: "Save now" }).click();
+    await expect(status(page)).toHaveText("Saved", { timeout: 12_000 });
+
+    const other = await browser.newPage({
+      ...(info.project.use as object),
+      baseURL: info.project.use.baseURL,
+    });
+    await openPlanPage(other);
+    await add(other, free as Course);
+    await signIn(other, "student", mail);
+    await openPlanPage(other);
+    await expect(other.getByRole("dialog")).toContainText("Which one should stay?");
+    await other.getByRole("button", { name: "Use the saved version" }).click();
+    await showPlan(other, info);
+    await expect(other.locator(`[data-block="${a.id}"]`).first()).toBeVisible();
+    await expect(other.locator(`[data-block="${(free as Course).id}"]`)).toHaveCount(0);
+    await other.close();
+  });
+
+  test("on a clash of versions the student chooses: keep this device's plan", async ({
+    page,
+    browser,
+  }, info) => {
+    const mail = await signIn(page, "student");
+    await openPlanPage(page);
+    const { a, free } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await page.getByRole("button", { name: "Save now" }).click();
+    await expect(status(page)).toHaveText("Saved", { timeout: 12_000 });
+
+    const other = await browser.newPage({
+      ...(info.project.use as object),
+      baseURL: info.project.use.baseURL,
+    });
+    await openPlanPage(other);
+    await add(other, free as Course);
+    await signIn(other, "student", mail);
+    await openPlanPage(other);
+    await other.getByRole("button", { name: "Keep this device's version" }).click();
+    await showPlan(other, info);
+    await expect(status(other)).toHaveText("Saved", { timeout: 12_000 });
+    expect((await saved(other))[0]?.courseIds).toEqual([(free as Course).id]);
+    await other.close();
+  });
+
+  test("offline it says Not saved yet, and saves when the connection returns", async ({
+    page,
+    context,
+  }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await context.setOffline(true);
+    await add(page, a);
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Not saved yet (offline)");
+    await page.reload().catch(() => undefined); // offline: the page may not reload, the draft is in the browser
+    await context.setOffline(false);
+    if (page.url().includes("timetable") === false) await openPlanPage(page);
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    await expect(status(page)).toHaveText("Saved", { timeout: 15_000 });
+    expect((await saved(page))[0]?.courseIds).toEqual([a.id]);
+  });
+
+  test("the plan chips and the status fit the screen with no sideways scroll", async ({
+    page,
+  }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    await showPlan(page, info);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    const small = await page.evaluate(() =>
+      [...document.querySelectorAll("#tt-plans button, #tt-save-now, #tt-terms button")]
+        .filter((el) => el.getBoundingClientRect().width > 0)
+        .filter((el) => el.getBoundingClientRect().height < 43.5)
+        .map((el) => el.textContent),
+    );
+    expect(small).toEqual([]);
+  });
+});

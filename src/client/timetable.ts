@@ -3,6 +3,7 @@ import { searchCourses } from "../timetable/filter";
 import { blocksOf, gridShape, periodRows, refusalMessage } from "../timetable/grid";
 import { canAdd, totalCredits } from "../timetable/plan";
 import { type Day, type Range, slotRange } from "../timetable/schedule";
+import { type Conflict, displayName, edit, getPlan, setActive } from "../timetable/store";
 import {
   currentTerm,
   formatPeriod,
@@ -12,6 +13,7 @@ import {
   termLabel,
 } from "../timetable/terms";
 import { makeDraggable } from "./drag";
+import * as plans from "./plans";
 
 const PAGE = 40;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -25,8 +27,6 @@ const state = {
   lang: "" as "" | "E" | "J",
   shown: PAGE,
   slot: null as { day: Day; period: number } | null,
-  // Course ids in the plan, per term. Draft storage and accounts come later; this is the in-page state.
-  plans: new Map<string, string[]>(),
 };
 
 const PX = 0.75; // pixels per minute on the grid
@@ -87,16 +87,19 @@ function card(c: Course): HTMLLIElement {
   return li;
 }
 
+const slotNo = () => plans.current().active?.slot ?? 1;
+const draft = () => getPlan(plans.current(), state.term, slotNo());
+const planIds = () => draft().courseIds;
+
 const planCourses = (): Course[] => {
   const catalog = state.catalogs.get(state.term);
-  const ids = state.plans.get(state.term) ?? [];
-  return ids.flatMap((id) => catalog?.courses.find((c) => c.id === id) ?? []);
+  return planIds().flatMap((id) => catalog?.courses.find((c) => c.id === id) ?? []);
 };
 
 function paintButton(li: HTMLElement, c: Course) {
   const b = li.querySelector<HTMLButtonElement>("[data-add]");
   if (!b) return;
-  const inPlan = (state.plans.get(state.term) ?? []).includes(c.id);
+  const inPlan = planIds().includes(c.id);
   b.textContent = inPlan ? "Remove" : "Add";
   b.setAttribute("aria-label", `${inPlan ? "Remove" : "Add"} ${c.code}`);
   b.classList.toggle("btn-quiet", inPlan);
@@ -250,6 +253,9 @@ function pulse(id: string) {
   }
 }
 
+const setCourses = (courseIds: string[]) =>
+  plans.change((s) => edit(s, state.term, slotNo(), { courseIds }));
+
 function addCourse(c: Course) {
   const plan = planCourses();
   const result = canAdd(plan, c);
@@ -258,15 +264,12 @@ function addCourse(c: Course) {
     for (const id of result.with) pulse(id);
     return;
   }
-  state.plans.set(state.term, [...(state.plans.get(state.term) ?? []), c.id]);
+  setCourses([...planIds(), c.id]);
   afterChange(`Added ${c.code}.`);
 }
 
 function removeCourse(c: Course) {
-  state.plans.set(
-    state.term,
-    (state.plans.get(state.term) ?? []).filter((id) => id !== c.id),
-  );
+  setCourses(planIds().filter((id) => id !== c.id));
   afterChange(`Removed ${c.code}.`);
 }
 
@@ -303,6 +306,93 @@ function openDetail(c: Course) {
   dlg.showModal();
 }
 
+function renderPlanBar() {
+  const ref = { term: state.term, slot: slotNo() };
+  $("tt-plans").replaceChildren(
+    $("tt-plans").querySelector("legend") as HTMLElement,
+    ...[1, 2, 3].map((n) => {
+      const b = el(
+        "button",
+        "",
+        displayName(n, getPlan(plans.current(), state.term, n).name),
+      ) as HTMLButtonElement;
+      b.type = "button";
+      b.dataset.slot = String(n);
+      b.setAttribute("aria-pressed", String(n === ref.slot));
+      return b;
+    }),
+    (() => {
+      const b = el("button", "tt-more-btn", "Options") as HTMLButtonElement;
+      b.type = "button";
+      b.id = "tt-open-menu";
+      b.setAttribute("aria-label", `Options for ${displayName(ref.slot, draft().name)}`);
+      return b;
+    })(),
+  );
+  const s = plans.status(ref);
+  const line = $("tt-save");
+  line.textContent = s.text;
+  line.dataset.kind = s.kind;
+  $("tt-save-now").hidden = !(s.kind === "dirty" || s.kind === "refused");
+}
+
+/** Everything that depends on which plan is open or what the account sent. */
+function refreshAll() {
+  renderPlanBar();
+  renderPlan();
+  renderList();
+  syncButtons();
+}
+
+function switchSlot(n: number) {
+  plans.change((s) => setActive(s, state.term, n), { quiet: true });
+  state.slot = null;
+  refreshAll();
+}
+
+function openMenu() {
+  const dlg = $<HTMLDialogElement>("tt-menu");
+  $<HTMLInputElement>("tt-name").value = draft().name;
+  $("tt-clear").textContent = "Clear this plan";
+  dlg.showModal();
+}
+
+function ask(c: Conflict): Promise<"mine" | "saved"> {
+  const dlg = $<HTMLDialogElement>("tt-conflict");
+  const mine = getPlan(plans.current(), c.term, c.slot).courseIds.length;
+  const saved = c.server.courseIds.length;
+  $("tt-conflict-text").textContent =
+    `${termLabel(c.term)}, ${displayName(c.slot, c.server.name)}: this device has ${mine} ${mine === 1 ? "course" : "courses"} and your account has ${saved}. Which one should stay?`;
+  return new Promise((resolve) => {
+    const done = (choice: "mine" | "saved") => {
+      dlg.close();
+      resolve(choice);
+    };
+    $("tt-keep-mine").addEventListener("click", () => done("mine"), { once: true });
+    $("tt-use-saved").addEventListener("click", () => done("saved"), { once: true });
+    dlg.addEventListener("cancel", (e) => e.preventDefault(), { once: true }); // a choice is needed
+    dlg.showModal();
+  });
+}
+
+/** A newer catalog may have dropped courses a saved plan still lists. */
+function pruneUnknown(term: string) {
+  const known = new Set(state.catalogs.get(term)?.courses.map((c) => c.id));
+  let removed = 0;
+  for (const n of [1, 2, 3]) {
+    const ids = getPlan(plans.current(), term, n).courseIds;
+    const keep = ids.filter((id) => known.has(id));
+    if (keep.length === ids.length) continue;
+    removed += ids.length - keep.length;
+    plans.change((s) => edit(s, term, n, { courseIds: keep }));
+  }
+  if (removed) {
+    say(
+      `${removed} ${removed === 1 ? "course" : "courses"} in your plans ${removed === 1 ? "is" : "are"} no longer offered and ${removed === 1 ? "was" : "were"} removed.`,
+    );
+  }
+}
+
 function renderTerms() {
   const box = $("tt-terms");
   box.replaceChildren(
@@ -319,12 +409,14 @@ function renderTerms() {
 async function pickTerm(term: string) {
   state.term = term;
   state.shown = PAGE;
+  state.slot = null;
+  plans.change((s) => setActive(s, term, slotNo()), { quiet: true });
   renderTerms();
   try {
     await loadCatalog(term);
     $("tt-error").hidden = true;
-    renderList();
-    renderPlan();
+    pruneUnknown(term);
+    refreshAll();
   } catch {
     $("tt-list").replaceChildren();
     $("tt-count").textContent = "";
@@ -382,8 +474,38 @@ function wireDrag() {
   });
 }
 
+function wireDraft() {
+  $("tt-plans").addEventListener("click", (e) => {
+    const t = e.target as HTMLElement;
+    const b = t.closest<HTMLButtonElement>("[data-slot]");
+    if (b?.dataset.slot) switchSlot(Number(b.dataset.slot));
+    else if (t.closest("#tt-open-menu")) openMenu();
+  });
+  const menu = $<HTMLDialogElement>("tt-menu");
+  $("tt-menu-close").addEventListener("click", () => menu.close());
+  $("tt-name-save").addEventListener("click", () => {
+    const name = $<HTMLInputElement>("tt-name").value.trim();
+    plans.change((s) => edit(s, state.term, slotNo(), { name }));
+    menu.close();
+    refreshAll();
+  });
+  $("tt-clear").addEventListener("click", () => {
+    const b = $("tt-clear");
+    if (b.textContent !== "Tap again to clear") {
+      b.textContent = "Tap again to clear";
+      return;
+    }
+    plans.change((s) => edit(s, state.term, slotNo(), { name: "", courseIds: [] }));
+    menu.close();
+    say("Plan cleared.");
+    refreshAll();
+  });
+  $("tt-save-now").addEventListener("click", () => void plans.flush());
+}
+
 function wire() {
   wireDrag();
+  wireDraft();
   let timer = 0;
   $<HTMLInputElement>("tt-text").addEventListener("input", (e) => {
     clearTimeout(timer);
@@ -406,7 +528,7 @@ function wire() {
     const b = (e.target as HTMLElement).closest<HTMLElement>("[data-add]");
     const c = courseById(b?.dataset.add);
     if (!c) return;
-    if ((state.plans.get(state.term) ?? []).includes(c.id)) removeCourse(c);
+    if (planIds().includes(c.id)) removeCourse(c);
     else addCourse(c);
   });
   $("tt-gridwrap").addEventListener("click", (e) => {
@@ -452,6 +574,12 @@ function wire() {
 
 async function start() {
   wire();
+  plans.init({
+    signedIn: root.dataset.signedIn === "true",
+    onChange: renderPlanBar,
+    onData: () => state.catalogs.has(state.term) && refreshAll(),
+    ask,
+  });
   try {
     const res = await fetch("/catalog/index.json");
     if (!res.ok) throw new Error("index");
@@ -467,7 +595,14 @@ async function start() {
   }
   const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
   const now = currentTerm(today);
-  await pickTerm(state.terms.includes(now) ? now : (state.terms.at(-1) ?? ""));
+  const remembered = plans.current().active?.term ?? "";
+  const first = state.terms.includes(remembered)
+    ? remembered
+    : state.terms.includes(now)
+      ? now
+      : (state.terms.at(-1) ?? "");
+  await pickTerm(first);
+  await plans.pull();
 }
 
 void start();
