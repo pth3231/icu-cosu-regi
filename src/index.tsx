@@ -1,15 +1,19 @@
 import { Hono } from "hono";
+import { sessionMiddleware } from "./auth/session";
+import type { Env } from "./env";
+import { auth } from "./routes/auth";
 import { Layout } from "./views/layout";
 
-export type Bindings = { DB: D1Database; ICU_EMAIL_DOMAIN: string };
+const app = new Hono<Env>();
 
-const app = new Hono<{ Bindings: Bindings }>();
+app.use(sessionMiddleware);
+app.route("/auth", auth);
 
 app.get("/health", (c) => c.json({ ok: true }));
 
 app.get("/", (c) =>
   c.html(
-    <Layout title="ICU Course Registration">
+    <Layout title="ICU Course Registration" signedIn={c.get("session") !== null}>
       <h1 class="text-3xl font-semibold">ICU Course Registration</h1>
       <p class="mt-2 text-stone-600">Work in progress.</p>
     </Layout>,

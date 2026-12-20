@@ -32,7 +32,7 @@ const withCookie = (cookie: string) => ({ method: "POST", headers: { cookie } })
 
 beforeAll(async () => {
   ({ db, dispose } = await createTestDb());
-  env = { DB: db, SESSION_SECRET: "test-secret-test-secret-test-secret" };
+  env = { DB: db, SESSION_SECRET: "test-secret-test-secret-test-secret" } as SessionEnv["Bindings"];
 });
 afterAll(() => dispose());
 beforeEach(async () => {
