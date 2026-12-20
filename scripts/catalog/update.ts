@@ -8,6 +8,7 @@ import { academicYear, buildUpdate } from "./run";
 import { SignInError, signIn } from "./signin";
 
 const SEARCH = "https://campus.icu.ac.jp/icumap/ehb/SearchCO.aspx";
+const CHANGES = "https://campus.icu.ac.jp/icumap/ehb/COChangeHistory.aspx";
 const DIR = "public/catalog";
 const dryRun = process.argv.includes("--dry-run") || process.env.DRY_RUN === "true";
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -33,6 +34,7 @@ function readPrev(): Catalog[] {
 const date = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10); // Japan date
 const year = academicYear(date);
 const pages: { year: number; html: string; optional: boolean }[] = [];
+let changeListHtml = "";
 
 try {
   const session = await signIn({ start: SEARCH, user: user ?? "", password: password ?? "" });
@@ -50,6 +52,14 @@ try {
     if (res.status !== 200) fail(`The course search answered with status ${res.status}.`);
     pages.push({ year: y, html: res.html, optional: i > 0 });
   }
+  // The change list only double-checks the diff. If it cannot be fetched the report says so.
+  await wait(3000);
+  try {
+    const list = await session.get(CHANGES);
+    changeListHtml = list.status === 200 ? list.html : "";
+  } catch {
+    changeListHtml = "";
+  }
 } catch (e) {
   fail(
     e instanceof SignInError
@@ -60,7 +70,7 @@ try {
 
 let result: ReturnType<typeof buildUpdate>;
 try {
-  result = buildUpdate({ prev: readPrev(), pages, date });
+  result = buildUpdate({ prev: readPrev(), pages, date, changeListHtml });
 } catch (e) {
   fail(
     e instanceof ParseError

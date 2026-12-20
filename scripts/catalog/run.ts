@@ -1,5 +1,6 @@
 // The update, without any network or files: pages in, verdict, report and files to write out.
 import type { Catalog } from "../../src/timetable/catalog";
+import { ChangeListError, crossCheck, parseChangeList, renderCrossCheck } from "./changes";
 import { diffCatalogs } from "./diff";
 import { checkRun } from "./gates";
 import { ParseError, parseCatalogs } from "./parse";
@@ -13,8 +14,14 @@ export function academicYear(date: string): number {
   return Number(date.slice(5, 7)) >= 4 ? year : year - 1;
 }
 
-export function buildUpdate(input: { prev: Catalog[]; pages: YearPage[]; date: string }) {
-  const { prev, pages, date } = input;
+export function buildUpdate(input: {
+  prev: Catalog[];
+  pages: YearPage[];
+  date: string;
+  /** The change list page, when it was fetched. Used only for the report. */
+  changeListHtml?: string;
+}) {
+  const { prev, pages, date, changeListHtml } = input;
   const next: Catalog[] = [];
   const skipped: number[] = [];
   for (const p of pages) {
@@ -35,6 +42,15 @@ export function buildUpdate(input: { prev: Catalog[]; pages: YearPage[]; date: s
   const { verdict, results } = checkRun(prev, next);
   let report = renderReport({ date, verdict, results, prev, next });
   if (skipped.length) report += `\nNot published yet, skipped: ${skipped.join(", ")}\n`;
+  if (changeListHtml !== undefined) {
+    try {
+      report += `\n${renderCrossCheck(crossCheck(parseChangeList(changeListHtml), prev, next))}`;
+    } catch (e) {
+      if (!(e instanceof ChangeListError)) throw e;
+      report +=
+        "\n## Change list cross-check\n\nThe change list could not be read, so nothing was cross-checked.\n";
+    }
+  }
 
   const before = new Map(prev.map((c) => [c.term, c]));
   const files =
