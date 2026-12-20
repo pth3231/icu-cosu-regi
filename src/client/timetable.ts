@@ -1,6 +1,9 @@
 import { type Catalog, type Course, validateCatalog } from "../timetable/catalog";
 import { searchCourses } from "../timetable/filter";
-import { currentTerm, formatSlots, sortTerms, termLabel } from "../timetable/terms";
+import { blocksOf, gridShape, periodRows, refusalMessage } from "../timetable/grid";
+import { canAdd, totalCredits } from "../timetable/plan";
+import type { Day } from "../timetable/schedule";
+import { currentTerm, formatSlot, formatSlots, sortTerms, termLabel } from "../timetable/terms";
 
 const PAGE = 40;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -13,6 +16,19 @@ const state = {
   text: "",
   lang: "" as "" | "E" | "J",
   shown: PAGE,
+  // Course ids in the plan, per term. Draft storage and accounts come later; this is the in-page state.
+  plans: new Map<string, string[]>(),
+};
+
+const PX = 0.75; // pixels per minute on the grid
+const HEAD = 36; // height of the day header row, px
+const DAY_LABEL: Record<Day, string> = {
+  M: "Mon",
+  TU: "Tue",
+  W: "Wed",
+  TH: "Thu",
+  F: "Fri",
+  SA: "Sat",
 };
 
 function fail(message: string) {
@@ -52,8 +68,38 @@ function card(c: Course): HTMLLIElement {
   if (c.titleJa) li.appendChild(el("p", "tt-sub", c.titleJa));
   if (c.instructors.length) li.appendChild(el("p", "tt-sub", c.instructors.join(", ")));
   li.appendChild(el("p", "tt-slots", formatSlots(c.slots)));
+  const b = el("button", "btn tt-add") as HTMLButtonElement;
+  b.type = "button";
+  b.dataset.add = c.id;
+  li.appendChild(b);
+  paintButton(li, c);
   return li;
 }
+
+const planCourses = (): Course[] => {
+  const catalog = state.catalogs.get(state.term);
+  const ids = state.plans.get(state.term) ?? [];
+  return ids.flatMap((id) => catalog?.courses.find((c) => c.id === id) ?? []);
+};
+
+function paintButton(li: HTMLElement, c: Course) {
+  const b = li.querySelector<HTMLButtonElement>("[data-add]");
+  if (!b) return;
+  const inPlan = (state.plans.get(state.term) ?? []).includes(c.id);
+  b.textContent = inPlan ? "Remove" : "Add";
+  b.setAttribute("aria-label", `${inPlan ? "Remove" : "Add"} ${c.code}`);
+  b.classList.toggle("btn-quiet", inPlan);
+  b.classList.toggle("btn-primary", !inPlan);
+}
+
+function say(message: string) {
+  const t = $("tt-toast");
+  t.textContent = message;
+  t.hidden = message === "";
+  clearTimeout(toastTimer);
+  if (message) toastTimer = window.setTimeout(() => say(""), 5000);
+}
+let toastTimer = 0;
 
 function renderList() {
   const catalog = state.catalogs.get(state.term);
@@ -65,7 +111,134 @@ function renderList() {
   const n = found.length;
   $("tt-count").textContent =
     n === 0 ? "No courses match." : `${n} ${n === 1 ? "course" : "courses"}`;
-  $("tt-status").textContent = $("tt-count").textContent;
+}
+
+function renderPlan() {
+  const plan = planCourses();
+  const blocks = blocksOf(plan);
+  const shape = gridShape(blocks);
+  const rows = periodRows(shape.end);
+  const n = plan.length;
+  $("tt-summary").textContent = n
+    ? `${n} ${n === 1 ? "course" : "courses"} · ${totalCredits(plan)} credits`
+    : "No courses yet. Add one from the list.";
+
+  const table = el("table", "tt-grid") as HTMLTableElement;
+  table.appendChild(el("caption", "sr-only", `Weekly timetable, ${termLabel(state.term)}`));
+  const head = el("tr");
+  head.style.height = `${HEAD}px`;
+  head.appendChild(el("td", "tt-corner"));
+  for (const d of shape.days) {
+    const th = el("th", "tt-day", DAY_LABEL[d]);
+    th.setAttribute("scope", "col");
+    head.appendChild(th);
+  }
+  const thead = el("thead");
+  thead.appendChild(head);
+  table.appendChild(thead);
+  const body = el("tbody");
+  for (const row of rows) {
+    const tr = el("tr", row.label === "Lunch" ? "tt-lunch" : "");
+    tr.style.height = `${(row.end - row.start) * PX}px`;
+    const th = el("th", "tt-period", row.label === "Lunch" ? "Lunch" : row.label);
+    th.setAttribute("scope", "row");
+    tr.appendChild(th);
+    for (const d of shape.days) {
+      const td = el("td", "tt-cell");
+      td.dataset.day = d;
+      td.dataset.period = row.label;
+      tr.appendChild(td);
+    }
+    body.appendChild(tr);
+  }
+  table.appendChild(body);
+
+  const layer = el("div", "tt-blocks");
+  layer.style.top = `${HEAD}px`;
+  for (const b of blocks) {
+    const course = plan.find((c) => c.id === b.id) as Course;
+    const btn = el("button", `tt-block tt-block-${course.lang || "O"}`) as HTMLButtonElement;
+    btn.type = "button";
+    btn.dataset.block = b.id;
+    btn.style.top = `${(b.start - shape.start) * PX}px`;
+    btn.style.height = `${(b.end - b.start) * PX}px`;
+    btn.style.left = `${(shape.days.indexOf(b.day) / shape.days.length) * 100}%`;
+    btn.style.width = `${100 / shape.days.length}%`;
+    btn.setAttribute("aria-label", `${course.code} ${course.title}, ${DAY_LABEL[b.day]}. Details`);
+    btn.appendChild(el("span", "tt-block-code", course.code));
+    if (b.super) btn.appendChild(el("span", "tt-block-tag", "Super"));
+    layer.appendChild(btn);
+  }
+  const wrap = $("tt-gridwrap");
+  wrap.replaceChildren(table, layer);
+}
+
+function syncButtons() {
+  const catalog = state.catalogs.get(state.term);
+  for (const li of $("tt-list").querySelectorAll<HTMLElement>("li[data-id]")) {
+    const c = catalog?.courses.find((x) => x.id === li.dataset.id);
+    if (c) paintButton(li, c);
+  }
+}
+
+function pulse(id: string) {
+  for (const b of $("tt-gridwrap").querySelectorAll<HTMLElement>(`[data-block="${id}"]`)) {
+    b.classList.remove("tt-pulse");
+    void b.offsetWidth;
+    b.classList.add("tt-pulse");
+  }
+}
+
+function addCourse(c: Course) {
+  const plan = planCourses();
+  const result = canAdd(plan, c);
+  if (!result.ok) {
+    say(refusalMessage(c, result, plan));
+    for (const id of result.with) pulse(id);
+    return;
+  }
+  state.plans.set(state.term, [...(state.plans.get(state.term) ?? []), c.id]);
+  afterChange(`Added ${c.code}.`);
+}
+
+function removeCourse(c: Course) {
+  state.plans.set(
+    state.term,
+    (state.plans.get(state.term) ?? []).filter((id) => id !== c.id),
+  );
+  afterChange(`Removed ${c.code}.`);
+}
+
+function afterChange(message: string) {
+  say(message);
+  renderPlan();
+  syncButtons();
+}
+
+const courseById = (id: string | undefined) =>
+  state.catalogs.get(state.term)?.courses.find((c) => c.id === id);
+
+function openDetail(c: Course) {
+  const dlg = $<HTMLDialogElement>("tt-detail");
+  $("tt-detail-title").textContent = `${c.code}${c.section ? ` ${c.section}` : ""} ${c.title}`;
+  const rows: [string, string][] = [
+    ["Japanese title", c.titleJa],
+    ["Instructors", c.instructors.join(", ")],
+    ["Times", c.slots.map(formatSlot).join(", ")],
+    ["Credits", c.creditsText],
+    ["Room", c.room],
+    ["Mode", c.mode],
+    ["Note", c.note],
+  ];
+  const dl = $("tt-detail-body");
+  dl.replaceChildren();
+  for (const [k, v] of rows) {
+    if (!v) continue;
+    dl.appendChild(el("dt", "", k));
+    dl.appendChild(el("dd", "", v));
+  }
+  dlg.dataset.id = c.id;
+  dlg.showModal();
 }
 
 function renderTerms() {
@@ -89,6 +262,7 @@ async function pickTerm(term: string) {
     await loadCatalog(term);
     $("tt-error").hidden = true;
     renderList();
+    renderPlan();
   } catch {
     $("tt-list").replaceChildren();
     $("tt-count").textContent = "";
@@ -121,6 +295,28 @@ function wire() {
       x.setAttribute("aria-pressed", String(x === b));
     state.shown = PAGE;
     renderList();
+  });
+  $("tt-list").addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-add]");
+    const c = courseById(b?.dataset.add);
+    if (!c) return;
+    if ((state.plans.get(state.term) ?? []).includes(c.id)) removeCourse(c);
+    else addCourse(c);
+  });
+  $("tt-gridwrap").addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-block]");
+    const c = courseById(b?.dataset.block);
+    if (c) openDetail(c);
+  });
+  const dlg = $<HTMLDialogElement>("tt-detail");
+  $("tt-detail-close").addEventListener("click", () => dlg.close());
+  $("tt-detail-remove").addEventListener("click", () => {
+    const c = courseById(dlg.dataset.id);
+    dlg.close();
+    if (c) removeCourse(c);
+  });
+  dlg.addEventListener("click", (e) => {
+    if (e.target === dlg) dlg.close(); // a tap on the backdrop
   });
   $("tt-more").addEventListener("click", () => {
     state.shown += PAGE;
