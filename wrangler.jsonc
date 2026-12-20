@@ -7,7 +7,7 @@
     {
       "binding": "DB",
       "database_name": "icu-cosu-regi",
-      "database_id": "REPLACE_WITH_REAL_ID_BEFORE_DEPLOY",
+      "database_id": "1911b511-9fb3-49a5-b8af-6d4e2c97e9b1",
       "migrations_dir": "migrations"
     }
   ]
