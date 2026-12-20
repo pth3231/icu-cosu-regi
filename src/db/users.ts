@@ -40,3 +40,11 @@ export async function findOrCreateUser(
     return winner ? { user: toUser(winner) } : { error: "email_taken" };
   }
 }
+
+export async function findUserById(db: D1Database, id: number): Promise<User | null> {
+  const row = await db
+    .prepare("SELECT id, email, google_sub, role FROM users WHERE id = ?")
+    .bind(id)
+    .first<Row>();
+  return row ? toUser(row) : null;
+}
