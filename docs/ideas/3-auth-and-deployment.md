@@ -143,6 +143,20 @@ Rules for safe deploys:
 
 Optional later: a staging Worker deployed from `develop` with its own D1 database and OAuth redirect URI.
 
+## Cloudflare Workers Builds settings
+
+If deploys run through Cloudflare's Git integration (Worker, Settings, Builds) and not GitHub Actions:
+
+| Field | Value |
+|---|---|
+| Build command | `npm run build` |
+| Production branch | `main` |
+| Deploy command (production) | `npx wrangler d1 migrations apply DB --remote && npx wrangler deploy` |
+| Non-production deploy command | `npm run db:migrate:preview && npx wrangler preview` |
+
+- `wrangler.preview.jsonc` declares only the preview database as `DB`, so `db:migrate:preview` can never touch production. Do not run `wrangler d1 migrations apply DB --remote` without `--config wrangler.preview.jsonc` in the preview command: with the main config, `DB` is the production database.
+- Cloudflare's build does not run our tests. The required `check` job on GitHub is what protects `main`.
+
 ## Risks
 
 - **Domain.** A `workers.dev` address may not be accepted as an authorized domain. Check in step 4 of the Google setup.

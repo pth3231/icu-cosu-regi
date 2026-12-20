@@ -19,8 +19,13 @@ Branches are deleted automatically after their PR merges (repository setting "Au
 1. Open or pick an issue. Every change starts with an issue.
 2. Branch from `develop`.
 3. Write a failing test, make it pass, then clean up.
-4. Open a PR into `develop` using the PR template. Squash-merge once checks pass and the review is done.
-5. To release, open a PR from `develop` into `main`. Its description lists every included issue as `Closes #N`, one per line. Merge with a merge commit.
+4. Tick every acceptance criterion in the linked issue. Only then open a PR into `develop` using the PR template. If a criterion cannot be met, change the issue first and say why.
+5. Open a PR into `develop` using the PR template. Squash-merge once checks pass and the review is done.
+6. To release, open a PR from `develop` into `main`. Its description lists every included issue as `Closes #N`, one per line. Merge with a merge commit.
+
+### Trackers
+
+Each milestone has one tracker issue (label `tracking`) with a checklist of its issues. Tick an item when its PR is merged. A milestone is done when every item is ticked. Do not open a PR for an issue whose own acceptance criteria are not all ticked.
 
 ### Why issues close on release
 

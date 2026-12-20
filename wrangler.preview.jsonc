@@ -1,0 +1,13 @@
+{
+  // Only for migrating the preview database. DB here is the preview database, never production.
+  "name": "icu-cosu-regi-preview-migrate",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "icu-cosu-regi-preview",
+      "database_id": "c9e1ee5e-ad27-476b-a769-3852ba46b3ba",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
