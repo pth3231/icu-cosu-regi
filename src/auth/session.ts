@@ -62,16 +62,22 @@ export const sessionMiddleware = createMiddleware<SessionEnv>(async (c, next) =>
   await next();
 });
 
-// Reloads the user row, so a deleted or demoted user is blocked at once.
-export const requireUser = createMiddleware<SessionEnv>(async (c, next) => {
-  const session = c.get("session");
-  const found = session ? await findUserById(c.env.DB, session.id) : null;
-  // SQLite can reuse a row id after a delete, so the Google id must match too.
-  const user = found && found.googleSub === session?.sub ? found : null;
-  if (!user) {
-    if (session) endSession(c);
-    return c.text("Sign in required", 401);
-  }
-  c.set("user", user);
-  await next();
-});
+// Reloads the user row, so a deleted or demoted user is blocked at once. The Google id must
+// match too: SQLite can reuse a row id after a delete.
+const guard = (refuse: (c: Context<SessionEnv>) => Response) =>
+  createMiddleware<SessionEnv>(async (c, next) => {
+    const session = c.get("session");
+    const found = session ? await findUserById(c.env.DB, session.id) : null;
+    const user = found && found.googleSub === session?.sub ? found : null;
+    if (!user) {
+      if (session) endSession(c);
+      return refuse(c);
+    }
+    c.set("user", user);
+    await next();
+  });
+
+// For routes that write: answers 401.
+export const requireUser = guard((c) => c.text("Sign in required", 401));
+// For pages: sends the visitor to sign in.
+export const requireUserPage = guard((c) => c.redirect("/auth/login", 302));
