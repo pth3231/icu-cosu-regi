@@ -27,9 +27,9 @@ home.get("/", (c) => {
             <p class="mt-2 max-w-prose text-ink-soft">
               Search courses and build a weekly plan. It stays on your device while you edit.
             </p>
-            <p class="mt-4 inline-block rounded-xl bg-surface px-3 py-2 text-sm font-medium">
-              Coming in the next milestone
-            </p>
+            <a href="/timetable" class="btn btn-primary mt-4">
+              Open the timetable
+            </a>
           </section>
           <section class="flex flex-col gap-3">
             <h2 class="font-semibold">Also on the way</h2>
@@ -56,9 +56,14 @@ home.get("/", (c) => {
             Build your timetable, check your credits and read honest course ratings. Sign in with
             your ICU Google account.
           </p>
-          <a href="/auth/login" class="btn btn-primary mt-8 w-full text-lg md:w-auto">
-            Sign in with Google
-          </a>
+          <div class="mt-8 flex flex-col gap-3 md:flex-row">
+            <a href="/auth/login" class="btn btn-primary text-lg">
+              Sign in with Google
+            </a>
+            <a href="/timetable" class="btn btn-quiet text-lg">
+              Try the timetable
+            </a>
+          </div>
           <p class="mt-3 text-sm text-ink-soft">
             Only ICU accounts can sign in. We store your email and nothing else about you.
           </p>

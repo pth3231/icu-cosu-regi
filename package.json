@@ -6,7 +6,7 @@
     "dev": "npm run build && wrangler dev",
     "build": "npm run build:css && npm run build:js && npm run build:vendor",
     "build:css": "tailwindcss -i src/client/styles.css -o public/app.css --minify",
-    "build:js": "esbuild src/client/main.ts --bundle --minify --outfile=public/app.js",
+    "build:js": "esbuild src/client/main.ts --bundle --minify --outfile=public/app.js && esbuild src/client/timetable.ts --bundle --minify --outfile=public/timetable.js",
     "build:vendor": "mkdir -p public/vendor && cp node_modules/htmx.org/dist/htmx.min.js public/vendor/htmx.min.js",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:preview": "wrangler d1 migrations apply DB --remote --config wrangler.preview.jsonc",

@@ -23,7 +23,7 @@ if (!user || !password) fail("ICU_USER and ICU_PASS must be set");
 
 function readPrev(): Catalog[] {
   const out: Catalog[] = [];
-  for (const f of readdirSync(DIR).filter((n) => n.endsWith(".json"))) {
+  for (const f of readdirSync(DIR).filter((n) => n.endsWith(".json") && n !== "index.json")) {
     const v = validateCatalog(JSON.parse(readFileSync(`${DIR}/${f}`, "utf8")));
     if (!v.ok) fail(`Existing catalog file ${f} is not valid. Fix the repository first.`);
     out.push(v.catalog);

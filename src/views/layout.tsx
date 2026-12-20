@@ -1,10 +1,10 @@
 import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
 import type { Role } from "../db/users";
-import { CapIcon, HomeIcon, Logo, ShieldIcon, UserIcon } from "./icons";
+import { CalendarIcon, CapIcon, HomeIcon, Logo, ShieldIcon, UserIcon } from "./icons";
 
 type Viewer = { role: Role } | null;
-type Tab = "home" | "role" | "account";
+type Tab = "home" | "timetable" | "role" | "account";
 
 const navLink = (active: boolean) =>
   `inline-flex min-h-11 items-center rounded-xl px-3 font-medium ${
@@ -20,11 +20,14 @@ export const Layout = ({
   title,
   user = null,
   tab,
+  script,
   children,
 }: {
   title: string;
   user?: Viewer;
   tab?: Tab;
+  /** An extra script for one page, on top of the shared one. */
+  script?: string;
   children?: Child;
 }) => {
   const roleLabel = user?.role === "admin" ? "Requests" : "Professor";
@@ -49,6 +52,7 @@ export const Layout = ({
           <link rel="stylesheet" href="/app.css" />
           <script src="/vendor/htmx.min.js" defer></script>
           <script src="/app.js" defer></script>
+          {script && <script src={script} defer></script>}
         </head>
         <body class="flex min-h-screen flex-col bg-paper pb-20 text-ink antialiased md:pb-0">
           <header class="sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur">
@@ -59,10 +63,21 @@ export const Layout = ({
               </a>
               <nav class="hidden items-center gap-1 md:flex" aria-label="Main">
                 {user && (
-                  <a href="/" class={navLink(tab === "home")}>
+                  <a
+                    href="/"
+                    class={navLink(tab === "home")}
+                    aria-current={tab === "home" ? "page" : undefined}
+                  >
                     Home
                   </a>
                 )}
+                <a
+                  href="/timetable"
+                  class={navLink(tab === "timetable")}
+                  aria-current={tab === "timetable" ? "page" : undefined}
+                >
+                  Timetable
+                </a>
                 {user && user.role !== "professor" && (
                   <a href={roleHref} class={navLink(tab === "role")}>
                     {roleLabel}
@@ -99,9 +114,21 @@ export const Layout = ({
             class="fixed inset-x-0 bottom-0 z-10 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
             aria-label="Main"
           >
-            <a href="/" class={tabLink(tab === "home")}>
+            <a
+              href="/"
+              class={tabLink(tab === "home")}
+              aria-current={tab === "home" ? "page" : undefined}
+            >
               <HomeIcon />
               Home
+            </a>
+            <a
+              href="/timetable"
+              class={tabLink(tab === "timetable")}
+              aria-current={tab === "timetable" ? "page" : undefined}
+            >
+              <CalendarIcon />
+              Timetable
             </a>
             {user && user.role !== "professor" && (
               <a href={roleHref} class={tabLink(tab === "role")}>
