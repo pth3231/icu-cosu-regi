@@ -11,6 +11,7 @@ const course = (over: Record<string, unknown> = {}) => ({
   lang: "J",
   credits: 3,
   creditsCounted: true,
+  creditsText: "3",
   instructors: ["SAMPLE, Aiko"],
   slots: ["3/M", "3/W"],
   optionalSlots: [],
