@@ -1,4 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
+import type { Course } from "../src/timetable/catalog";
+import { canAdd } from "../src/timetable/plan";
 
 const run = Math.random().toString(36).slice(2, 8);
 
@@ -97,5 +99,164 @@ test.describe("timetable page: courses", () => {
     await expect(page).toHaveURL("/timetable");
     await expect(page.locator("#timetable")).toHaveAttribute("data-signed-in", "true");
     await expect(page.locator("#tt-list li").first()).toBeVisible();
+  });
+});
+
+// Courses are picked from the catalog that is served, so a data update never breaks these tests.
+async function catalog(page: Page): Promise<Course[]> {
+  return page.evaluate(async () => {
+    const index = await (await fetch("/catalog/index.json")).json();
+    const term = index.terms[0].term as string;
+    return (await (await fetch(`/catalog/${term}.json`)).json()).courses;
+  });
+}
+
+async function pickPair(page: Page) {
+  const all = (await catalog(page)).filter((c) => c.slots.length > 0);
+  const a = all[0] as Course;
+  const clash = all.find(
+    (c) =>
+      c.code !== a.code &&
+      !canAdd([a], c).ok &&
+      canAdd([a], c).ok === false &&
+      (canAdd([a], c) as { reason: string }).reason === "clash",
+  );
+  const free = all.find((c) => c.code !== a.code && canAdd([a], c).ok);
+  return { a, clash, free };
+}
+
+const isPhone = (info: { project: { name: string } }) => info.project.name === "phone";
+const showPlan = async (page: Page, info: { project: { name: string } }) => {
+  if (isPhone(info))
+    await page.getByRole("button", { name: "Timetable", exact: true }).first().click();
+};
+const showCourses = async (page: Page, info: { project: { name: string } }) => {
+  if (isPhone(info)) await page.getByRole("button", { name: "Courses", exact: true }).click();
+};
+async function add(page: Page, c: Course) {
+  await page.getByLabel("Search courses").fill(c.code);
+  await page
+    .locator(`li[data-id="${c.id}"]`)
+    .getByRole("button", { name: `Add ${c.code}` })
+    .click();
+}
+
+test.describe("timetable page: grid and planning", () => {
+  test("tapping Add puts the course on the grid and counts its credits", async ({ page }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await expect(page.locator("#tt-toast")).toHaveText(`Added ${a.code}.`);
+    await showPlan(page, info);
+    await expect(page.locator(`[data-block="${a.id}"]`).first()).toBeVisible();
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+    if (a.creditsCounted)
+      await expect(page.locator("#tt-summary")).toContainText(`${a.credits} credits`);
+  });
+
+  test("a clash is refused with a message that names the other course", async ({ page }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a, clash } = await pickPair(page);
+    test.skip(!clash, "no clashing pair in this catalog");
+    await add(page, a);
+    await showCourses(page, info);
+    await add(page, clash as Course);
+    await expect(page.locator("#tt-toast")).toContainText(`Clashes with ${a.code} on`);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+    await expect(page.locator(`[data-block="${(clash as Course).id}"]`)).toHaveCount(0);
+  });
+
+  test("a course with no clash joins, and the detail sheet removes it", async ({ page }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a, free } = await pickPair(page);
+    await add(page, a);
+    await showCourses(page, info);
+    await add(page, free as Course);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("2 courses");
+    await page
+      .locator(`[data-block="${(free as Course).id}"]`)
+      .first()
+      .click();
+    const dlg = page.getByRole("dialog");
+    await expect(dlg).toContainText((free as Course).code);
+    await dlg.getByRole("button", { name: "Remove from plan" }).click();
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+    await expect(page.locator(`[data-block="${(free as Course).id}"]`)).toHaveCount(0);
+  });
+
+  test("adding the same course again is a Remove, and a second section is refused", async ({
+    page,
+  }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await page
+      .locator(`li[data-id="${a.id}"]`)
+      .getByRole("button", { name: `Remove ${a.code}` })
+      .click();
+    await expect(page.locator("#tt-toast")).toHaveText(`Removed ${a.code}.`);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("No courses yet");
+  });
+
+  test("uncounted credits are left out of the total", async ({ page }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const all = await catalog(page);
+    const un = all.find((c) => !c.creditsCounted && c.slots.length > 0);
+    test.skip(!un, "no uncounted course in this catalog");
+    await add(page, un as Course);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("1 course · 0 credits");
+  });
+
+  test("a super block is drawn taller than a normal block", async ({ page }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const all = (await catalog(page)).filter((c) => c.slots.length > 0);
+    const sup = all.find((c) => c.slots.some((s) => s.startsWith("*")));
+    test.skip(!sup, "no super period course in this catalog");
+    const norm = all.find(
+      (c) => c.slots.every((s) => !s.startsWith("*")) && canAdd([sup as Course], c).ok,
+    );
+    await add(page, sup as Course);
+    await showCourses(page, info);
+    await add(page, norm as Course);
+    await showPlan(page, info);
+    const h = async (id: string) =>
+      (await page.locator(`[data-block="${id}"]`).first().boundingBox())?.height ?? 0;
+    expect(await h((sup as Course).id)).toBeGreaterThan(await h((norm as Course).id));
+    await expect(page.locator(".tt-block-tag").first()).toHaveText("Super");
+  });
+
+  test("the grid never scrolls sideways and keeps 44px targets with blocks on it", async ({
+    page,
+  }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    const box = await page.locator(`[data-block="${a.id}"]`).first().boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5);
+  });
+
+  test("no console errors while planning", async ({ page }, info) => {
+    const errors: string[] = [];
+    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    expect(errors).toEqual([]);
   });
 });

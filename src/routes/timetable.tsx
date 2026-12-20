@@ -58,7 +58,8 @@ timetable.get("/", (c) => {
             </button>
           </section>
           <section class="tt-plan" aria-label="Timetable" id="tt-plan">
-            <p class="tt-empty">Your plan will appear here.</p>
+            <p id="tt-summary" class="tt-summary" />
+            <div id="tt-gridwrap" class="tt-gridwrap" />
             {!user && (
               <p class="mt-3 text-sm text-ink-soft">
                 Sign in to keep this plan on all your devices. Until then it stays on this browser.
@@ -66,8 +67,22 @@ timetable.get("/", (c) => {
             )}
           </section>
         </div>
-        <p id="tt-status" class="sr-only" role="status" aria-live="polite" />
+        <p id="tt-toast" class="tt-toast" role="status" aria-live="polite" hidden />
         <p id="tt-error" class="tt-error" role="alert" hidden />
+        <dialog id="tt-detail" class="tt-dialog" aria-labelledby="tt-detail-title">
+          <h2 id="tt-detail-title" class="text-lg font-bold">
+            Course details
+          </h2>
+          <dl id="tt-detail-body" class="tt-facts" />
+          <div class="mt-5 flex gap-3">
+            <button type="button" id="tt-detail-remove" class="btn btn-primary flex-1">
+              Remove from plan
+            </button>
+            <button type="button" id="tt-detail-close" class="btn btn-quiet">
+              Close
+            </button>
+          </div>
+        </dialog>
       </div>
     </Layout>,
   );
