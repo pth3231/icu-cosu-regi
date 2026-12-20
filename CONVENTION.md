@@ -26,6 +26,7 @@ Rules for everyone who changes this repo, human or agent. Workflow, issues and P
 ## Best practices
 
 **Code**
+- Format and lint with Biome: `npm run lint` checks (any warning fails CI), `npm run lint:fix` fixes. Settings live in `biome.json`. Markdown is not formatted by it.
 - Names say what a thing is or does. Functions are short and do one thing. Comments explain why, never what.
 - Handle errors where they can be handled. Never swallow them silently. User-facing errors are clear and contain no internals.
 - No dead code, commented-out code, or TODOs without an issue number.
@@ -60,6 +61,6 @@ Rules for everyone who changes this repo, human or agent. Workflow, issues and P
 
 ## To define (through brainstorming)
 
-- Coding style (language settings, lint and format rules)
+- Coding style beyond what Biome enforces (naming, error handling patterns)
 - Folder structure
 - System design (modules, data model, request flow)
