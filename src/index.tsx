@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { csrf } from "hono/csrf";
 import { sessionMiddleware } from "./auth/session";
 import type { Env } from "./env";
 import { auth } from "./routes/auth";
@@ -6,6 +7,8 @@ import { Layout } from "./views/layout";
 
 const app = new Hono<Env>();
 
+// Rejects form posts whose Origin is another site.
+app.use(csrf());
 app.use(sessionMiddleware);
 app.route("/auth", auth);
 

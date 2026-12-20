@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
 import { decodeIdTokenPayload, validateClaims } from "../auth/claims";
-import { startSession } from "../auth/session";
+import { endSession, startSession } from "../auth/session";
 import { findOrCreateUser } from "../db/users";
 import type { Env } from "../env";
 import { Layout } from "../views/layout";
@@ -118,4 +118,15 @@ auth.get("/callback", async (c) => {
   }
   await startSession(c, found.user);
   return c.redirect("/", 302);
+});
+
+// POST so that another site cannot sign a user out with a link or image.
+auth.post("/logout", (c) => {
+  endSession(c);
+  return c.redirect("/", 303);
+});
+
+auth.post("/switch", (c) => {
+  endSession(c);
+  return c.redirect("/auth/login?prompt=select_account", 303);
 });
