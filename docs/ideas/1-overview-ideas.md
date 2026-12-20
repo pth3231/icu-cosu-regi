@@ -101,7 +101,7 @@ Each item ships before the next starts.
 
 - Never commit `.env` files, API keys or other sensitive information.
 - Enforce TDD and automated testing.
-- Branch protection: merging into `main` needs the owner's approval. Merging into `develop` needs review from others (set to 0 reviews while one person manages the project).
+- Branch protection: merging into `main` needs the owner's approval once there is more than one contributor (0 reviews for now). Merging into `develop` needs review from others (set to 0 reviews while one person manages the project).
 
 ## Open questions
 

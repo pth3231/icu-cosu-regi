@@ -6,7 +6,7 @@ Rules for code and style are in [CONVENTION.md](CONVENTION.md).
 
 | Branch | Purpose | Rules |
 |---|---|---|
-| `main` | Released code. The default branch | Pull request only. Owner approval. No force push. No deletion |
+| `main` | Released code. The default branch | Pull request only. No review required while there is one contributor (set approvals to 1 and require code-owner review when a second joins). No force push. No deletion |
 | `develop` | Integration | Pull request only. Review required (0 approvals while one person maintains the project). No force push. No deletion |
 | `type/issue-number-short-slug` | Work in progress, branched from `develop` | Short-lived. Delete after merge |
 
