@@ -20,6 +20,11 @@ const address = (c: Context<Env>) => {
   const slot = c.req.param("slot") ?? "";
   return TERM.test(term) && /^[1-3]$/.test(slot) ? { term, slot: Number(slot) } : null;
 };
+const hasControlCharacter = (text: string) =>
+  [...text].some((ch) => {
+    const code = ch.codePointAt(0) ?? 0;
+    return code < 32 || code === 127;
+  });
 const bad = (c: Context<Env>) => c.json({ error: "bad_request" }, 400);
 
 plans.get("/", async (c) => c.json({ plans: await listPlans(c.env.DB, c.get("user").id) }));
@@ -39,11 +44,7 @@ plans.put("/:term/:slot", async (c) => {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return bad(c);
   const { name, courseIds, ...extra } = body as Record<string, unknown>;
   if (Object.keys(extra).length > 0) return bad(c);
-  if (
-    typeof name !== "string" ||
-    [...name.trim()].length > NAME_MAX ||
-    /[\u0000-\u001f\u007f]/.test(name)
-  ) {
+  if (typeof name !== "string" || [...name.trim()].length > NAME_MAX || hasControlCharacter(name)) {
     return bad(c);
   }
   if (
