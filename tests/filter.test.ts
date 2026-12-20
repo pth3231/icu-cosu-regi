@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Course } from "../src/timetable/catalog";
 import { searchCourses } from "../src/timetable/filter";
+import { slotRange } from "../src/timetable/schedule";
 
 const c = (id: string, over: Partial<Course> = {}): Course => ({
   id,
@@ -65,5 +66,38 @@ describe("searchCourses", () => {
 
   it("treats blank text as no text", () => {
     expect(searchCourses(list, { text: "   " })).toHaveLength(4);
+  });
+});
+
+describe("searchCourses with a time slot", () => {
+  const cell = (period: number, day: "M" | "TU" | "W") => slotRange({ day, period, super: false });
+  const pool = [
+    c("1", { code: "AAA100", slots: ["3/M", "3/W"] }),
+    c("2", { code: "BBB100", slots: ["3/M"] }),
+    c("3", { code: "CCC100", slots: ["4/M"] }),
+    c("4", { code: "DDD100", slots: ["*4/W"] }),
+    c("5", { code: "EEE100", slots: [] }),
+  ];
+
+  it("keeps the courses that meet the slot", () => {
+    expect(ids(searchCourses(pool, { slot: cell(3, "M") }))).toEqual(["1", "2"]);
+    expect(ids(searchCourses(pool, { slot: cell(3, "TU") }))).toEqual([]);
+  });
+
+  it("counts a super block that overlaps the period", () => {
+    expect(ids(searchCourses(pool, { slot: cell(4, "W") }))).toEqual(["4"]);
+  });
+
+  it("drops courses that would clash with the plan, or that are already in it", () => {
+    const plan = [c("9", { code: "ZZZ900", slots: ["3/M"] })];
+    expect(ids(searchCourses(pool, { slot: cell(3, "M"), plan }))).toEqual([]);
+    const planW = [c("8", { code: "YYY800", slots: ["3/W"] })];
+    expect(ids(searchCourses(pool, { slot: cell(3, "M"), plan: planW }))).toEqual(["2"]);
+    // Course 2 is in the plan, so it is not offered again, and course 1 clashes with it on Monday 3rd period.
+    expect(ids(searchCourses(pool, { slot: cell(3, "M"), plan: [pool[1] as Course] }))).toEqual([]);
+  });
+
+  it("combines with text and language", () => {
+    expect(ids(searchCourses(pool, { slot: cell(3, "M"), text: "bbb" }))).toEqual(["2"]);
   });
 });

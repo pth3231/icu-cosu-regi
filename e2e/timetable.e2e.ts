@@ -1,6 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import type { Course } from "../src/timetable/catalog";
+import { searchCourses } from "../src/timetable/filter";
 import { canAdd } from "../src/timetable/plan";
+import { type Day, slotRange } from "../src/timetable/schedule";
+import { formatPeriod } from "../src/timetable/terms";
 
 const run = Math.random().toString(36).slice(2, 8);
 
@@ -60,12 +63,12 @@ test.describe("timetable page: courses", () => {
       await page.getByRole("button", { name: "Timetable", exact: true }).first().click();
       await expect(page.locator("#tt-plan")).toBeVisible();
       await expect(page.locator("#tt-list")).toBeHidden();
-      await page.getByRole("button", { name: "Courses" }).click();
+      await page.getByRole("button", { name: "Courses", exact: true }).click();
       await expect(page.locator("#tt-list")).toBeVisible();
     } else {
       await expect(page.locator("#tt-plan")).toBeVisible();
       await expect(page.locator("#tt-list")).toBeVisible();
-      await expect(page.getByRole("button", { name: "Courses" })).toBeHidden();
+      await expect(page.getByRole("button", { name: "Courses", exact: true })).toBeHidden();
     }
   });
 
@@ -258,5 +261,71 @@ test.describe("timetable page: grid and planning", () => {
     await add(page, a);
     await showPlan(page, info);
     expect(errors).toEqual([]);
+  });
+});
+
+test.describe("timetable page: slot-first mode", () => {
+  const DAYS: Day[] = ["M", "TU", "W", "TH", "F"];
+  // A free cell that some courses meet, found with the same rules the page uses.
+  const pickCell = (all: Course[], plan: Course[]) => {
+    for (const day of DAYS)
+      for (let period = 1; period <= 7; period++) {
+        const slot = slotRange({ day, period, super: false });
+        const fit = searchCourses(all, { slot, plan });
+        const taken = plan.some((c) => searchCourses([c], { slot }).length > 0);
+        if (fit.length > 0 && !taken) return { day, period, fit: fit.length };
+      }
+    throw new Error("no usable cell in this catalog");
+  };
+  const cellButton = (page: Page, day: Day, period: number) =>
+    page.locator(`.tt-cell-btn[data-day="${day}"][data-period="${period}"]`);
+
+  test("tapping a cell filters the list to courses that fit, and the chip clears it", async ({
+    page,
+  }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const all = await catalog(page);
+    const total = all.length;
+    const { day, period, fit } = pickCell(all, []);
+    await showPlan(page, info);
+    await cellButton(page, day, period).click();
+    const chip = page.locator("#tt-slotchip");
+    await expect(chip).toHaveText(`${formatPeriod(day, period)} ×`);
+    await expect(page.locator("#tt-count")).toContainText(
+      `${fit} ${fit === 1 ? "course fits" : "courses fit"} this time`,
+    );
+    if (isPhone(info)) await expect(page.locator("#tt-list")).toBeVisible();
+    await chip.click();
+    await expect(chip).toBeHidden();
+    await expect(page.locator("#tt-count")).toHaveText(`${total} courses`);
+  });
+
+  test("courses that would clash with the plan are left out of the filtered list", async ({
+    page,
+  }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const all = await catalog(page);
+    const { a } = await pickPair(page);
+    const { day, period, fit } = pickCell(all, [a]);
+    await add(page, a);
+    await page.getByLabel("Search courses").fill("");
+    await showPlan(page, info);
+    await cellButton(page, day, period).click();
+    await expect(page.locator("#tt-count")).toContainText(
+      `${fit} ${fit === 1 ? "course fits" : "courses fit"} this time`,
+    );
+  });
+
+  test("a cell under a placed course is not a button", async ({ page }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    const total = DAYS.length * 7;
+    const cells = await page.locator(".tt-cell-btn").count();
+    expect(cells).toBeLessThan(total);
   });
 });

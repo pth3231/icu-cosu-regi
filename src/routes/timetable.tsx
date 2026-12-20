@@ -50,6 +50,7 @@ timetable.get("/", (c) => {
                   Japanese
                 </button>
               </fieldset>
+              <button type="button" id="tt-slotchip" class="tt-slotchip" hidden />
               <p id="tt-count" class="text-sm text-ink-soft" />
             </div>
             <ul id="tt-list" class="tt-list" />
