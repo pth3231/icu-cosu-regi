@@ -12,8 +12,9 @@
     }
   ],
   "observability": {
-    "enabled": true,
+    "enabled": false,
     "head_sampling_rate": 1,
+    "redact_query_string": false,
     "logs": {
       "enabled": true,
       "head_sampling_rate": 1,
@@ -22,10 +23,10 @@
     },
     "traces": {
       "enabled": true,
-      "head_sampling_rate": 1,
+      "head_sampling_rate": 0.1,
       "persist": true
     },
-    "issue_detection": {
+    "issues": {
       "enabled": true
     }
   },
@@ -34,8 +35,9 @@
       { "binding": "DB", "database_id": "c9e1ee5e-ad27-476b-a769-3852ba46b3ba" }
     ],
     "observability": {
-      "enabled": true,
+      "enabled": false,
       "head_sampling_rate": 1,
+      "redact_query_string": false,
       "logs": {
         "enabled": true,
         "head_sampling_rate": 1,
@@ -44,10 +46,10 @@
       },
       "traces": {
         "enabled": true,
-        "head_sampling_rate": 1,
+        "head_sampling_rate": 0.1,
         "persist": true
       },
-      "issue_detection": {
+      "issues": {
         "enabled": true
       }
     }
