@@ -78,3 +78,23 @@ describe("a database failure behind an API call", () => {
     expect(await res.text()).toContain("Something went wrong");
   });
 });
+
+describe("a missing ASSETS binding", () => {
+  it("is named in the log and answers server_error", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await app.request(
+      `${ORIGIN}/api/plans/2026A/1`,
+      {
+        method: "PUT",
+        headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
+        body: JSON.stringify({ name: "", courseIds: [] }),
+      },
+      { ...env, ASSETS: undefined } as unknown as Bindings,
+    );
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: "server_error" });
+    expect(log.mock.calls.map((c) => c.join(" ")).join("\n")).toContain(
+      "ASSETS binding is missing",
+    );
+  });
+});

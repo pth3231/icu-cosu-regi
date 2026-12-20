@@ -55,6 +55,11 @@ plans.put("/:term/:slot", async (c) => {
   }
 
   // The catalog is a static file; the Worker reads it only here, once per save.
+  if (!c.env.ASSETS) {
+    throw new Error(
+      "ASSETS binding is missing: restart the dev server and check the assets block in wrangler.jsonc",
+    );
+  }
   const file = await c.env.ASSETS.fetch(new URL(`/catalog/${where.term}.json`, c.req.url));
   if (!file.ok) return c.json({ error: "unknown_term" }, 404);
   const catalog = validateCatalog(await file.json());
