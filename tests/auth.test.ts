@@ -198,3 +198,68 @@ describe("home page", () => {
     expect(html).toContain('href="/auth/login"');
   });
 });
+
+// A browser form post from our own pages.
+const form = (cookie = "", origin = ORIGIN) => ({
+  method: "POST",
+  headers: {
+    cookie,
+    origin,
+    "content-type": "application/x-www-form-urlencoded",
+  },
+  body: "",
+});
+
+async function signIn() {
+  const { url, oauth } = await startLogin();
+  mockToken(jwt(goodClaims(url.searchParams.get("nonce") ?? "")));
+  const res = await call(`/auth/callback?code=abc&state=${url.searchParams.get("state")}`, {
+    headers: { cookie: oauth },
+  });
+  vi.restoreAllMocks();
+  return cookieOf(res, "session");
+}
+
+describe("signing out and switching account", () => {
+  it("POST /auth/logout clears the session cookie and goes home", async () => {
+    const session = await signIn();
+    const res = await call("/auth/logout", form(session));
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("/");
+    expect(res.headers.getSetCookie().join("\n")).toMatch(
+      /session=;.*Max-Age=0|Max-Age=0.*session=;/,
+    );
+  });
+
+  it("logging out while signed out is harmless", async () => {
+    expect((await call("/auth/logout", form())).status).toBe(303);
+  });
+
+  it("POST /auth/switch clears the session and sends the user to Google's account chooser", async () => {
+    const session = await signIn();
+    const res = await call("/auth/switch", form(session));
+    expect(res.status).toBe(303);
+    expect(res.headers.getSetCookie().join("\n")).toContain("Max-Age=0");
+    const next = res.headers.get("location") ?? "";
+    expect(next).toBe("/auth/login?prompt=select_account");
+    const google = await call(next);
+    expect(new URL(google.headers.get("location") ?? "").searchParams.get("prompt")).toBe(
+      "select_account",
+    );
+  });
+
+  it("refuses a sign-out posted from another site", async () => {
+    const session = await signIn();
+    const res = await call("/auth/logout", form(session, "https://evil.example"));
+    expect(res.status).toBe(403);
+    expect(res.headers.getSetCookie().join("\n")).not.toContain("Max-Age=0");
+  });
+
+  it("shows sign-out and switch forms to a signed-in user", async () => {
+    const session = await signIn();
+    const html = await (await call("/", { headers: { cookie: session } })).text();
+    expect(html).toContain('action="/auth/logout"');
+    expect(html).toContain('action="/auth/switch"');
+    expect(html).not.toContain('href="/auth/login"');
+  });
+});

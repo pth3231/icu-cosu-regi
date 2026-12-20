@@ -21,7 +21,18 @@ export const Layout = ({
     <body class="min-h-screen bg-stone-50 text-stone-900 antialiased">
       <header class="mx-auto flex max-w-5xl justify-end p-6 pb-0">
         {signedIn ? (
-          <span class="text-sm text-stone-600">Signed in</span>
+          <div class="flex gap-4 text-sm">
+            <form method="post" action="/auth/switch">
+              <button type="submit" class="underline">
+                Switch account
+              </button>
+            </form>
+            <form method="post" action="/auth/logout">
+              <button type="submit" class="underline">
+                Sign out
+              </button>
+            </form>
+          </div>
         ) : (
           <a class="text-sm underline" href="/auth/login">
             Sign in with Google
