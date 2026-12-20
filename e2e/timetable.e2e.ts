@@ -909,3 +909,25 @@ test.describe("timetable page: fixed frame and drag fixes (#108)", () => {
     await page.mouse.up();
   });
 });
+
+test.describe("timetable page: server problems (#110)", () => {
+  test("says the server had a problem, and saves once it is back", async ({ page }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    let broken = true;
+    await page.route("**/api/plans/**", (r) =>
+      broken && r.request().method() === "PUT"
+        ? r.fulfill({ status: 500, json: { error: "server_error" } })
+        : r.fallback(),
+    );
+    await add(page, a);
+    await showPlan(page, info);
+    await page.getByRole("button", { name: "Save now" }).click();
+    await expect(status(page)).toHaveText("Not saved yet (server problem, trying again)");
+    broken = false;
+    await page.getByRole("button", { name: "Save now" }).click();
+    await expect(status(page)).toHaveText("Saved");
+    expect((await saved(page))[0]?.courseIds).toEqual([a.id]);
+  });
+});
