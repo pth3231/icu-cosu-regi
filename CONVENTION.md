@@ -10,6 +10,15 @@ Rules for everyone who changes this repo, human or agent. Workflow, issues and P
 - Never commit secrets (`.env`, API keys, tokens, credentials).
 - Never force-push, rewrite shared history, or delete protected branches.
 
+## Warnings and errors
+
+- Never ignore a warning or an error from install, build, lint, typecheck, tests, CI, Wrangler or logs. A warning is a defect until its cause is understood.
+- Find the root cause and fix it. Read the whole message, try what it suggests, check the upstream project.
+- Do not silence it. No `--force`, `--legacy-peer-deps`, `--ignore-scripts`, `--no-audit`, hidden banners, `biome-ignore`, `@ts-ignore` or `as any` to make it go away.
+- Install scripts: every package whose install script npm blocks gets an explicit allow or deny in `allowScripts` (package.json), after reading what the script does. Prefer deny.
+- If a warning cannot be fixed here (an upstream bug), do not leave it loose. Add it to the tracker issue #45 (label `warning`) with the exact message, the dependency path (`npm explain`) and what would fix it, and recheck it on every upgrade. Any suppression in code must name that issue.
+- Before reporting a task done, run lint, typecheck, tests and build, and check a fresh install. List every warning that remains and where it is tracked. Never say "passes" while a warning is unexplained.
+
 ## Principles
 
 - **Smallest complete change.** No features, options or abstractions nobody asked for. Delete before adding.
