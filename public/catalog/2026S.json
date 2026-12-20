@@ -1,0 +1,9531 @@
+{
+ "term": "2026S",
+ "season": "Spring",
+ "updated": "2026-12-21",
+ "courses": [
+  {
+   "id": "10101",
+   "code": "ELA010",
+   "section": "",
+   "title": "English for Liberal Arts Program(Stream 1): Academic Reading and Writing",
+   "titleJa": "リベラルアーツ英語プログラム(Stream 1)：読解と論文作法",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "STAFF"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10102",
+   "code": "ELA020",
+   "section": "",
+   "title": "English for Liberal Arts Program(Stream 2): Academic Reading and Writing",
+   "titleJa": "リベラルアーツ英語プログラム(Stream 2)：読解と論文作法",
+   "lang": "E",
+   "credits": 6,
+   "creditsCounted": false,
+   "creditsText": "(6)",
+   "instructors": [
+    "STAFF"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10103",
+   "code": "ELA022",
+   "section": "",
+   "title": "English for Liberal Arts Program(Stream 2): Academic Skills",
+   "titleJa": "リベラルアーツ英語プログラム(Stream 2)：アカデミック・スキル",
+   "lang": "E",
+   "credits": 1,
+   "creditsCounted": false,
+   "creditsText": "(1)",
+   "instructors": [
+    "STAFF"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10104",
+   "code": "ELA030",
+   "section": "",
+   "title": "English for Liberal Arts Program (Stream 3): Academic Reading and Writing",
+   "titleJa": "リベラルアーツ英語プログラム(Stream 3)：読解と論文作法",
+   "lang": "E",
+   "credits": 9,
+   "creditsCounted": false,
+   "creditsText": "(9)",
+   "instructors": [
+    "STAFF"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10105",
+   "code": "ELA031",
+   "section": "",
+   "title": "English for Liberal Arts Program (Stream 3): Reading and Content Analysis",
+   "titleJa": "リベラルアーツ英語プログラム(Stream 3)：精読と英文構成法",
+   "lang": "E",
+   "credits": 6,
+   "creditsCounted": false,
+   "creditsText": "(6)",
+   "instructors": [
+    "STAFF"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10106",
+   "code": "ELA032",
+   "section": "",
+   "title": "English for Liberal Arts Program(Stream 3): Academic Skills",
+   "titleJa": "リベラルアーツ英語プログラム(Stream 3)：アカデミック・スキル",
+   "lang": "E",
+   "credits": 4,
+   "creditsCounted": false,
+   "creditsText": "(4)",
+   "instructors": [
+    "STAFF"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10107",
+   "code": "ELA040",
+   "section": "",
+   "title": "English for Liberal Arts Program(Stream 4): Academic Reading and Writing",
+   "titleJa": "リベラルアーツ英語プログラム(Stream 4)：読解と論文作法",
+   "lang": "E",
+   "credits": 9,
+   "creditsCounted": false,
+   "creditsText": "(9)",
+   "instructors": [
+    "STAFF"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10108",
+   "code": "ELA041",
+   "section": "",
+   "title": "English for Liberal Arts Program(Stream 4): Reading and Content Analysis",
+   "titleJa": "リベラルアーツ英語プログラム(Stream 4)：精読と英文構成法",
+   "lang": "E",
+   "credits": 9,
+   "creditsCounted": false,
+   "creditsText": "(9)",
+   "instructors": [
+    "STAFF"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10109",
+   "code": "ELA042",
+   "section": "",
+   "title": "English for Liberal Arts Program(Stream 4): Academic Skills",
+   "titleJa": "リベラルアーツ英語プログラム(Stream 4)：アカデミック・スキル",
+   "lang": "E",
+   "credits": 4,
+   "creditsCounted": false,
+   "creditsText": "(4)",
+   "instructors": [
+    "STAFF"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10110",
+   "code": "ELA060",
+   "section": "A",
+   "title": "English for Liberal Arts Program: Research Writing",
+   "titleJa": "リベラルアーツ英語プログラム：論文作成",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "STAFF"
+   ],
+   "slots": [
+    "3/M",
+    "5/TU",
+    "3/W",
+    "3/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10111",
+   "code": "ELA060",
+   "section": "B",
+   "title": "English for Liberal Arts Program: Research Writing",
+   "titleJa": "リベラルアーツ英語プログラム：論文作成",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "STAFF"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "Face to Face",
+   "note": "(For Sophomore SEA Program students)"
+  },
+  {
+   "id": "10201",
+   "code": "JLP011",
+   "section": "",
+   "title": "J1: Japanese",
+   "titleJa": "日本語J1",
+   "lang": "J",
+   "credits": 5,
+   "creditsCounted": true,
+   "creditsText": "5",
+   "instructors": [
+    "MIYAMOTO, Mayu",
+    "ASHIKI, Ayako"
+   ],
+   "slots": [
+    "1/M",
+    "2/M",
+    "1/TU",
+    "2/TU",
+    "1/W",
+    "2/W",
+    "3/W",
+    "1/F",
+    "2/F",
+    "3/F"
+   ],
+   "room": "H-123",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10202",
+   "code": "JLP012",
+   "section": "",
+   "title": "J2: Japanese",
+   "titleJa": "日本語J2",
+   "lang": "J",
+   "credits": 5,
+   "creditsCounted": true,
+   "creditsText": "5",
+   "instructors": [
+    "MIURA, Ayano"
+   ],
+   "slots": [
+    "1/M",
+    "2/M",
+    "1/TU",
+    "2/TU",
+    "1/W",
+    "2/W",
+    "3/W",
+    "1/F",
+    "2/F",
+    "3/F"
+   ],
+   "room": "H-354",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10203",
+   "code": "JLP013",
+   "section": "",
+   "title": "J3: Japanese",
+   "titleJa": "日本語J3",
+   "lang": "J",
+   "credits": 5,
+   "creditsCounted": true,
+   "creditsText": "5",
+   "instructors": [
+    "KUBO, Kazumi",
+    "GOTO, Noriko",
+    "KITAGAWA, Yui",
+    "NOGUCHI, Fusae"
+   ],
+   "slots": [
+    "1/M",
+    "2/M",
+    "1/TU",
+    "2/TU",
+    "1/W",
+    "2/W",
+    "3/W",
+    "1/F",
+    "2/F",
+    "3/F"
+   ],
+   "room": "H-107,H-108",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10204",
+   "code": "JLP014",
+   "section": "",
+   "title": "J4: Japanese",
+   "titleJa": "日本語J4",
+   "lang": "J",
+   "credits": 5,
+   "creditsCounted": true,
+   "creditsText": "5",
+   "instructors": [
+    "SAKATA, Reiko",
+    "IMAI, Kanna",
+    "KITAGAWA, Yui",
+    "SUZUKI, Mieko"
+   ],
+   "slots": [
+    "1/M",
+    "2/M",
+    "1/TU",
+    "2/TU",
+    "1/W",
+    "2/W",
+    "3/W",
+    "1/F",
+    "2/F",
+    "3/F"
+   ],
+   "room": "H-357,H-358",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10205",
+   "code": "JLP015",
+   "section": "",
+   "title": "J5: Japanese",
+   "titleJa": "日本語J5",
+   "lang": "J",
+   "credits": 5,
+   "creditsCounted": true,
+   "creditsText": "5",
+   "instructors": [
+    "NISHINO, Ai",
+    "SAITO, Satomi",
+    "TERAI, Hiromi"
+   ],
+   "slots": [
+    "1/M",
+    "2/M",
+    "1/TU",
+    "2/TU",
+    "1/W",
+    "2/W",
+    "3/W",
+    "1/F",
+    "2/F",
+    "3/F"
+   ],
+   "room": "H-373,H-375",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10206",
+   "code": "JLP016",
+   "section": "",
+   "title": "J6: Japanese",
+   "titleJa": "日本語J6",
+   "lang": "J",
+   "credits": 5,
+   "creditsCounted": true,
+   "creditsText": "5",
+   "instructors": [
+    "SHIBUKAWA, Aki",
+    "KOH, Tomoko",
+    "MASUDA, Rika",
+    "OSAKI-WATANABE, Kumiko",
+    "YAMADA, Kyoko"
+   ],
+   "slots": [
+    "1/M",
+    "2/M",
+    "1/TU",
+    "2/TU",
+    "1/W",
+    "2/W",
+    "3/W",
+    "1/F",
+    "2/F",
+    "3/F"
+   ],
+   "room": "H-101,H-124",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10207",
+   "code": "JLP028",
+   "section": "",
+   "title": "J7-A: Japanese",
+   "titleJa": "日本語J7-A",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "OZAWA, Ikumi",
+    "ASHIKI, Ayako",
+    "INOUE, Shoko",
+    "OSAKI-WATANABE, Kumiko"
+   ],
+   "slots": [
+    "1/M",
+    "2/M",
+    "1/W",
+    "2/W"
+   ],
+   "room": "I-209,I-231,I-232",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10208",
+   "code": "JLP029",
+   "section": "",
+   "title": "J7-B: Japanese",
+   "titleJa": "日本語J7-B",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "OZAWA, Ikumi",
+    "TAKEDA, Tomoko",
+    "KUWANO, Sachiko"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU"
+   ],
+   "room": "I-209,I-231,I-232",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10209",
+   "code": "JLP036",
+   "section": "",
+   "title": "Advanced Japanese: Research Writing",
+   "titleJa": "上級日本語：論文作成法",
+   "lang": "J",
+   "credits": 1,
+   "creditsCounted": true,
+   "creditsText": "1",
+   "instructors": [
+    "KOH, Tomoko"
+   ],
+   "slots": [
+    "4/M",
+    "5/M"
+   ],
+   "room": "H-373",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10210",
+   "code": "JLP071",
+   "section": "",
+   "title": "Special Japanese Kanji 1",
+   "titleJa": "日本語特別教育 漢字1",
+   "lang": "J",
+   "credits": 1,
+   "creditsCounted": true,
+   "creditsText": "1",
+   "instructors": [
+    "MIURA, Ayano"
+   ],
+   "slots": [
+    "4/M"
+   ],
+   "room": "I-209",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10211",
+   "code": "JLP072",
+   "section": "",
+   "title": "Special Japanese Kanji 2",
+   "titleJa": "日本語特別教育 漢字2",
+   "lang": "J",
+   "credits": 1,
+   "creditsCounted": true,
+   "creditsText": "1",
+   "instructors": [
+    "MIYAMOTO, Mayu",
+    "INADA, Naoko"
+   ],
+   "slots": [
+    "4/M"
+   ],
+   "room": "I-210",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10212",
+   "code": "JLP073",
+   "section": "",
+   "title": "Special Japanese Kanji 3",
+   "titleJa": "日本語特別教育 漢字3",
+   "lang": "J",
+   "credits": 1,
+   "creditsCounted": true,
+   "creditsText": "1",
+   "instructors": [
+    "SAKATA, Reiko",
+    "TAKEDA, Tomoko"
+   ],
+   "slots": [
+    "4/M"
+   ],
+   "room": "I-231",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10213",
+   "code": "JLP082",
+   "section": "",
+   "title": "Special Japanese 2",
+   "titleJa": "日本語特別教育 2",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "KANAYAMA, Yasuko",
+    "MIYAMOTO, Mayu",
+    "KOMORI, Yuri"
+   ],
+   "slots": [
+    "1/W",
+    "2/W",
+    "3/W",
+    "1/F",
+    "2/F",
+    "3/F"
+   ],
+   "room": "H-103,H-105",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10214",
+   "code": "JLP083",
+   "section": "",
+   "title": "Special Japanese 3",
+   "titleJa": "日本語特別教育 3",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "TAKEDA, Tomoko",
+    "ITO, Mariko"
+   ],
+   "slots": [
+    "1/W",
+    "2/W",
+    "3/W",
+    "1/F",
+    "2/F",
+    "3/F"
+   ],
+   "room": "H-259,H-260",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10215",
+   "code": "JLP086",
+   "section": "",
+   "title": "Vocabulary and Kanji for Intermediate Learners of Japanese 1",
+   "titleJa": "中級日本語学習者のための語彙・漢字1",
+   "lang": "J",
+   "credits": 1,
+   "creditsCounted": true,
+   "creditsText": "1",
+   "instructors": [
+    "SAITO, Satomi"
+   ],
+   "slots": [
+    "4/M"
+   ],
+   "room": "H-356",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10216",
+   "code": "JLP087",
+   "section": "",
+   "title": "Vocabulary and Kanji for Intermediate Learners of Japanese 2",
+   "titleJa": "中級日本語学習者のための語彙・漢字2",
+   "lang": "J",
+   "credits": 1,
+   "creditsCounted": true,
+   "creditsText": "1",
+   "instructors": [
+    "KAWAUCHI, Miwa",
+    "MIURA, Ayano"
+   ],
+   "slots": [
+    "4/M"
+   ],
+   "room": "H-358",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10217",
+   "code": "JLP089",
+   "section": "",
+   "title": "Gateway to Special Japanese",
+   "titleJa": "特別日本語教育入門",
+   "lang": "J",
+   "credits": 1,
+   "creditsCounted": true,
+   "creditsText": "1",
+   "instructors": [
+    "KUBO, Kazumi",
+    "SHIBUKAWA, Aki"
+   ],
+   "slots": [
+    "5/M"
+   ],
+   "room": "I-231,I-232",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10301",
+   "code": "GEX001",
+   "section": "",
+   "title": "X: Introduction to Christianity",
+   "titleJa": "Ｘ：キリスト教概論",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "RO, Johannes Unsok"
+   ],
+   "slots": [
+    "3/M",
+    "3/W",
+    "3/F"
+   ],
+   "room": "H-323",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10302",
+   "code": "GEX001",
+   "section": "B",
+   "title": "X: Introduction to Christianity",
+   "titleJa": "Ｘ：キリスト教概論",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "UEKI, Ken"
+   ],
+   "slots": [
+    "5/TH",
+    "6/TH",
+    "7/TH"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10303",
+   "code": "GEH002",
+   "section": "",
+   "title": "H1: The World of Art",
+   "titleJa": "Ｈ１：美術の世界",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "ITO, Aki"
+   ],
+   "slots": [
+    "3/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-259",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10304",
+   "code": "GEH025",
+   "section": "",
+   "title": "H1: The World of Literature (Japanese Literature)",
+   "titleJa": "Ｈ１：文学の世界（日本文学）",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SONOYAMA, Senri"
+   ],
+   "slots": [
+    "3/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-374",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10305",
+   "code": "GEH026",
+   "section": "",
+   "title": "H1: The World of Traditional Japanese Culture",
+   "titleJa": "Ｈ１：日本伝統芸能の世界",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "YASUHARA, Makoto"
+   ],
+   "slots": [
+    "3/M",
+    "3/W",
+    "3/F"
+   ],
+   "room": "H-374",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10306",
+   "code": "GEH031",
+   "section": "",
+   "title": "H1: The World of Philosophy",
+   "titleJa": "Ｈ１：哲学の世界",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SUGAYA, Motoi"
+   ],
+   "slots": [
+    "5/W",
+    "6/W",
+    "7/W"
+   ],
+   "room": "H-323",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10307",
+   "code": "GEH041",
+   "section": "",
+   "title": "H2: Language Education",
+   "titleJa": "Ｈ２：言語教育",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "FUJII, Akiko",
+    "CHUN, Sunyoung"
+   ],
+   "slots": [
+    "3/M",
+    "3/W",
+    "3/F"
+   ],
+   "room": "H-173",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10308",
+   "code": "GEH044",
+   "section": "",
+   "title": "H2: The World of Sign Languages",
+   "titleJa": "Ｈ２：手話の世界",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "QUAY, Suzanne"
+   ],
+   "slots": [
+    "3/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "T-270",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10309",
+   "code": "GEH064",
+   "section": "",
+   "title": "H1: Climate Justice",
+   "titleJa": "Ｈ１: 気候正義",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "RAVENSCROFT, Claire"
+   ],
+   "slots": [
+    "*4/M",
+    "*4/TH"
+   ],
+   "room": "H-151",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10310",
+   "code": "GES001",
+   "section": "A",
+   "title": "S1: Economy and Economics",
+   "titleJa": "Ｓ１：経済と経済学",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "KOO, Ja Seung"
+   ],
+   "slots": [
+    "3/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10311",
+   "code": "GES001",
+   "section": "",
+   "title": "S1: Economy and Economics",
+   "titleJa": "Ｓ１：経済と経済学",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "KAIZOJI, Taisei",
+    "INABA, Yushi"
+   ],
+   "slots": [
+    "3/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "T-328",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10312",
+   "code": "GES008",
+   "section": "",
+   "title": "S1: Religion and Global Politics",
+   "titleJa": "Ｓ１：宗教と国際政治",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SHANI, Giorgiandrea"
+   ],
+   "slots": [
+    "3/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-205",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10313",
+   "code": "GES021",
+   "section": "",
+   "title": "S1: Invitation to Constitutional Law",
+   "titleJa": "Ｓ１：憲法への誘い",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "AKIYAMA, Hajime"
+   ],
+   "slots": [
+    "5/F",
+    "6/F",
+    "7/F"
+   ],
+   "room": "H-125",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10314",
+   "code": "GES026",
+   "section": "",
+   "title": "S1: Society and Culture",
+   "titleJa": "Ｓ１：社会と文化",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "BROWN, Bernardo Enrique"
+   ],
+   "slots": [
+    "3/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-151",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10315",
+   "code": "GES035",
+   "section": "",
+   "title": "S1: Invitation to the East Asian History",
+   "titleJa": "Ｓ１：東アジア史への招き",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "KIKUCHI, Hideaki"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU",
+    "1/TH"
+   ],
+   "room": "H-224",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10316",
+   "code": "GES039",
+   "section": "",
+   "title": "S2: Statistical Information Literacy",
+   "titleJa": "Ｓ２：統計情報リテラシー",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "KANEKO, Takuya"
+   ],
+   "slots": [
+    "3/M",
+    "3/W",
+    "3/F"
+   ],
+   "room": "H-275",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10317",
+   "code": "GES051",
+   "section": "",
+   "title": "S2: Media and Cultural Signs",
+   "titleJa": "Ｓ２：メディアと記号",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "HONG, Seung Min"
+   ],
+   "slots": [
+    "*4/W",
+    "*4/F"
+   ],
+   "room": "T-229",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10318",
+   "code": "GES057",
+   "section": "",
+   "title": "S2: Education Projects for Global and Social Change",
+   "titleJa": "Ｓ２：グローバル・社会変革のための教育プロジェクト",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "DAWSON, Walter P."
+   ],
+   "slots": [
+    "*4/M",
+    "*4/TH"
+   ],
+   "room": "H-260",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10319",
+   "code": "GES062",
+   "section": "",
+   "title": "S2: Humanity and Peace",
+   "titleJa": "Ｓ２：人間と平和",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "ARAKAKI, Osamu"
+   ],
+   "slots": [
+    "3/M",
+    "3/W",
+    "3/F"
+   ],
+   "room": "T-364",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10320",
+   "code": "GES095",
+   "section": "",
+   "title": "S2: A History of the World in Thirty Objects",
+   "titleJa": "Ｓ２：「３０のモノ」から見る世界の歴史",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SALTON, Herman"
+   ],
+   "slots": [
+    "*4/M",
+    "*4/TH"
+   ],
+   "room": "H-224",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10321",
+   "code": "GES096",
+   "section": "",
+   "title": "S2: Physical and Mental Wellbeing",
+   "titleJa": "Ｓ２：こころとからだの健康",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SHIMIZU, Yasuo",
+    "OKAWA, Hiroshi"
+   ],
+   "slots": [
+    "3/M",
+    "3/W",
+    "3/F"
+   ],
+   "room": "H-224",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10322",
+   "code": "GEN001",
+   "section": "",
+   "title": "N1: Life Science (A)",
+   "titleJa": "Ｎ１：生命科学（Ａ）",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "HAYAMA, Ryosuke",
+    "WANG, Mu-Yun",
+    "KOSE, Hiroyuki",
+    "AU YEUNG, Wan Kin",
+    "MIZOGUCHI, Tsuyoshi"
+   ],
+   "slots": [
+    "2/M",
+    "2/W",
+    "2/F"
+   ],
+   "room": "T-171",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10323",
+   "code": "GEN013",
+   "section": "",
+   "title": "N1: The Chemical Basis of Nature",
+   "titleJa": "Ｎ１：自然の化学的基礎",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "KUBO, Kenya",
+    "TSUNODA, Makoto",
+    "KOBAYASHI, Yoshio"
+   ],
+   "slots": [
+    "3/M",
+    "3/W",
+    "3/F"
+   ],
+   "room": "H-205",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10324",
+   "code": "GEN023",
+   "section": "",
+   "title": "N1: Introduction to Computer Science",
+   "titleJa": "Ｎ１：情報科学概論",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "OHTA, Keiji",
+    "TANAKA, Masayuki"
+   ],
+   "slots": [
+    "3/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "T-171",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10325",
+   "code": "GEN024",
+   "section": "",
+   "title": "N1: Mathematical Methods in Science",
+   "titleJa": "Ｎ１：数学の方法",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "YAMAZAKI, Mitsuru"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU",
+    "1/TH"
+   ],
+   "room": "H-301",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10326",
+   "code": "GEN026",
+   "section": "",
+   "title": "N2: Ideas of Data Science",
+   "titleJa": "Ｎ２：データサイエンスの考え方",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "DOU, Xiaoling",
+    "KANAZAWA, Yuichiro"
+   ],
+   "slots": [
+    "3/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "I-106",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10327",
+   "code": "GEN053",
+   "section": "",
+   "title": "N2: Philosophy of Science",
+   "titleJa": "Ｎ２：科学哲学",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "HIRAI, Masahito"
+   ],
+   "slots": [
+    "5/TU",
+    "6/TU",
+    "7/TU"
+   ],
+   "room": "T-171",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10328",
+   "code": "GEN054",
+   "section": "",
+   "title": "N2: Environmental Studies",
+   "titleJa": "Ｎ２：環境研究",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "NUNOSHIBA, Tatsuo"
+   ],
+   "slots": [
+    "3/M",
+    "3/W",
+    "3/F"
+   ],
+   "room": "T-328",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10329",
+   "code": "GEN055",
+   "section": "",
+   "title": "N2: Sustainability in the context of Biodiversity and the Global Ecosystem",
+   "titleJa": "Ｎ２：グローバル・エコシステムと生物学的多様性の視点から見たサステイナビリティー",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SASAKI, Takahiro"
+   ],
+   "slots": [
+    "5/W",
+    "6/W",
+    "7/W"
+   ],
+   "room": "H-374",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10330",
+   "code": "GEL002",
+   "section": "",
+   "title": "Liberal Arts Special Topic (A)",
+   "titleJa": "リベラルアーツ特別講義 （Ａ）",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "IKOMA, Natsumi",
+    "ISHIO, Yoshito",
+    "YAMAZAKI, Rekishu"
+   ],
+   "slots": [
+    "*4/M",
+    "*4/TH"
+   ],
+   "room": "H-173",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10401",
+   "code": "HPE001",
+   "section": "A",
+   "title": "Health Science",
+   "titleJa": "健康科学",
+   "lang": "E",
+   "credits": 1,
+   "creditsCounted": true,
+   "creditsText": "1",
+   "instructors": [
+    "OGAWA, Tadayuki"
+   ],
+   "slots": [
+    "5/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10402",
+   "code": "HPE001",
+   "section": "B",
+   "title": "Health Science",
+   "titleJa": "健康科学",
+   "lang": "J",
+   "credits": 1,
+   "creditsCounted": true,
+   "creditsText": "1",
+   "instructors": [
+    "HASEGAWA, Ken"
+   ],
+   "slots": [
+    "2/TU"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10403",
+   "code": "HPE001",
+   "section": "C",
+   "title": "Health Science",
+   "titleJa": "健康科学",
+   "lang": "E",
+   "credits": 1,
+   "creditsCounted": true,
+   "creditsText": "1",
+   "instructors": [
+    "OGAWA, Tadayuki"
+   ],
+   "slots": [
+    "6/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10404",
+   "code": "HPE001",
+   "section": "D",
+   "title": "Health Science",
+   "titleJa": "健康科学",
+   "lang": "J",
+   "credits": 1,
+   "creditsCounted": true,
+   "creditsText": "1",
+   "instructors": [
+    "SATO, Kaori"
+   ],
+   "slots": [
+    "5/M"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10405",
+   "code": "HPE001",
+   "section": "E",
+   "title": "Health Science",
+   "titleJa": "健康科学",
+   "lang": "J",
+   "credits": 1,
+   "creditsCounted": true,
+   "creditsText": "1",
+   "instructors": [
+    "HASEGAWA, Ken"
+   ],
+   "slots": [
+    "3/TU"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10406",
+   "code": "HPE001",
+   "section": "F",
+   "title": "Health Science",
+   "titleJa": "健康科学",
+   "lang": "J",
+   "credits": 1,
+   "creditsCounted": true,
+   "creditsText": "1",
+   "instructors": [
+    "SATO, Kaori"
+   ],
+   "slots": [
+    "3/M"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10407",
+   "code": "HPE001",
+   "section": "G",
+   "title": "Health Science",
+   "titleJa": "健康科学",
+   "lang": "J",
+   "credits": 1,
+   "creditsCounted": true,
+   "creditsText": "1",
+   "instructors": [
+    "SATO, Kaori"
+   ],
+   "slots": [
+    "4/M"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10408",
+   "code": "HPE003",
+   "section": "",
+   "title": "Physical Education",
+   "titleJa": "体育理論",
+   "lang": "J",
+   "credits": 1,
+   "creditsCounted": true,
+   "creditsText": "1",
+   "instructors": [
+    "HIRAKU, Shiho"
+   ],
+   "slots": [
+    "4/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10409",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "HASEGAWA, Ken"
+   ],
+   "slots": [
+    "5/M"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10410",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "HIGASHIYAMA, Masao"
+   ],
+   "slots": [
+    "2/M"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10411",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "YAMAUCHI, Hiroshi"
+   ],
+   "slots": [
+    "2/TH"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10412",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "GORAI, Asuka"
+   ],
+   "slots": [
+    "4/W"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10413",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "SATO, Kaori"
+   ],
+   "slots": [
+    "4/W"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10414",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "KASAI, Hiromi"
+   ],
+   "slots": [
+    "5/M"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10415",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "HIGASHIYAMA, Masao"
+   ],
+   "slots": [
+    "2/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10416",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "HASEGAWA, Ken"
+   ],
+   "slots": [
+    "5/TU"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10417",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "GORAI, Asuka"
+   ],
+   "slots": [
+    "5/TH"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10418",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "SATO, Kaori"
+   ],
+   "slots": [
+    "5/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10419",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "GORAI, Asuka"
+   ],
+   "slots": [
+    "3/TU"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10420",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "GORAI, Asuka"
+   ],
+   "slots": [
+    "3/TH"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10421",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "KASAI, Hiromi"
+   ],
+   "slots": [
+    "4/M"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10422",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "YAMAUCHI, Hiroshi"
+   ],
+   "slots": [
+    "3/W"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10423",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "YAMAUCHI, Hiroshi"
+   ],
+   "slots": [
+    "5/TU"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10424",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "GORAI, Asuka"
+   ],
+   "slots": [
+    "4/TH"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10425",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "GORAI, Asuka"
+   ],
+   "slots": [
+    "2/TU"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10426",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "HIGASHIYAMA, Masao"
+   ],
+   "slots": [
+    "3/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10427",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "HASEGAWA, Ken"
+   ],
+   "slots": [
+    "2/W"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10428",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "GORAI, Asuka"
+   ],
+   "slots": [
+    "5/W"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10429",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "SATO, Kaori"
+   ],
+   "slots": [
+    "3/TU"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10430",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "HIGASHIYAMA, Masao"
+   ],
+   "slots": [
+    "3/TH"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10431",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "HIGASHIYAMA, Masao"
+   ],
+   "slots": [
+    "3/M"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10432",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "HASEGAWA, Ken"
+   ],
+   "slots": [
+    "2/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10433",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "HASEGAWA, Ken"
+   ],
+   "slots": [
+    "4/M"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10434",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "SATO, Kaori"
+   ],
+   "slots": [
+    "2/TU"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10435",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "SATO, Kaori"
+   ],
+   "slots": [
+    "4/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10436",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "HASEGAWA, Ken"
+   ],
+   "slots": [
+    "2/M"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10437",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "SATO, Kaori"
+   ],
+   "slots": [
+    "5/W"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10438",
+   "code": "HPE005",
+   "section": "C",
+   "title": "Physical Education Exercise I",
+   "titleJa": "PE エクササイズⅠ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "HIGASHIYAMA, Masao"
+   ],
+   "slots": [
+    "2/TH"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10439",
+   "code": "HPE007",
+   "section": "C",
+   "title": "Physical Education Exercise III",
+   "titleJa": "PE エクササイズⅢ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "YAMAUCHI, Hiroshi"
+   ],
+   "slots": [
+    "4/W"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10440",
+   "code": "HPE007",
+   "section": "C",
+   "title": "Physical Education Exercise III",
+   "titleJa": "PE エクササイズⅢ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "YAMAUCHI, Hiroshi"
+   ],
+   "slots": [
+    "5/W"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10441",
+   "code": "HPE007",
+   "section": "C",
+   "title": "Physical Education Exercise III",
+   "titleJa": "PE エクササイズⅢ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "HIGASHIYAMA, Masao"
+   ],
+   "slots": [
+    "4/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10442",
+   "code": "HPE007",
+   "section": "C",
+   "title": "Physical Education Exercise III",
+   "titleJa": "PE エクササイズⅢ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "YAMAUCHI, Hiroshi"
+   ],
+   "slots": [
+    "5/TH"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10443",
+   "code": "HPE007",
+   "section": "C",
+   "title": "Physical Education Exercise III",
+   "titleJa": "PE エクササイズⅢ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "YAMAUCHI, Hiroshi"
+   ],
+   "slots": [
+    "4/TH"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10444",
+   "code": "HPE010",
+   "section": "C",
+   "title": "Team Sports I SOFTBALL",
+   "titleJa": "ティームスポーツ I",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "YAMAUCHI, Hiroshi"
+   ],
+   "slots": [
+    "3/M"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10445",
+   "code": "HPE010",
+   "section": "C",
+   "title": "Team Sports I FUTSAL",
+   "titleJa": "ティームスポーツ I",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "YAMAUCHI, Hiroshi"
+   ],
+   "slots": [
+    "5/M"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10446",
+   "code": "HPE010",
+   "section": "C",
+   "title": "Team Sports I ULTIMATE FLYING DISC",
+   "titleJa": "ティームスポーツ I",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "HONDA, Masakazu"
+   ],
+   "slots": [
+    "5/M"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10447",
+   "code": "HPE010",
+   "section": "C",
+   "title": "Team Sports I DISC GOLF",
+   "titleJa": "ティームスポーツ I",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "HONDA, Masakazu"
+   ],
+   "slots": [
+    "4/M"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10448",
+   "code": "HPE010",
+   "section": "C",
+   "title": "Team Sports I OUTDOOR TEAM SPORTS",
+   "titleJa": "ティームスポーツ I",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "GORAI, Asuka"
+   ],
+   "slots": [
+    "5/TU"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10449",
+   "code": "HPE011",
+   "section": "C",
+   "title": "Team Sports II BASKETBALL",
+   "titleJa": "ティームスポーツ II",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "HASEGAWA, Ken"
+   ],
+   "slots": [
+    "3/W"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10450",
+   "code": "HPE012",
+   "section": "C",
+   "title": "Beginning Dual Sports TENNIS",
+   "titleJa": "初級対人スポーツ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "OKADA, Mitsuhiro"
+   ],
+   "slots": [
+    "2/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10451",
+   "code": "HPE012",
+   "section": "C",
+   "title": "Beginning Dual Sports TENNIS",
+   "titleJa": "初級対人スポーツ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "OKADA, Mitsuhiro"
+   ],
+   "slots": [
+    "3/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10452",
+   "code": "HPE012",
+   "section": "C",
+   "title": "Beginning Dual Sports BADMINTON",
+   "titleJa": "初級対人スポーツ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "GORAI, Asuka"
+   ],
+   "slots": [
+    "4/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10453",
+   "code": "HPE012",
+   "section": "C",
+   "title": "Beginning Dual Sports BADMINTON",
+   "titleJa": "初級対人スポーツ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "GORAI, Asuka"
+   ],
+   "slots": [
+    "5/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10454",
+   "code": "HPE014",
+   "section": "C",
+   "title": "Beginning Individual Sports GOLF",
+   "titleJa": "初級個人スポーツ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "HASHIGUCHI, Takeo"
+   ],
+   "slots": [
+    "3/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10455",
+   "code": "HPE014",
+   "section": "C",
+   "title": "Beginning Individual Sports GOLF",
+   "titleJa": "初級個人スポーツ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "HASHIGUCHI, Takeo"
+   ],
+   "slots": [
+    "2/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10456",
+   "code": "HPE014",
+   "section": "C",
+   "title": "Beginning Individual Sports ARCHERY",
+   "titleJa": "初級個人スポーツ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "OKA, Yoshiro"
+   ],
+   "slots": [
+    "2/M"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10457",
+   "code": "HPE014",
+   "section": "C",
+   "title": "Beginning Individual Sports ARCHERY",
+   "titleJa": "初級個人スポーツ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "OKA, Yoshiro"
+   ],
+   "slots": [
+    "3/M"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10458",
+   "code": "HPE014",
+   "section": "C",
+   "title": "Beginning Individual Sports BEGINNER'S SWIMMING",
+   "titleJa": "初級個人スポーツ",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "SATO, Kaori"
+   ],
+   "slots": [
+    "3/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10459",
+   "code": "HPE016",
+   "section": "C",
+   "title": "Beginning Self Testing Activities YOGA FOR STUDENT",
+   "titleJa": "初級個人試技活動",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "HIRATA, Tomoko"
+   ],
+   "slots": [
+    "3/TH"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10460",
+   "code": "HPE016",
+   "section": "C",
+   "title": "Beginning Self Testing Activities RELAXATION YOGA",
+   "titleJa": "初級個人試技活動",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "HIRATA, Tomoko"
+   ],
+   "slots": [
+    "2/TH"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10461",
+   "code": "HPE016",
+   "section": "C",
+   "title": "Beginning Self Testing Activities ROPE CLIMBING",
+   "titleJa": "初級個人試技活動",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "HIGASHIYAMA, Masao"
+   ],
+   "slots": [
+    "4/M"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10462",
+   "code": "HPE021",
+   "section": "C",
+   "title": "Beginning Rhythms and Dance NIPPON MINZOKU BUYO",
+   "titleJa": "初級リズムダンス",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "YOSHINO, Yufuko"
+   ],
+   "slots": [
+    "3/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10463",
+   "code": "HPE021",
+   "section": "C",
+   "title": "Beginning Rhythms and Dance NIPPON MINZOKU BUYO",
+   "titleJa": "初級リズムダンス",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "YOSHINO, Yufuko"
+   ],
+   "slots": [
+    "2/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10464",
+   "code": "HPE021",
+   "section": "C",
+   "title": "Beginning Rhythms and Dance SOCIAL DANCE",
+   "titleJa": "初級リズムダンス",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "KAMATSUKA, Masanori"
+   ],
+   "slots": [
+    "2/TU"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10465",
+   "code": "HPE021",
+   "section": "C",
+   "title": "Beginning Rhythms and Dance SOCIAL DANCE",
+   "titleJa": "初級リズムダンス",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "KAMATSUKA, Masanori"
+   ],
+   "slots": [
+    "3/TU"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10466",
+   "code": "HPE021",
+   "section": "C",
+   "title": "Beginning Rhythms and Dance CREATIVE WADAIKO",
+   "titleJa": "初級リズムダンス",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "SENDA, Tetsushi"
+   ],
+   "slots": [
+    "3/TU"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10467",
+   "code": "HPE021",
+   "section": "C",
+   "title": "Beginning Rhythms and Dance TRADITIONAL WADAIKO",
+   "titleJa": "初級リズムダンス",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "SENDA, Tetsushi"
+   ],
+   "slots": [
+    "2/TU"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10468",
+   "code": "HPE021",
+   "section": "C",
+   "title": "Beginning Rhythms and Dance HIP HOP",
+   "titleJa": "初級リズムダンス",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "KASAI, Hiromi"
+   ],
+   "slots": [
+    "2/W"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10469",
+   "code": "HPE021",
+   "section": "C",
+   "title": "Beginning Rhythms and Dance JAZZ DANCE",
+   "titleJa": "初級リズムダンス",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "KASAI, Hiromi"
+   ],
+   "slots": [
+    "3/W"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10470",
+   "code": "HPE023",
+   "section": "C",
+   "title": "Organized Games and Crafts RECREATION SPORTS",
+   "titleJa": "ゲームとクラフト",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "HASEGAWA, Ken"
+   ],
+   "slots": [
+    "3/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10471",
+   "code": "HPE024",
+   "section": "C",
+   "title": "Adapted Physical Education ADAPTED P.E.",
+   "titleJa": "アダプテッド体育",
+   "lang": "",
+   "credits": 0.3333333333333333,
+   "creditsCounted": true,
+   "creditsText": "1/3",
+   "instructors": [
+    "YAMAUCHI, Hiroshi",
+    "HIGASHIYAMA, Masao",
+    "SATO, Kaori",
+    "HASEGAWA, Ken",
+    "GORAI, Asuka"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10501",
+   "code": "WAB101",
+   "section": "",
+   "title": "Arabic I",
+   "titleJa": "アラビア語 I",
+   "lang": "O",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "KINOSHITA, Sotoku",
+    "ABUSINNA, Neama Emam Mohamed"
+   ],
+   "slots": [
+    "5/W",
+    "6/W",
+    "7/W",
+    "5/F",
+    "6/F",
+    "7/F"
+   ],
+   "room": "H-375",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10502",
+   "code": "WCN101",
+   "section": "A",
+   "title": "Chinese I",
+   "titleJa": "中国語 I",
+   "lang": "O",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "KAWASHIMA, Mai",
+    "ZHAN, Haiyan"
+   ],
+   "slots": [
+    "5/M",
+    "6/M",
+    "7/M",
+    "5/TH",
+    "6/TH",
+    "7/TH"
+   ],
+   "room": "I-104",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10503",
+   "code": "WCN101",
+   "section": "B",
+   "title": "Chinese I",
+   "titleJa": "中国語 I",
+   "lang": "O",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "ZHAN, Haiyan",
+    "SAWADA, Narimi"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU",
+    "3/TU",
+    "1/TH",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "I-103",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10504",
+   "code": "WCN101",
+   "section": "C",
+   "title": "Chinese I",
+   "titleJa": "中国語 I",
+   "lang": "O",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "QI, Hong",
+    "SHI, Huimei"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU",
+    "3/TU",
+    "1/TH",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "I-102,I-104",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10505",
+   "code": "WCN101",
+   "section": "D",
+   "title": "Chinese I",
+   "titleJa": "中国語 I",
+   "lang": "O",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "QI, Hong",
+    "KAWASHIMA, Mai"
+   ],
+   "slots": [
+    "5/TU",
+    "6/TU",
+    "7/TU",
+    "5/TH",
+    "6/TH",
+    "7/TH"
+   ],
+   "room": "I-102,I-104",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10506",
+   "code": "WCN201",
+   "section": "",
+   "title": "Advanced Chinese I",
+   "titleJa": "上級中国語 I",
+   "lang": "O",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "QI, Hong"
+   ],
+   "slots": [
+    "1/TH",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "I-104",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10507",
+   "code": "WFR101",
+   "section": "A",
+   "title": "French I",
+   "titleJa": "フランス語 I",
+   "lang": "O",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "DAIZEN, Mariko",
+    "BELEC, Cedric"
+   ],
+   "slots": [
+    "*4/W",
+    "*5/W",
+    "*4/F",
+    "*5/F"
+   ],
+   "room": "H-351",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10508",
+   "code": "WFR101",
+   "section": "B",
+   "title": "French I",
+   "titleJa": "フランス語 I",
+   "lang": "O",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "BUREAU, Xavier",
+    "BELEC, Cedric"
+   ],
+   "slots": [
+    "*4/M",
+    "*5/M",
+    "*4/TH",
+    "*5/TH"
+   ],
+   "room": "H-307",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10509",
+   "code": "WFR101",
+   "section": "C",
+   "title": "French I",
+   "titleJa": "フランス語 I",
+   "lang": "O",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "DAIZEN, Mariko",
+    "PIRIOU, Vincent N."
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU",
+    "3/TU",
+    "1/TH",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-105",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10510",
+   "code": "WFR101",
+   "section": "D",
+   "title": "French I",
+   "titleJa": "フランス語 I",
+   "lang": "O",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "SHIRAISHI, Yoshiharu",
+    "BUREAU, Xavier"
+   ],
+   "slots": [
+    "5/M",
+    "6/M",
+    "7/M",
+    "5/TH",
+    "6/TH",
+    "7/TH"
+   ],
+   "room": "H-351",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10511",
+   "code": "WFR202",
+   "section": "A",
+   "title": "Advanced French I",
+   "titleJa": "上級フランス語I",
+   "lang": "O",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "BELEC, Cedric"
+   ],
+   "slots": [
+    "5/W",
+    "6/W",
+    "7/W"
+   ],
+   "room": "H-105",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10512",
+   "code": "WFR202",
+   "section": "B",
+   "title": "Advanced French I",
+   "titleJa": "上級フランス語I",
+   "lang": "O",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "DONATI, Jean-Alexis"
+   ],
+   "slots": [
+    "5/F",
+    "6/F",
+    "7/F"
+   ],
+   "room": "H-105",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10513",
+   "code": "WGR101",
+   "section": "A",
+   "title": "German I",
+   "titleJa": "ドイツ語 I",
+   "lang": "O",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "ENDO, Kosuke",
+    "BARTSCH, Josua"
+   ],
+   "slots": [
+    "5/TU",
+    "6/TU",
+    "7/TU",
+    "5/TH",
+    "6/TH",
+    "7/TH"
+   ],
+   "room": "H-354",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10514",
+   "code": "WGR101",
+   "section": "B",
+   "title": "German I",
+   "titleJa": "ドイツ語 I",
+   "lang": "O",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "ENDO, Kosuke",
+    "BACKHAUS, Peter"
+   ],
+   "slots": [
+    "5/W",
+    "6/W",
+    "7/W",
+    "5/F",
+    "6/F",
+    "7/F"
+   ],
+   "room": "H-352",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10515",
+   "code": "WGR201",
+   "section": "",
+   "title": "Advanced German I",
+   "titleJa": "上級ドイツ語 I",
+   "lang": "O",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "BARTSCH, Josua"
+   ],
+   "slots": [
+    "5/W",
+    "6/W",
+    "7/W"
+   ],
+   "room": "H-358",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10516",
+   "code": "WIT101",
+   "section": "",
+   "title": "Italian I",
+   "titleJa": "イタリア語 I",
+   "lang": "O",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "NAKAYA, Shinko",
+    "BUCCI, Concettina"
+   ],
+   "slots": [
+    "5/W",
+    "6/W",
+    "7/W",
+    "5/F",
+    "6/F",
+    "7/F"
+   ],
+   "room": "H-354",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10517",
+   "code": "WKR101",
+   "section": "A",
+   "title": "Korean I",
+   "titleJa": "韓国語 I",
+   "lang": "O",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "HANDO, Chizuko",
+    "OHE, Hye-Gyeong"
+   ],
+   "slots": [
+    "*4/M",
+    "*5/M",
+    "*4/TH",
+    "*5/TH"
+   ],
+   "room": "H-352",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10518",
+   "code": "WKR101",
+   "section": "B",
+   "title": "Korean I",
+   "titleJa": "韓国語 I",
+   "lang": "O",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "KIM, HYUNSHIN",
+    "HANDO, Chizuko"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU",
+    "3/TU",
+    "1/TH",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-103",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10519",
+   "code": "WKR101",
+   "section": "C",
+   "title": "Korean I",
+   "titleJa": "韓国語 I",
+   "lang": "O",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "KIM, Myeong-Hee"
+   ],
+   "slots": [
+    "5/TU",
+    "6/TU",
+    "7/TU",
+    "5/TH",
+    "6/TH",
+    "7/TH"
+   ],
+   "room": "H-355",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10520",
+   "code": "WKR101",
+   "section": "D",
+   "title": "Korean I",
+   "titleJa": "韓国語 I",
+   "lang": "O",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "KIM, Sung Eun",
+    "OHE, Hye-Gyeong"
+   ],
+   "slots": [
+    "*4/W",
+    "*5/W",
+    "*4/F",
+    "*5/F"
+   ],
+   "room": "H-355",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10521",
+   "code": "WKR201",
+   "section": "",
+   "title": "Advanced Korean I",
+   "titleJa": "上級韓国語 I",
+   "lang": "O",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "OHE, Hye-Gyeong"
+   ],
+   "slots": [
+    "5/W",
+    "6/W",
+    "7/W"
+   ],
+   "room": "H-108",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10522",
+   "code": "WRU101",
+   "section": "",
+   "title": "Russian I",
+   "titleJa": "ロシア語 I",
+   "lang": "O",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "FUKASAWA, Yoko",
+    "GOTO, Ksenia"
+   ],
+   "slots": [
+    "5/M",
+    "6/M",
+    "7/M",
+    "5/TH",
+    "6/TH",
+    "7/TH"
+   ],
+   "room": "H-356",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10523",
+   "code": "WSP101",
+   "section": "A",
+   "title": "Spanish I",
+   "titleJa": "スペイン語 I",
+   "lang": "O",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "NASU, Madori",
+    "ALCANIZ BUCETA, Vicente"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU",
+    "3/TU",
+    "1/TH",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-356",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10524",
+   "code": "WSP101",
+   "section": "B",
+   "title": "Spanish I",
+   "titleJa": "スペイン語 I",
+   "lang": "O",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "ROQUE DE HISHIYAMA, Adiene Susej",
+    "NASU, Madori"
+   ],
+   "slots": [
+    "*4/M",
+    "*5/M",
+    "*4/TH",
+    "*5/TH"
+   ],
+   "room": "H-357",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10525",
+   "code": "WSP101",
+   "section": "C",
+   "title": "Spanish I",
+   "titleJa": "スペイン語 I",
+   "lang": "O",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "CUBILLOS QUEZADA, Francisca Andrea",
+    "VEGA GONZALEZ, Arturo"
+   ],
+   "slots": [
+    "*4/W",
+    "*5/W",
+    "*4/F",
+    "*5/F"
+   ],
+   "room": "H-356",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10526",
+   "code": "WSP101",
+   "section": "D",
+   "title": "Spanish I",
+   "titleJa": "スペイン語 I",
+   "lang": "O",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "CUBILLOS QUEZADA, Francisca Andrea",
+    "ROQUE DE HISHIYAMA, Adiene Susej",
+    "ALCANIZ BUCETA, Vicente"
+   ],
+   "slots": [
+    "5/M",
+    "6/M",
+    "5/TU",
+    "6/TU",
+    "5/TH",
+    "6/TH"
+   ],
+   "room": "H-358",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10527",
+   "code": "WSP201",
+   "section": "",
+   "title": "Advanced Spanish I",
+   "titleJa": "上級スペイン語 I",
+   "lang": "O",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "GARCIA BERNAL, Carmen Belen"
+   ],
+   "slots": [
+    "5/M",
+    "6/M",
+    "7/M"
+   ],
+   "room": "H-273",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10601",
+   "code": "ELG101",
+   "section": "",
+   "title": "Overseas Academic Skills",
+   "titleJa": "アカデミック・スキル 海外研修",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "STAFF"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "Face to Face",
+   "note": "(For Freshman SEA Program students)"
+  },
+  {
+   "id": "10602",
+   "code": "ELG102",
+   "section": "",
+   "title": "Overseas Research Writing",
+   "titleJa": "論文作成 海外研修",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "STAFF"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "Face to Face",
+   "note": "(For Sophomore SEA Program students)"
+  },
+  {
+   "id": "10603",
+   "code": "ELG201",
+   "section": "",
+   "title": "Advanced English Studies: TOEFL",
+   "titleJa": "上級総合英語：TOEFL",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "MOROOKA, Mari"
+   ],
+   "slots": [
+    "1/M",
+    "1/W"
+   ],
+   "room": "H-157",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10604",
+   "code": "ELG202",
+   "section": "A",
+   "title": "Advanced English Studies: IELTS",
+   "titleJa": "上級総合英語：IELTS",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "ECKHAUS, Rebekka"
+   ],
+   "slots": [
+    "1/W",
+    "1/F"
+   ],
+   "room": "H-253",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10605",
+   "code": "ELG202",
+   "section": "B",
+   "title": "Advanced English Studies: IELTS",
+   "titleJa": "上級総合英語：IELTS",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "MACKENZIE, Graham"
+   ],
+   "slots": [
+    "3/M",
+    "3/W"
+   ],
+   "room": "H-202",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10606",
+   "code": "ELG301",
+   "section": "",
+   "title": "The Foundations of Tutoring Academic Writing (English)",
+   "titleJa": "アカデミック・ライティングのためのチュータリングの基礎（英語）",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "GARNER, Joe"
+   ],
+   "slots": [
+    "1/M",
+    "1/W"
+   ],
+   "room": "H-202",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10607",
+   "code": "TCP210",
+   "section": "",
+   "title": "Teaching Methods in Natural Sciences (Rika) III",
+   "titleJa": "理科教育法 III",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KAMATA, Masahiro"
+   ],
+   "slots": [
+    "5/TU",
+    "6/TU"
+   ],
+   "room": "T-112",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10608",
+   "code": "TCP218",
+   "section": "",
+   "title": "Teaching Methods in Social Studies (Shakai-Ka),Geography and History (Chirirekishi-Ka) I",
+   "titleJa": "社会科・地理歴史科教育法 I",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "JIN, Kumiko"
+   ],
+   "slots": [
+    "5/TU",
+    "6/TU"
+   ],
+   "room": "H-124",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10609",
+   "code": "TCP231",
+   "section": "",
+   "title": "Guidance to Teaching Practice",
+   "titleJa": "教育実習事前事後指導",
+   "lang": "J",
+   "credits": 1,
+   "creditsCounted": true,
+   "creditsText": "1",
+   "instructors": [
+    "SATO, Chizu",
+    "OKAWA, Hiroshi"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "Face to Face",
+   "note": "SPRING RECESS and After Teaching Practice"
+  },
+  {
+   "id": "10610",
+   "code": "TCP232",
+   "section": "",
+   "title": "Teaching Practice I",
+   "titleJa": "教育実習 I",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "SATO, Chizu",
+    "OKAWA, Hiroshi"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10611",
+   "code": "TCP233",
+   "section": "",
+   "title": "Teaching Practice II",
+   "titleJa": "教育実習 II",
+   "lang": "J",
+   "credits": 4,
+   "creditsCounted": true,
+   "creditsText": "4",
+   "instructors": [
+    "SATO, Chizu",
+    "OKAWA, Hiroshi"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10612",
+   "code": "TCP245",
+   "section": "",
+   "title": "Chishi(Regional Geography)",
+   "titleJa": "地誌",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "YAMAMOTO, Ryuta"
+   ],
+   "slots": [
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-176",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10613",
+   "code": "TCP253",
+   "section": "",
+   "title": "Introduction to World History",
+   "titleJa": "世界史概論",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "ISHIWATA, Takumi"
+   ],
+   "slots": [
+    "5/TH",
+    "6/TH"
+   ],
+   "room": "H-157",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10614",
+   "code": "CTP201",
+   "section": "",
+   "title": "Introduction to Lifelong Learning",
+   "titleJa": "生涯学習概論",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "WATANABE, Yuko"
+   ],
+   "slots": [
+    "2/SA",
+    "3/SA"
+   ],
+   "room": "H-153",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10615",
+   "code": "CTP202",
+   "section": "",
+   "title": "Museum Education",
+   "titleJa": "博物館教育論",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "WATANABE, Yuko"
+   ],
+   "slots": [
+    "5/TH",
+    "6/TH"
+   ],
+   "room": "H-274",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10616",
+   "code": "SLR101",
+   "section": "",
+   "title": "Introduction to Service-Learning",
+   "titleJa": "サービス・ラーニング概論",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "KATO, Etsuko",
+    "KURONUMA, Atsuko"
+   ],
+   "slots": [
+    "2/TH",
+    "3/TH",
+    "5/SA",
+    "6/SA"
+   ],
+   "room": "H-353",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "10617",
+   "code": "SLR201",
+   "section": "",
+   "title": "Preparation for Service-Learning Field Study",
+   "titleJa": "サービス・ラーニングの実習準備",
+   "lang": "J",
+   "credits": 1,
+   "creditsCounted": true,
+   "creditsText": "1",
+   "instructors": [
+    "KURONUMA, Atsuko"
+   ],
+   "slots": [
+    "5/M"
+   ],
+   "room": "H-374",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11001",
+   "code": "STH391",
+   "section": "",
+   "title": "Senior Thesis",
+   "titleJa": "卒業研究",
+   "lang": "",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3/(9)",
+   "instructors": [
+    "STAFF"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "",
+   "note": ""
+  },
+  {
+   "id": "11122",
+   "code": "ANT102",
+   "section": "",
+   "title": "Critical Issues in Anthropology",
+   "titleJa": "現代人類学の諸問題",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "KATO, Etsuko"
+   ],
+   "slots": [
+    "3/M",
+    "3/W",
+    "3/F"
+   ],
+   "room": "H-305",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11123",
+   "code": "ANT205",
+   "section": "",
+   "title": "Environment and Human Life",
+   "titleJa": "環境と人間生活",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SAIT, Callan"
+   ],
+   "slots": [
+    "*5/M",
+    "*5/TH"
+   ],
+   "room": "T-270",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11124",
+   "code": "ANT206",
+   "section": "",
+   "title": "Medical Anthropology",
+   "titleJa": "医療人類学",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KURATA, Makoto"
+   ],
+   "slots": [
+    "5/TH",
+    "6/TH"
+   ],
+   "room": "H-323",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11125",
+   "code": "ANT208",
+   "section": "",
+   "title": "Readings in Anthropological Texts",
+   "titleJa": "人類学原書講読",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "TAKASAKI, Megumi"
+   ],
+   "slots": [
+    "5/F",
+    "6/F"
+   ],
+   "room": "H-358",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11126",
+   "code": "ANT212",
+   "section": "",
+   "title": "Demographic anthropology",
+   "titleJa": "人口人類学",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "MORIKI, Yoshie"
+   ],
+   "slots": [
+    "*4/M",
+    "*4/TH"
+   ],
+   "room": "T-171",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11127",
+   "code": "ANT311",
+   "section": "",
+   "title": "Field Training in Anthropology I",
+   "titleJa": "人類学調査実習 I",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "MORIKI, Yoshie"
+   ],
+   "slots": [
+    "2/W",
+    "2/F"
+   ],
+   "room": "H-352",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11128",
+   "code": "ARC205",
+   "section": "",
+   "title": "Japanese Archaeology",
+   "titleJa": "日本考古学",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "HAYASHI, Toru"
+   ],
+   "slots": [
+    "5/F",
+    "6/F",
+    "7/F"
+   ],
+   "room": "H-173",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11129",
+   "code": "ARC206",
+   "section": "",
+   "title": "Medieval Art of the West",
+   "titleJa": "西洋中世美術",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "ITO, Aki"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU",
+    "1/TH"
+   ],
+   "room": "H-259",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11130",
+   "code": "ARC208",
+   "section": "",
+   "title": "Modern Art II",
+   "titleJa": "近代美術 II",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "AKATSUKA, Wakagi"
+   ],
+   "slots": [
+    "5/W",
+    "6/W",
+    "7/W"
+   ],
+   "room": "H-357",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11131",
+   "code": "ARC209",
+   "section": "",
+   "title": "Introduction to Museology",
+   "titleJa": "博物館概論",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "TERADA, Ayumi"
+   ],
+   "slots": [
+    "5/TU",
+    "6/TU"
+   ],
+   "room": "H-260",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11132",
+   "code": "AST102",
+   "section": "",
+   "title": "History of East Asia in Asian Studies",
+   "titleJa": "アジア研究における東アジアの歴史",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "KIKUCHI, Hideaki"
+   ],
+   "slots": [
+    "3/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-323",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11133",
+   "code": "BIO102",
+   "section": "A",
+   "title": "Introduction to Biology",
+   "titleJa": "生物学入門",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KAMITO, Takehiko"
+   ],
+   "slots": [
+    "3/TU",
+    "3/TH"
+   ],
+   "room": "H-305",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11134",
+   "code": "BIO102",
+   "section": "B",
+   "title": "Introduction to Biology",
+   "titleJa": "生物学入門",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "WANG, Mu-Yun"
+   ],
+   "slots": [
+    "3/TU",
+    "3/TH"
+   ],
+   "room": "H-101",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11135",
+   "code": "BIO103",
+   "section": "",
+   "title": "Laboratory in Foundation of Biology",
+   "titleJa": "基礎生物学実習",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KOSE, Hiroyuki",
+    "GOURAUD, Sabine Sandra Stephanie",
+    "HAYAMA, Ryosuke",
+    "AU YEUNG, Wan Kin",
+    "MIZOGUCHI, Tsuyoshi"
+   ],
+   "slots": [
+    "4/M",
+    "5/M",
+    "6/M",
+    "7/M"
+   ],
+   "room": "T-125",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11136",
+   "code": "BIO212",
+   "section": "",
+   "title": "Basic Concepts in Cell Biology",
+   "titleJa": "細胞生物学概論",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "GOURAUD, Sabine Sandra Stephanie"
+   ],
+   "slots": [
+    "2/M",
+    "2/W"
+   ],
+   "room": "H-151",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11137",
+   "code": "BIO213",
+   "section": "",
+   "title": "Basic Concepts in Genetics",
+   "titleJa": "遺伝学概論",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "HAYAMA, Ryosuke"
+   ],
+   "slots": [
+    "4/W",
+    "4/F"
+   ],
+   "room": "H-151",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11138",
+   "code": "BIO214",
+   "section": "",
+   "title": "Biostatistics",
+   "titleJa": "生物統計学",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "AU YEUNG, Wan Kin"
+   ],
+   "slots": [
+    "5/F",
+    "6/F"
+   ],
+   "room": "T-229",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11139",
+   "code": "BIO342",
+   "section": "",
+   "title": "Plant Physiology",
+   "titleJa": "植物生理学",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "MIZOGUCHI, Tsuyoshi"
+   ],
+   "slots": [
+    "1/M",
+    "1/W"
+   ],
+   "room": "H-258",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11140",
+   "code": "BIO351",
+   "section": "",
+   "title": "Laboratory in Animal Development",
+   "titleJa": "動物発生学実習",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "HIROKI, Masato"
+   ],
+   "slots": [
+    "4/TH",
+    "5/TH",
+    "6/TH",
+    "7/TH"
+   ],
+   "room": "T-126",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11141",
+   "code": "BIO354",
+   "section": "",
+   "title": "Laboratory in Molecular Genetics",
+   "titleJa": "分子遺伝学実習",
+   "lang": "J",
+   "credits": 1,
+   "creditsCounted": true,
+   "creditsText": "1",
+   "instructors": [
+    "KOSE, Hiroyuki"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "Face to Face",
+   "note": "SPRING RECESS"
+  },
+  {
+   "id": "11142",
+   "code": "BIO381",
+   "section": "A",
+   "title": "Advanced Seminar in Biology I",
+   "titleJa": "生物学特別演習 I",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "GOURAUD, Sabine Sandra Stephanie"
+   ],
+   "slots": [
+    "5/W",
+    "6/W"
+   ],
+   "room": "T-249",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11143",
+   "code": "BIO381",
+   "section": "B",
+   "title": "Advanced Seminar in Biology I",
+   "titleJa": "生物学特別演習 I",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "AU YEUNG, Wan Kin"
+   ],
+   "slots": [
+    "5/W",
+    "6/W"
+   ],
+   "room": "T-250",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11144",
+   "code": "BIO384",
+   "section": "A",
+   "title": "Advanced Studies in Biology I",
+   "titleJa": "生命科学特論 I",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "WANG, Mu-Yun"
+   ],
+   "slots": [
+    "6/SA",
+    "7/SA"
+   ],
+   "room": "T-112",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11145",
+   "code": "BIO384",
+   "section": "B",
+   "title": "Advanced Studies in Biology I",
+   "titleJa": "生命科学特論 I",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KOSE, Hiroyuki"
+   ],
+   "slots": [
+    "6/SA",
+    "7/SA"
+   ],
+   "room": "T-113",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11146",
+   "code": "BIO384",
+   "section": "C",
+   "title": "Advanced Studies in Biology I",
+   "titleJa": "生命科学特論 I",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "MIZOGUCHI, Tsuyoshi"
+   ],
+   "slots": [
+    "6/SA",
+    "7/SA"
+   ],
+   "room": "T-249",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11147",
+   "code": "BIO384",
+   "section": "D",
+   "title": "Advanced Studies in Biology I",
+   "titleJa": "生命科学特論 I",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "GOURAUD, Sabine Sandra Stephanie"
+   ],
+   "slots": [
+    "6/SA",
+    "7/SA"
+   ],
+   "room": "T-250",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11148",
+   "code": "BIO384",
+   "section": "E",
+   "title": "Advanced Studies in Biology I",
+   "titleJa": "生命科学特論 I",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "HAYAMA, Ryosuke"
+   ],
+   "slots": [
+    "6/SA",
+    "7/SA"
+   ],
+   "room": "T-342",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11149",
+   "code": "BIO384",
+   "section": "F",
+   "title": "Advanced Studies in Biology I",
+   "titleJa": "生命科学特論 I",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "AU YEUNG, Wan Kin"
+   ],
+   "slots": [
+    "6/SA",
+    "7/SA"
+   ],
+   "room": "T-343",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11150",
+   "code": "BUS101",
+   "section": "",
+   "title": "Accounting",
+   "titleJa": "会計学",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "YAMANE, Satoka"
+   ],
+   "slots": [
+    "3/M",
+    "3/W",
+    "3/F"
+   ],
+   "room": "T-270",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11151",
+   "code": "BUS102",
+   "section": "",
+   "title": "Introduction to Business Administration",
+   "titleJa": "経営学序説",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "KODAMA, Koichiro"
+   ],
+   "slots": [
+    "5/M",
+    "6/M",
+    "7/M"
+   ],
+   "room": "T-171",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11152",
+   "code": "BUS201",
+   "section": "",
+   "title": "Business Administration",
+   "titleJa": "経営学",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "INABA, Yushi"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU",
+    "1/TH"
+   ],
+   "room": "T-328",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11153",
+   "code": "BUS205",
+   "section": "",
+   "title": "International Marketing",
+   "titleJa": "国際マーケティング論",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "KOO, Ja Seung"
+   ],
+   "slots": [
+    "5/TU",
+    "6/TU",
+    "7/TU"
+   ],
+   "room": "T-229",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11154",
+   "code": "BUS212",
+   "section": "",
+   "title": "Managerial Accounting",
+   "titleJa": "管理会計論",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "YAMANE, Satoka"
+   ],
+   "slots": [
+    "*5/W",
+    "*5/F"
+   ],
+   "room": "H-151",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11155",
+   "code": "BUS309",
+   "section": "",
+   "title": "Readings in International Economy and International Management",
+   "titleJa": "国際経済・国際経営文献講読",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "ZHU, Xiji"
+   ],
+   "slots": [
+    "5/TU",
+    "6/TU"
+   ],
+   "room": "H-123",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11156",
+   "code": "CHM102",
+   "section": "",
+   "title": "Foundation of Chemistry Laboratory",
+   "titleJa": "基礎化学実験",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "TSUNODA, Makoto",
+    "KOBAYASHI, Yoshio",
+    "KUBO, Kenya"
+   ],
+   "slots": [
+    "4/F",
+    "5/F",
+    "6/F",
+    "7/F"
+   ],
+   "room": "T-406",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11157",
+   "code": "CHM103",
+   "section": "",
+   "title": "General Chemistry",
+   "titleJa": "基礎化学",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "CHUN, Wang Jae"
+   ],
+   "slots": [
+    "3/M",
+    "3/W"
+   ],
+   "room": "H-307",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11158",
+   "code": "CHM232",
+   "section": "",
+   "title": "Organic Chemistry Laboratory",
+   "titleJa": "有機化学実験",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KOBAYASHI, Junji"
+   ],
+   "slots": [
+    "4/F",
+    "5/F",
+    "6/F",
+    "7/F"
+   ],
+   "room": "T-316",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11159",
+   "code": "CHM241",
+   "section": "",
+   "title": "Physical Chemistry I",
+   "titleJa": "物理化学 I",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "CHUN, Wang Jae"
+   ],
+   "slots": [
+    "2/M",
+    "2/W"
+   ],
+   "room": "H-307",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11160",
+   "code": "CHM322",
+   "section": "",
+   "title": "Inorganic Chemistry III",
+   "titleJa": "無機化学 III",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KAWANO, Yasuro"
+   ],
+   "slots": [
+    "5/TU",
+    "6/TU"
+   ],
+   "room": "H-324",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11161",
+   "code": "CHM331",
+   "section": "",
+   "title": "Organic Chemistry II",
+   "titleJa": "有機化学 II",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KOBAYASHI, Junji"
+   ],
+   "slots": [
+    "2/F",
+    "3/F"
+   ],
+   "room": "T-342",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11162",
+   "code": "CHM381",
+   "section": "A",
+   "title": "Studies in Chemical Research I",
+   "titleJa": "化学特別研究 I",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "CHUN, Wang Jae"
+   ],
+   "slots": [
+    "6/SA",
+    "7/SA"
+   ],
+   "room": "H-103",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11163",
+   "code": "CHM381",
+   "section": "B",
+   "title": "Studies in Chemical Research I",
+   "titleJa": "化学特別研究 I",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "TSUNODA, Makoto"
+   ],
+   "slots": [
+    "6/SA",
+    "7/SA"
+   ],
+   "room": "H-105",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11164",
+   "code": "DPS103",
+   "section": "",
+   "title": "Gender and Development",
+   "titleJa": "ジェンダーと開発",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "TAKAMATSU, Kana"
+   ],
+   "slots": [
+    "3/M",
+    "3/W",
+    "3/F"
+   ],
+   "room": "H-223",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11165",
+   "code": "DPS202",
+   "section": "",
+   "title": "International Cooperation for Development",
+   "titleJa": "国際開発協力論",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "KOBAYASHI, Takaaki"
+   ],
+   "slots": [
+    "1/SA",
+    "2/SA",
+    "3/SA"
+   ],
+   "room": "H-102",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11166",
+   "code": "DPS204",
+   "section": "",
+   "title": "Development Microeconomics",
+   "titleJa": "開発のミクロ経済学",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KONDO, Masanori"
+   ],
+   "slots": [
+    "4/M",
+    "4/TH"
+   ],
+   "room": "H-103",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11167",
+   "code": "ECO101",
+   "section": "",
+   "title": "Principles of Macroeconomics",
+   "titleJa": "マクロ経済学原論",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "MONTGOMERY, Heather A."
+   ],
+   "slots": [
+    "3/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "T-229",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11168",
+   "code": "ECO102",
+   "section": "",
+   "title": "Principles of Microeconomics",
+   "titleJa": "ミクロ経済学原論",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "MARSZALEC, Daniel Janusz"
+   ],
+   "slots": [
+    "*4/W",
+    "*4/F"
+   ],
+   "room": "H-305",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11169",
+   "code": "ECO103",
+   "section": "",
+   "title": "Statistics for Business and Economics",
+   "titleJa": "経済と経営のための統計学",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "KANAZAWA, Yuichiro"
+   ],
+   "slots": [
+    "5/W",
+    "6/W",
+    "7/W"
+   ],
+   "room": "I-106",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11170",
+   "code": "ECO211",
+   "section": "",
+   "title": "Econometrics",
+   "titleJa": "計量経済学",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "INOUE, Tomoo"
+   ],
+   "slots": [
+    "5/M",
+    "6/M",
+    "7/M"
+   ],
+   "room": "H-105",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11171",
+   "code": "ECO214",
+   "section": "",
+   "title": "Introductory Mathematical Programming",
+   "titleJa": "数理プログラミング入門",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SHENG, Dachen"
+   ],
+   "slots": [
+    "5/F",
+    "6/F",
+    "7/F"
+   ],
+   "room": "I-206",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11172",
+   "code": "ECO231",
+   "section": "",
+   "title": "Game Theory",
+   "titleJa": "ゲーム理論",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "OGAWA, Akira"
+   ],
+   "slots": [
+    "*4/M",
+    "*4/TH"
+   ],
+   "room": "H-124",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11173",
+   "code": "ECO234",
+   "section": "",
+   "title": "Monetary Theory and Policy",
+   "titleJa": "金融の理論と政策",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "MONTGOMERY, Heather A."
+   ],
+   "slots": [
+    "*4/M",
+    "*4/TH"
+   ],
+   "room": "H-305",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11174",
+   "code": "ECO257",
+   "section": "",
+   "title": "Labor Economics",
+   "titleJa": "労働経済学",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "NAITO, Tomoe"
+   ],
+   "slots": [
+    "5/M",
+    "6/M",
+    "7/M"
+   ],
+   "room": "H-223",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11175",
+   "code": "ECO333",
+   "section": "",
+   "title": "Intermediate Microeconomics II",
+   "titleJa": "中級ミクロ経済学 II",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "OGAWA, Akira"
+   ],
+   "slots": [
+    "*5/M",
+    "*5/TH"
+   ],
+   "room": "H-124",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11176",
+   "code": "ECO334",
+   "section": "",
+   "title": "Macroeconomic Theory",
+   "titleJa": "マクロ経済理論",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "KAIZOJI, Taisei"
+   ],
+   "slots": [
+    "*4/M",
+    "*4/TH"
+   ],
+   "room": "H-354",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11177",
+   "code": "ECO354",
+   "section": "",
+   "title": "Environmental Economics",
+   "titleJa": "環境経済学",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "MARSZALEC, Daniel Janusz"
+   ],
+   "slots": [
+    "*5/W",
+    "*5/F"
+   ],
+   "room": "H-305",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11178",
+   "code": "EDU101",
+   "section": "",
+   "title": "Theories and Methods of ICT Application to Education",
+   "titleJa": "教育におけるICT活用の理論と方法",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "AOKI, Hiroyuki",
+    "NAKAYA, Kae"
+   ],
+   "slots": [
+    "5/F",
+    "6/F"
+   ],
+   "room": "H-205",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11179",
+   "code": "EDU115",
+   "section": "",
+   "title": "Principles of Education",
+   "titleJa": "教育原理",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "OKAWA, Hiroshi"
+   ],
+   "slots": [
+    "3/M",
+    "3/W"
+   ],
+   "room": "H-125",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11180",
+   "code": "EDU118",
+   "section": "",
+   "title": "Psychological Perspectives on Effective Teaching and Learning",
+   "titleJa": "効果的教育に向けた心理学的アプローチ",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SHIMIZU, Yasuo",
+    "OKAWA, Hiroshi"
+   ],
+   "slots": [
+    "*4/W",
+    "*4/F"
+   ],
+   "room": "H-224",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11181",
+   "code": "EDU209",
+   "section": "",
+   "title": "Educational Communication as the Foundation for Peace",
+   "titleJa": "平和を育む教育コミュニケーション",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "AOKI, Hiroyuki"
+   ],
+   "slots": [
+    "2/TU",
+    "1/TH"
+   ],
+   "room": "H-353",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11182",
+   "code": "EDU212",
+   "section": "",
+   "title": "Curriculum and Instruction",
+   "titleJa": "カリキュラム論",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "SATO, Chizu"
+   ],
+   "slots": [
+    "5/W",
+    "6/W"
+   ],
+   "room": "H-223",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11183",
+   "code": "EDU221",
+   "section": "",
+   "title": "Education in Developing Nations",
+   "titleJa": "発展途上国における教育",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "DAWSON, Walter P."
+   ],
+   "slots": [
+    "5/M",
+    "5/TH"
+   ],
+   "room": "H-260",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11184",
+   "code": "EDU222",
+   "section": "",
+   "title": "Sociology of Education",
+   "titleJa": "教育社会学",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "NISHIMURA, Mikiko"
+   ],
+   "slots": [
+    "*4/M",
+    "*4/TH"
+   ],
+   "room": "H-323",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11185",
+   "code": "EDU223",
+   "section": "",
+   "title": "Learning Analytics I",
+   "titleJa": "ラーニング・アナリティクス I",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "HOWARD, Craig Dennis"
+   ],
+   "slots": [
+    "2/W",
+    "2/F"
+   ],
+   "room": "H-324",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11186",
+   "code": "EDU225",
+   "section": "",
+   "title": "Computational Thinking Education",
+   "titleJa": "コンピュテーション思考の教育",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "AOKI, Hiroyuki"
+   ],
+   "slots": [
+    "*5/M",
+    "*5/TH"
+   ],
+   "room": "T-250",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11187",
+   "code": "EDU228",
+   "section": "",
+   "title": "Extra-Curricular Activities and Teaching Methods for the Integrated Studies Period",
+   "titleJa": "特別活動・総合的な学習の時間の指導法",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "TAKAHASHI, Kazuya"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU"
+   ],
+   "room": "H-151",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11188",
+   "code": "EDU315",
+   "section": "",
+   "title": "Japanese Education in Comparative Perspective",
+   "titleJa": "比較の視点からみた日本の教育",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "TARUMI, Yuko"
+   ],
+   "slots": [
+    "5/W",
+    "6/W",
+    "7/W"
+   ],
+   "room": "H-102",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11189",
+   "code": "ENV103",
+   "section": "",
+   "title": "Introduction to Environmental Management",
+   "titleJa": "環境経営入門",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "MORI, Tetsuro"
+   ],
+   "slots": [
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-224",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11190",
+   "code": "GSS201",
+   "section": "",
+   "title": "Gender and International Relations",
+   "titleJa": "ジェンダーと国際関係",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "TAKAMATSU, Kana"
+   ],
+   "slots": [
+    "2/M",
+    "2/W",
+    "2/F"
+   ],
+   "room": "H-323",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11191",
+   "code": "GSS301",
+   "section": "",
+   "title": "Gender, Sexuality and Critical Theory",
+   "titleJa": "ジェンダー、セクシュアリティと批評理論",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "KAWASAKA, Kazuyoshi"
+   ],
+   "slots": [
+    "5/TU",
+    "6/TU",
+    "7/TU"
+   ],
+   "room": "H-275",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11192",
+   "code": "HST102",
+   "section": "",
+   "title": "History of Europe (Britain) I",
+   "titleJa": "西洋史（イギリス）I",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "NASU, Kei"
+   ],
+   "slots": [
+    "3/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-125",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11193",
+   "code": "HST104",
+   "section": "",
+   "title": "History of Japan (Ancient and Medieval) I",
+   "titleJa": "日本史（古代・中世）I",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "NAKAI, Maki"
+   ],
+   "slots": [
+    "1/SA",
+    "2/SA",
+    "3/SA"
+   ],
+   "room": "H-152",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11194",
+   "code": "HST211",
+   "section": "",
+   "title": "Methods for Historical Research",
+   "titleJa": "歴史学研究方法",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "TSUBAKIDA, Yukiko",
+    "NASU, Kei"
+   ],
+   "slots": [
+    "*5/M",
+    "*5/TH"
+   ],
+   "room": "H-101",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11195",
+   "code": "HST223",
+   "section": "",
+   "title": "Society and Culture in Early Modern Japan",
+   "titleJa": "近世日本の社会と文化",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "TSUBAKIDA, Yukiko"
+   ],
+   "slots": [
+    "*4/M",
+    "*4/TH"
+   ],
+   "room": "H-101",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11196",
+   "code": "HST233",
+   "section": "",
+   "title": "History of South Asia (India)",
+   "titleJa": "南アジア史（インド）",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "UNO, Ayako"
+   ],
+   "slots": [
+    "5/F",
+    "6/F"
+   ],
+   "room": "H-357",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11197",
+   "code": "HST237",
+   "section": "",
+   "title": "History of Korea",
+   "titleJa": "韓国史",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "ROKUTANDA, Yutaka"
+   ],
+   "slots": [
+    "5/M",
+    "6/M"
+   ],
+   "room": "H-256",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11198",
+   "code": "HST245",
+   "section": "",
+   "title": "Social History of Europe",
+   "titleJa": "ヨーロッパ社会史",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SUZUKI, Yoshikazu"
+   ],
+   "slots": [
+    "5/M",
+    "6/M",
+    "7/M"
+   ],
+   "room": "H-304",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11199",
+   "code": "HST251",
+   "section": "",
+   "title": "History of Latin America",
+   "titleJa": "ラテンアメリカ史",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "FUSHIMI, Takeshi"
+   ],
+   "slots": [
+    "5/TH",
+    "6/TH"
+   ],
+   "room": "H-202",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11200",
+   "code": "HST323",
+   "section": "",
+   "title": "Advanced Studies in Modern Japanese History",
+   "titleJa": "近現代日本史特別研究",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "GODO, Natsuko"
+   ],
+   "slots": [
+    "5/TH",
+    "6/TH",
+    "7/TH"
+   ],
+   "room": "H-155",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11201",
+   "code": "IRL102",
+   "section": "",
+   "title": "Introduction to International Relations",
+   "titleJa": "国際関係学概論",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "MORI, Katsuhiko"
+   ],
+   "slots": [
+    "3/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "T-364",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11202",
+   "code": "IRL214",
+   "section": "",
+   "title": "International Political Economy",
+   "titleJa": "国際政治経済学",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "MIURA, Hideyuki"
+   ],
+   "slots": [
+    "1/TH",
+    "2/TH"
+   ],
+   "room": "H-308",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11203",
+   "code": "IRL215",
+   "section": "",
+   "title": "Ethnicity, Identity and Nationalism",
+   "titleJa": "ナショナリズム研究",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "SHANI, Giorgiandrea"
+   ],
+   "slots": [
+    "4/M",
+    "4/TH"
+   ],
+   "room": "H-205",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11204",
+   "code": "IRL233",
+   "section": "",
+   "title": "Politics and International Relations in Africa",
+   "titleJa": "アフリカの政治と国際関係",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "SALTON, Herman"
+   ],
+   "slots": [
+    "5/M",
+    "5/TH"
+   ],
+   "room": "H-102",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11205",
+   "code": "IRL234",
+   "section": "",
+   "title": "Politics and International Relations in China",
+   "titleJa": "中国の政治と国際関係",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "NAGY, Stephen R."
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11206",
+   "code": "IRL237",
+   "section": "",
+   "title": "Politics and International Relations in Latin America",
+   "titleJa": "ラテンアメリカの政治と国際関係",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "OHGUSHI, Kazuo"
+   ],
+   "slots": [
+    "5/M",
+    "6/M"
+   ],
+   "room": "H-308",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11207",
+   "code": "ISC103",
+   "section": "",
+   "title": "Foundation of Computers",
+   "titleJa": "コンピュータ基礎",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "TANAKA, Hiroki"
+   ],
+   "slots": [
+    "*4/M",
+    "*4/TH"
+   ],
+   "room": "I-106",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11208",
+   "code": "ISC222",
+   "section": "",
+   "title": "Computer Languages",
+   "titleJa": "コンピュータ言語",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "TANAKA, Hiroki"
+   ],
+   "slots": [
+    "5/F",
+    "6/F",
+    "7/F"
+   ],
+   "room": "I-106",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11209",
+   "code": "ISC224",
+   "section": "",
+   "title": "Operating Systems",
+   "titleJa": "オペレーティングシステム",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KABURAGI, Takashi"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU"
+   ],
+   "room": "I-212",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11210",
+   "code": "ISC314",
+   "section": "",
+   "title": "Numerical Methods in Science",
+   "titleJa": "数値解析入門",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KABURAGI, Takashi"
+   ],
+   "slots": [
+    "5/M",
+    "6/M"
+   ],
+   "room": "I-212",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11211",
+   "code": "ISC351",
+   "section": "",
+   "title": "Computer Games",
+   "titleJa": "コンピュータゲーム",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "OHTA, Keiji"
+   ],
+   "slots": [
+    "5/TH",
+    "6/TH"
+   ],
+   "room": "I-212",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11212",
+   "code": "JPS101",
+   "section": "",
+   "title": "Introduction to Japan Studies",
+   "titleJa": "日本研究概論",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SONOYAMA, Senri"
+   ],
+   "slots": [
+    "*4/W",
+    "*4/F"
+   ],
+   "room": "T-270",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11213",
+   "code": "LED102",
+   "section": "",
+   "title": "Principles of Language Learning and Teaching",
+   "titleJa": "言語教授法原論",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SUGA, Kiyotaka"
+   ],
+   "slots": [
+    "5/M",
+    "6/M",
+    "7/M"
+   ],
+   "room": "H-151",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11214",
+   "code": "LED215",
+   "section": "",
+   "title": "Pronunciation for Language Teaching",
+   "titleJa": "教授用音声学と音韻論",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "QUAY, Suzanne"
+   ],
+   "slots": [
+    "*5/M",
+    "*5/TH"
+   ],
+   "room": "H-107",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11215",
+   "code": "LED231",
+   "section": "",
+   "title": "English Linguistics for Language Teaching",
+   "titleJa": "言語教育のための英語学",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SHIROZA, Saran"
+   ],
+   "slots": [
+    "2/M",
+    "2/W",
+    "2/F"
+   ],
+   "room": "H-275",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11216",
+   "code": "LED235",
+   "section": "",
+   "title": "Teaching Methods in English (Eigo-ka) III",
+   "titleJa": "英語科教育法III",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "FUJII, Akiko"
+   ],
+   "slots": [
+    "*5/W",
+    "*5/F"
+   ],
+   "room": "H-260",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11217",
+   "code": "LED236",
+   "section": "",
+   "title": "Topics in English Grammar for Language Education",
+   "titleJa": "言語教育のための英語文法 I",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SHIROZA, Saran"
+   ],
+   "slots": [
+    "1/M",
+    "1/W",
+    "1/F"
+   ],
+   "room": "H-275",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11218",
+   "code": "LED251",
+   "section": "",
+   "title": "History of the Japanese Language I",
+   "titleJa": "日本語史 I",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "HIRAHARA, Maki"
+   ],
+   "slots": [
+    "5/TU",
+    "6/TU",
+    "7/TU"
+   ],
+   "room": "H-102",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11219",
+   "code": "LED252",
+   "section": "",
+   "title": "Japanese Linguistics for Language Teaching",
+   "titleJa": "言語教育のための日本語学",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "CHUN, Sunyoung"
+   ],
+   "slots": [
+    "2/M",
+    "2/W",
+    "2/F"
+   ],
+   "room": "H-308",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11220",
+   "code": "LED271",
+   "section": "",
+   "title": "Japanese Calligraphy",
+   "titleJa": "書道",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "UCHIYAMA, Yumi"
+   ],
+   "slots": [
+    "1/SA",
+    "2/SA",
+    "3/SA"
+   ],
+   "room": "H-259",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11221",
+   "code": "LED353",
+   "section": "",
+   "title": "Overseas Teaching Practicum in Japanese",
+   "titleJa": "海外日本語教育実習",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "HANDA, Atsuko",
+    "CHUN, Sunyoung"
+   ],
+   "slots": [
+    "4/M"
+   ],
+   "room": "H-107",
+   "mode": "Face to Face",
+   "note": "SUMMER RECESS"
+  },
+  {
+   "id": "11222",
+   "code": "LED361",
+   "section": "",
+   "title": "The Teaching of Japanese as a Foreign Language III",
+   "titleJa": "外国語としての日本語教授法III",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "HANDA, Atsuko"
+   ],
+   "slots": [
+    "1/M",
+    "1/W",
+    "1/F"
+   ],
+   "room": "H-102",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11223",
+   "code": "LAW103",
+   "section": "",
+   "title": "Japanese Constitutional Law",
+   "titleJa": "日本国憲法",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "MATSUDA, Hiromichi"
+   ],
+   "slots": [
+    "3/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-260",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11224",
+   "code": "LAW203",
+   "section": "",
+   "title": "Civil Law I",
+   "titleJa": "民法 I",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KAMIGOCHI, Chikako"
+   ],
+   "slots": [
+    "5/M",
+    "6/M"
+   ],
+   "room": "H-275",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11225",
+   "code": "LAW206",
+   "section": "",
+   "title": "Constitutional Law",
+   "titleJa": "憲法",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "MATSUDA, Hiromichi"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU",
+    "1/TH"
+   ],
+   "room": "H-106A",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11226",
+   "code": "LAW217",
+   "section": "",
+   "title": "Criminal Law I",
+   "titleJa": "刑法 I",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "TOMODA, Hiroyuki"
+   ],
+   "slots": [
+    "5/F",
+    "6/F"
+   ],
+   "room": "H-223",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11227",
+   "code": "LAW225",
+   "section": "",
+   "title": "International Environmental Law",
+   "titleJa": "国際環境法",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "AYCOCK, Brian"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU",
+    "3/TU"
+   ],
+   "room": "H-308",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11228",
+   "code": "LAW226",
+   "section": "",
+   "title": "International Refugee Law",
+   "titleJa": "国際難民法",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "HASHIMOTO, Naoko"
+   ],
+   "slots": [
+    "*5/W",
+    "*5/F"
+   ],
+   "room": "H-101",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11229",
+   "code": "LAW228",
+   "section": "",
+   "title": "Legal Philosophy",
+   "titleJa": "法哲学",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "MIURA, Motoki"
+   ],
+   "slots": [
+    "5/TU",
+    "6/TU",
+    "7/TU"
+   ],
+   "room": "H-173",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11230",
+   "code": "LAW306",
+   "section": "",
+   "title": "International Human Rights Law",
+   "titleJa": "国際人権法",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "ARAKAKI, Osamu"
+   ],
+   "slots": [
+    "1/M",
+    "1/W",
+    "1/F"
+   ],
+   "room": "H-176",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11231",
+   "code": "LAW384",
+   "section": "",
+   "title": "Advanced Studies in Legal Science IV",
+   "titleJa": "法学特別研究 IV",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "HASHIMOTO, Naoko"
+   ],
+   "slots": [
+    "2/M",
+    "2/W",
+    "2/F"
+   ],
+   "room": "H-353",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11232",
+   "code": "LNG102",
+   "section": "",
+   "title": "Introduction to Linguistics II",
+   "titleJa": "言語学入門 II",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "LEE, Seunghun"
+   ],
+   "slots": [
+    "3/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-324",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11233",
+   "code": "LNG222",
+   "section": "",
+   "title": "Syntax",
+   "titleJa": "統語論",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "ONO, Hajime"
+   ],
+   "slots": [
+    "*4/M",
+    "*4/TH"
+   ],
+   "room": "H-351",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11234",
+   "code": "LNG223",
+   "section": "",
+   "title": "Experimental Linguistics",
+   "titleJa": "実験言語学",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "ONO, Hajime"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU"
+   ],
+   "room": "H-274",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11235",
+   "code": "LNG391",
+   "section": "",
+   "title": "Topics in Linguistics II",
+   "titleJa": "言語学特別研究 II",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "LEE, Seunghun"
+   ],
+   "slots": [
+    "*5/W",
+    "*5/F"
+   ],
+   "room": "T-112",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11236",
+   "code": "LNG392",
+   "section": "",
+   "title": "Advanced Studies in Linguistics I",
+   "titleJa": "言語学上級セミナー I",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KUBOZONO, Haruo"
+   ],
+   "slots": [
+    "5/M",
+    "6/M"
+   ],
+   "room": "H-354",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11237",
+   "code": "LIT102",
+   "section": "",
+   "title": "Greek Language I",
+   "titleJa": "ギリシア語 I",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SANO, Yoshinori"
+   ],
+   "slots": [
+    "2/M",
+    "2/W",
+    "2/F"
+   ],
+   "room": "H-305",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11238",
+   "code": "LIT104",
+   "section": "",
+   "title": "History of American Literature I",
+   "titleJa": "アメリカ文学史 I",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "RAVENSCROFT, Claire"
+   ],
+   "slots": [
+    "3/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-152",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11239",
+   "code": "LIT115",
+   "section": "",
+   "title": "Latin Language I",
+   "titleJa": "ラテン語 I",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "TOMOI, Taro"
+   ],
+   "slots": [
+    "5/TU",
+    "6/TU"
+   ],
+   "room": "H-223",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11240",
+   "code": "LIT214",
+   "section": "",
+   "title": "Classical Literature IV",
+   "titleJa": "西洋古典文学 IV",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "TAKI, Akitsugu"
+   ],
+   "slots": [
+    "5/TH",
+    "6/TH"
+   ],
+   "room": "H-152",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11241",
+   "code": "LIT216",
+   "section": "",
+   "title": "Readings in Greek II",
+   "titleJa": "ギリシア語講読 II",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "SANO, Yoshinori"
+   ],
+   "slots": [
+    "4/M",
+    "4/TH"
+   ],
+   "room": "H-355",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11242",
+   "code": "LIT223",
+   "section": "",
+   "title": "Contemporary English Literature II",
+   "titleJa": "現代英文学 II",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SIMONS, Christopher E. J."
+   ],
+   "slots": [
+    "*5/W",
+    "*5/F"
+   ],
+   "room": "H-353",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11243",
+   "code": "LIT225",
+   "section": "",
+   "title": "Renaissance English Literature",
+   "titleJa": "ルネサンス英文学",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "MATSUDA, Takami"
+   ],
+   "slots": [
+    "5/F",
+    "6/F"
+   ],
+   "room": "H-124",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11244",
+   "code": "LIT241",
+   "section": "",
+   "title": "French Poetry I",
+   "titleJa": "フランス詩Ｉ",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "HAMANAGA, Kazuki"
+   ],
+   "slots": [
+    "5/TU",
+    "6/TU",
+    "7/TU"
+   ],
+   "room": "H-373",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11245",
+   "code": "LIT261",
+   "section": "",
+   "title": "Classical Japanese Literature I",
+   "titleJa": "古代日本文学 I",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SONOYAMA, Senri"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU",
+    "1/TH"
+   ],
+   "room": "H-324",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11246",
+   "code": "LIT263",
+   "section": "",
+   "title": "Medieval Japanese Literature",
+   "titleJa": "中世日本文学",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "WATANABE, Mariko"
+   ],
+   "slots": [
+    "5/F",
+    "6/F",
+    "7/F"
+   ],
+   "room": "H-102",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11247",
+   "code": "LIT265",
+   "section": "",
+   "title": "Modern Japanese Literature I",
+   "titleJa": "近・現代日本文学 I",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "YASUHARA, Makoto"
+   ],
+   "slots": [
+    "2/M",
+    "2/W",
+    "2/F"
+   ],
+   "room": "H-205",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11248",
+   "code": "LIT272",
+   "section": "",
+   "title": "World Literature II",
+   "titleJa": "世界の文学 II",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "MYOJO, Kiyoko"
+   ],
+   "slots": [
+    "5/M",
+    "6/M",
+    "7/M"
+   ],
+   "room": "H-306",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11249",
+   "code": "LIT374",
+   "section": "",
+   "title": "Advanced Studies in Queer Theory",
+   "titleJa": "クイア理論における先進的研究",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "AMMOUR-MAYEUR, Olivier"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU",
+    "1/TH"
+   ],
+   "room": "T-343",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11250",
+   "code": "MTH102",
+   "section": "",
+   "title": "Introduction to Mathematics",
+   "titleJa": "数学入門",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "MATSUMURA, Tomoo"
+   ],
+   "slots": [
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-303",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11251",
+   "code": "MTH211",
+   "section": "A",
+   "title": "Calculus II",
+   "titleJa": "微分積分学Ⅱ",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "YAMAZAKI, Mitsuru"
+   ],
+   "slots": [
+    "5/M",
+    "6/M",
+    "7/M"
+   ],
+   "room": "H-301",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11252",
+   "code": "MTH211",
+   "section": "B",
+   "title": "Calculus II",
+   "titleJa": "微分積分学Ⅱ",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "HITZER, Eckhard"
+   ],
+   "slots": [
+    "5/W",
+    "5/F",
+    "6/F"
+   ],
+   "room": "H-259",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11253",
+   "code": "MTH232",
+   "section": "",
+   "title": "Basic Concepts in Mathematics I (Sets and Algebraic Structures)",
+   "titleJa": "数学通論 I（集合と代数系）",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "SHIMIZU, Yuji"
+   ],
+   "slots": [
+    "5/W",
+    "6/W",
+    "7/W"
+   ],
+   "room": "H-301",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11254",
+   "code": "MTH233",
+   "section": "",
+   "title": "Linear Algebra II",
+   "titleJa": "線形代数学 II",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "TSUCHIYA, Akiyoshi"
+   ],
+   "slots": [
+    "5/TH",
+    "6/TH",
+    "7/TH"
+   ],
+   "room": "H-301",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11255",
+   "code": "MTH311",
+   "section": "",
+   "title": "Analysis I",
+   "titleJa": "解析学 I",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "NAKAISHI, Kentaro"
+   ],
+   "slots": [
+    "5/TU",
+    "6/TU",
+    "7/TU"
+   ],
+   "room": "H-301",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11256",
+   "code": "MTH331",
+   "section": "",
+   "title": "Algebra I",
+   "titleJa": "代数学 I",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "OKAMURA, Fumiya",
+    "MATSUMURA, Tomoo"
+   ],
+   "slots": [
+    "5/M",
+    "6/M",
+    "7/M"
+   ],
+   "room": "H-302",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11257",
+   "code": "MTH351",
+   "section": "",
+   "title": "Geometry I",
+   "titleJa": "幾何学 I",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "MATSUMURA, Tomoo",
+    "OKAMOTO, Yukihiro"
+   ],
+   "slots": [
+    "5/W",
+    "6/W",
+    "7/W"
+   ],
+   "room": "H-302",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11258",
+   "code": "MTH382",
+   "section": "A",
+   "title": "Advanced Seminar in Mathematics I",
+   "titleJa": "数学特別演習 I",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "YAMAZAKI, Mitsuru"
+   ],
+   "slots": [
+    "1/SA",
+    "2/SA"
+   ],
+   "room": "T-112",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11259",
+   "code": "MTH382",
+   "section": "B",
+   "title": "Advanced Seminar in Mathematics I",
+   "titleJa": "数学特別演習 I",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "MATSUMURA, Tomoo"
+   ],
+   "slots": [
+    "6/SA",
+    "7/SA"
+   ],
+   "room": "H-107",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11260",
+   "code": "MTH382",
+   "section": "C",
+   "title": "Advanced Seminar in Mathematics I",
+   "titleJa": "数学特別演習 I",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "DOU, Xiaoling"
+   ],
+   "slots": [
+    "6/SA",
+    "7/SA"
+   ],
+   "room": "H-108",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11261",
+   "code": "MTH385",
+   "section": "A",
+   "title": "Senior Seminar in Mathematics I",
+   "titleJa": "数学四年次セミナー I",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "MATSUMURA, Tomoo"
+   ],
+   "slots": [
+    "2/SA",
+    "3/SA"
+   ],
+   "room": "T-113",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11262",
+   "code": "MTH385",
+   "section": "B",
+   "title": "Senior Seminar in Mathematics I",
+   "titleJa": "数学四年次セミナー I",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "DOU, Xiaoling"
+   ],
+   "slots": [
+    "2/SA",
+    "3/SA"
+   ],
+   "room": "T-249",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11263",
+   "code": "MCC105",
+   "section": "",
+   "title": "Theories of Human Communication",
+   "titleJa": "ヒューマン・コミュニケーション原論",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "AONUMA, Satoru"
+   ],
+   "slots": [
+    "3/M",
+    "3/W",
+    "3/F"
+   ],
+   "room": "T-171",
+   "mode": "Online",
+   "note": ""
+  },
+  {
+   "id": "11264",
+   "code": "MCC108",
+   "section": "",
+   "title": "Introduction to Translation",
+   "titleJa": "翻訳入門",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "GARZA, James Michael"
+   ],
+   "slots": [
+    "*4/W",
+    "*4/F"
+   ],
+   "room": "T-171",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11265",
+   "code": "MCC235",
+   "section": "",
+   "title": "Media Interpreting",
+   "titleJa": "メディア通訳",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "TAMURA, Tomoko"
+   ],
+   "slots": [
+    "*4/M",
+    "*4/TH"
+   ],
+   "room": "I-103",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11266",
+   "code": "MCC236",
+   "section": "",
+   "title": "Translation at Work",
+   "titleJa": "創造する翻訳",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "HE, Beibei"
+   ],
+   "slots": [
+    "1/SA",
+    "2/SA",
+    "3/SA"
+   ],
+   "room": "H-157",
+   "mode": "Online",
+   "note": ""
+  },
+  {
+   "id": "11267",
+   "code": "MCC238",
+   "section": "",
+   "title": "Translation in Society",
+   "titleJa": "社会と翻訳",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "GARZA, James Michael"
+   ],
+   "slots": [
+    "2/M",
+    "2/W",
+    "2/F"
+   ],
+   "room": "T-229",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11268",
+   "code": "MCC253",
+   "section": "",
+   "title": "Cultural Studies II",
+   "titleJa": "カルチュラル・スタディーズII",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "TAKAHARA, Taichi"
+   ],
+   "slots": [
+    "5/TU",
+    "6/TU",
+    "7/TU"
+   ],
+   "room": "H-274",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11269",
+   "code": "MCC256",
+   "section": "",
+   "title": "Introduction to Media Studies",
+   "titleJa": "メディア研究入門",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "FUJITANI, Takeshi"
+   ],
+   "slots": [
+    "*5/W",
+    "*5/F"
+   ],
+   "room": "T-171",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11270",
+   "code": "MCC257",
+   "section": "",
+   "title": "Media and Multicultural Society",
+   "titleJa": "メディアと多文化社会",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "TSE, Yu-Kei"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU"
+   ],
+   "room": "T-229",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11271",
+   "code": "MCC273",
+   "section": "",
+   "title": "Intercultural Communication",
+   "titleJa": "異文化コミュニケーション",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "HONG, Seung Min"
+   ],
+   "slots": [
+    "*5/M",
+    "*5/TH"
+   ],
+   "room": "H-305",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11272",
+   "code": "MCC331",
+   "section": "",
+   "title": "Advanced Interpreting Practice",
+   "titleJa": "実践通訳上級",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "TAMURA, Tomoko"
+   ],
+   "slots": [
+    "*5/M",
+    "*5/TH"
+   ],
+   "room": "I-103",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11273",
+   "code": "MCC372",
+   "section": "",
+   "title": "Humanistic Approaches to Communication",
+   "titleJa": "コミュニケーション学の人文学的アプローチ",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "AONUMA, Satoru"
+   ],
+   "slots": [
+    "*4/M",
+    "*4/TH"
+   ],
+   "room": "H-123",
+   "mode": "Online",
+   "note": ""
+  },
+  {
+   "id": "11274",
+   "code": "MCC384",
+   "section": "",
+   "title": "Advanced Studies in Media Studies",
+   "titleJa": "メディア論特別研究",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "TSE, Yu-Kei"
+   ],
+   "slots": [
+    "*4/M",
+    "*4/TH"
+   ],
+   "room": "T-229",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11275",
+   "code": "MUS104",
+   "section": "",
+   "title": "Music in the European Tradition I",
+   "titleJa": "西洋の音楽 I",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "TAGAWA, Mayu"
+   ],
+   "slots": [
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-401",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11276",
+   "code": "MUS105",
+   "section": "",
+   "title": "Basic Theory of Music I",
+   "titleJa": "基礎音楽理論 I",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "TAMURA, Harumi"
+   ],
+   "slots": [
+    "5/M",
+    "6/M"
+   ],
+   "room": "H-401",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11277",
+   "code": "MUS212",
+   "section": "",
+   "title": "Music of Modern Japan",
+   "titleJa": "近現代日本の音楽",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "GILLAN, Matthew A."
+   ],
+   "slots": [
+    "*4/M",
+    "*4/TH"
+   ],
+   "room": "H-401",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11278",
+   "code": "MUS213",
+   "section": "",
+   "title": "Contemporary Media and Music",
+   "titleJa": "現代メディアと音楽",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "CHOKI, Seiji"
+   ],
+   "slots": [
+    "5/W",
+    "6/W"
+   ],
+   "room": "H-125",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11279",
+   "code": "MUS214",
+   "section": "",
+   "title": "Studies in Music Performance I",
+   "titleJa": "音楽演奏研究 I",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "HATANO, Mutsumi"
+   ],
+   "slots": [
+    "5/W",
+    "6/W"
+   ],
+   "room": "H-401",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11280",
+   "code": "MUS381",
+   "section": "",
+   "title": "Music Fieldwork Theory and Practice",
+   "titleJa": "音楽フィールドワーク：理論と実践",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "GILLAN, Matthew A."
+   ],
+   "slots": [
+    "*5/M",
+    "*5/TH"
+   ],
+   "room": "H-375",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11281",
+   "code": "PCS201",
+   "section": "",
+   "title": "Peace and Human Rights",
+   "titleJa": "平和と人権",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "AKIYAMA, Hajime"
+   ],
+   "slots": [
+    "5/M",
+    "6/M"
+   ],
+   "room": "H-173",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11282",
+   "code": "PHR106",
+   "section": "",
+   "title": "Introduction to Philosophy",
+   "titleJa": "哲学概論",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "ALBERG, Jeremiah L."
+   ],
+   "slots": [
+    "3/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-223",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11283",
+   "code": "PHR107",
+   "section": "",
+   "title": "Introduction to Religious Studies",
+   "titleJa": "宗教学概論",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "NAMIKI, Eiko"
+   ],
+   "slots": [
+    "2/M",
+    "2/W",
+    "2/F"
+   ],
+   "room": "H-224",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11284",
+   "code": "PHR115",
+   "section": "",
+   "title": "Logic",
+   "titleJa": "論理学",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "YOTSU, Masahide"
+   ],
+   "slots": [
+    "5/TH",
+    "6/TH"
+   ],
+   "room": "H-173",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11285",
+   "code": "PHR223",
+   "section": "",
+   "title": "History of Ancient and Medieval Philosophy",
+   "titleJa": "古代・中世哲学史",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SANO, Yoshinori"
+   ],
+   "slots": [
+    "1/M",
+    "1/W",
+    "1/F"
+   ],
+   "room": "H-305",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11286",
+   "code": "PHR226",
+   "section": "",
+   "title": "Old Testament Hebrew",
+   "titleJa": "旧約ヘブライ語",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "RO, Johannes Unsok"
+   ],
+   "slots": [
+    "*5/M",
+    "*5/TH"
+   ],
+   "room": "H-176",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11287",
+   "code": "PHR232",
+   "section": "",
+   "title": "Survey of the New Testament",
+   "titleJa": "新約聖書学概観",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "YAKIYAMA, Mariko"
+   ],
+   "slots": [
+    "*5/W",
+    "*5/F"
+   ],
+   "room": "T-113",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11288",
+   "code": "PHR235",
+   "section": "",
+   "title": "History of Islam",
+   "titleJa": "イスラム教史",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "ESKILDSEN, Stephen Edward"
+   ],
+   "slots": [
+    "*5/W",
+    "*5/F"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11289",
+   "code": "PHR238",
+   "section": "",
+   "title": "Interpretations and Ethics in the New Testament",
+   "titleJa": "新約聖書の解釈と倫理",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "YAKIYAMA, Mariko"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU",
+    "1/TH"
+   ],
+   "room": "H-205",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11290",
+   "code": "PHR245",
+   "section": "",
+   "title": "Christian Theology",
+   "titleJa": "キリスト教神学",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "MCGLOTHLIN, Thomas D."
+   ],
+   "slots": [
+    "2/M",
+    "2/W",
+    "2/F"
+   ],
+   "room": "T-250",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11291",
+   "code": "PHR384",
+   "section": "",
+   "title": "Seminar in Contemporary Philosophy",
+   "titleJa": "現代哲学史研究",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "TAMURA, Miki"
+   ],
+   "slots": [
+    "2/M",
+    "2/W",
+    "2/F"
+   ],
+   "room": "H-274",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11292",
+   "code": "PHR385",
+   "section": "",
+   "title": "Seminar in Systematic Theology",
+   "titleJa": "組織神学研究",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "MCGLOTHLIN, Thomas D."
+   ],
+   "slots": [
+    "*4/M",
+    "*4/TH"
+   ],
+   "room": "H-104A",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11293",
+   "code": "PHY105",
+   "section": "",
+   "title": "Foundation of Physics Laboratory",
+   "titleJa": "基礎物理学実験",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "OKANO, Ken",
+    "KAKINUMA, Toru"
+   ],
+   "slots": [
+    "5/TH",
+    "6/TH",
+    "7/TH"
+   ],
+   "room": "T-166",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11294",
+   "code": "PHY106",
+   "section": "",
+   "title": "Hot Topics in Physics",
+   "titleJa": "最先端の物理学",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "HITZER, Eckhard",
+    "YAMAZAKI, Rekishu",
+    "SHINDOU, Tetsuo",
+    "OKANO, Ken",
+    "ISHIGAKI, Miho"
+   ],
+   "slots": [
+    "3/W",
+    "3/F"
+   ],
+   "room": "H-102",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11295",
+   "code": "PHY107",
+   "section": "",
+   "title": "Introduction to Crafting",
+   "titleJa": "モノづくり入門",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "YAMAZAKI, Rekishu",
+    "KABURAGI, Takashi",
+    "OHTA, Keiji",
+    "KAMATA, Masahiro"
+   ],
+   "slots": [
+    "5/F",
+    "6/F",
+    "7/F"
+   ],
+   "room": "T-110",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11296",
+   "code": "PHY201",
+   "section": "",
+   "title": "Mathematics for Natural Scientists",
+   "titleJa": "自然科学のための数学",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "HITZER, Eckhard"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU"
+   ],
+   "room": "H-302",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11297",
+   "code": "PHY211",
+   "section": "",
+   "title": "Laboratory in Optics",
+   "titleJa": "光学実験",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KAMATA, Masahiro"
+   ],
+   "slots": [
+    "5/M",
+    "6/M",
+    "7/M"
+   ],
+   "room": "T-166",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11298",
+   "code": "PHY221",
+   "section": "",
+   "title": "Electricity and Magnetism",
+   "titleJa": "電磁気学",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "YOKOJIMA, Satoshi",
+    "SHINDOU, Tetsuo"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "T-249",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11299",
+   "code": "PHY231",
+   "section": "",
+   "title": "Modern Physics",
+   "titleJa": "現代物理学",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "TEZUKA, Ayako"
+   ],
+   "slots": [
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "T-113",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11300",
+   "code": "PHY381",
+   "section": "",
+   "title": "Analytical Mechanics and Relativity",
+   "titleJa": "解析力学と相対性理論",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KOTANI, Taro"
+   ],
+   "slots": [
+    "5/F",
+    "6/F"
+   ],
+   "room": "T-249",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11301",
+   "code": "PHY385",
+   "section": "A",
+   "title": "Special Studies in Physics A",
+   "titleJa": "物理学特論 A",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "OKANO, Ken"
+   ],
+   "slots": [
+    "6/SA",
+    "7/SA"
+   ],
+   "room": "H-123",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11302",
+   "code": "PHY385",
+   "section": "B",
+   "title": "Special Studies in Physics A",
+   "titleJa": "物理学特論 A",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "SHINDOU, Tetsuo"
+   ],
+   "slots": [
+    "6/SA",
+    "7/SA"
+   ],
+   "room": "H-124",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11303",
+   "code": "POL101",
+   "section": "",
+   "title": "Introduction to Political Methodology",
+   "titleJa": "政治学方法論入門",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "COLLET, Christian"
+   ],
+   "slots": [
+    "3/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-155",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11304",
+   "code": "POL103",
+   "section": "",
+   "title": "Introduction to Political Science",
+   "titleJa": "政治学概論",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "KOO, Yoojin"
+   ],
+   "slots": [
+    "*4/M",
+    "*4/TH"
+   ],
+   "room": "T-270",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11305",
+   "code": "POL211",
+   "section": "",
+   "title": "History of Western Political Thought I",
+   "titleJa": "西欧政治思想史 I",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KONDO, Kazutaka"
+   ],
+   "slots": [
+    "5/TU",
+    "6/TU"
+   ],
+   "room": "H-205",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11306",
+   "code": "POL216",
+   "section": "",
+   "title": "History of Japanese Political Thought",
+   "titleJa": "日本政治思想史",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "OKUBO, Takeharu"
+   ],
+   "slots": [
+    "5/M",
+    "6/M"
+   ],
+   "room": "H-258",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11307",
+   "code": "POL236",
+   "section": "",
+   "title": "Public Opinion",
+   "titleJa": "世論研究",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "COLLET, Christian"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU",
+    "1/TH"
+   ],
+   "room": "H-260",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11308",
+   "code": "POL331",
+   "section": "",
+   "title": "Global Justice",
+   "titleJa": "グローバル社会正義論",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "OSHIMURA, Takashi"
+   ],
+   "slots": [
+    "5/W",
+    "6/W"
+   ],
+   "room": "H-274",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11309",
+   "code": "POL383",
+   "section": "",
+   "title": "Advanced Studies in Political Science III",
+   "titleJa": "政治学特別研究 III",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "TAKAMATSU, Kana"
+   ],
+   "slots": [
+    "*5/W",
+    "*5/F"
+   ],
+   "room": "T-343",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11310",
+   "code": "PSY101",
+   "section": "",
+   "title": "Educational Psychology",
+   "titleJa": "教育心理学",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "HAGIWARA, Chiaki"
+   ],
+   "slots": [
+    "5/TH",
+    "6/TH"
+   ],
+   "room": "T-229",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11311",
+   "code": "PSY103",
+   "section": "",
+   "title": "Introduction to Contemporary Psychology",
+   "titleJa": "現代心理学入門",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "NAOI, Nozomi",
+    "NISHIMURA, Kaoru"
+   ],
+   "slots": [
+    "3/M",
+    "3/W",
+    "3/F"
+   ],
+   "room": "T-229",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11312",
+   "code": "PSY221",
+   "section": "",
+   "title": "Experimental Research Method in Psychology",
+   "titleJa": "心理学実験",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "NAOI, Nozomi"
+   ],
+   "slots": [
+    "*4/M",
+    "*4/TH"
+   ],
+   "room": "I-212",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11313",
+   "code": "PSY261",
+   "section": "",
+   "title": "Psychology of Cultural and Human Diversity",
+   "titleJa": "文化と心理学",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "KAVANAGH, Christopher Michael"
+   ],
+   "slots": [
+    "5/M",
+    "6/M",
+    "7/M"
+   ],
+   "room": "T-229",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11314",
+   "code": "PSY262",
+   "section": "",
+   "title": "Social Psychology",
+   "titleJa": "社会心理学",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "MIYAKAWA, Erika"
+   ],
+   "slots": [
+    "2/M",
+    "2/W",
+    "2/F"
+   ],
+   "room": "",
+   "mode": "",
+   "note": ""
+  },
+  {
+   "id": "11315",
+   "code": "PSY271",
+   "section": "",
+   "title": "Clinical Psychology",
+   "titleJa": "臨床心理学",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "NISHIMURA, Kaoru"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU",
+    "1/TH"
+   ],
+   "room": "H-323",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11316",
+   "code": "PSY273",
+   "section": "",
+   "title": "Mental Health",
+   "titleJa": "精神保健",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "CHAN, Christian"
+   ],
+   "slots": [
+    "2/M",
+    "2/W",
+    "2/F"
+   ],
+   "room": "T-270",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11317",
+   "code": "PSY321",
+   "section": "",
+   "title": "Multivariate Statistics in Psychology",
+   "titleJa": "多変量解析",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "CHAN, Christian"
+   ],
+   "slots": [
+    "5/W",
+    "6/W"
+   ],
+   "room": "H-173",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11318",
+   "code": "PSY342",
+   "section": "",
+   "title": "Studies in Psychology of Language",
+   "titleJa": "言語心理学研究",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "SUDO, Mioko"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU"
+   ],
+   "room": "H-305",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11319",
+   "code": "PPL101",
+   "section": "",
+   "title": "Introduction to Policy Analysis",
+   "titleJa": "政策分析入門",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "PORTEUX, J. Nathaniel"
+   ],
+   "slots": [
+    "3/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-275",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11320",
+   "code": "PPL203",
+   "section": "",
+   "title": "Comparative Political Institutions",
+   "titleJa": "比較政治制度論",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "PORTEUX, J. Nathaniel"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU",
+    "1/TH"
+   ],
+   "room": "H-102",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11321",
+   "code": "PPL206",
+   "section": "",
+   "title": "Regionalism in East Asia",
+   "titleJa": "東アジアの地域主義",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "NAGY, Stephen R."
+   ],
+   "slots": [
+    "3/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11322",
+   "code": "SOC102",
+   "section": "B",
+   "title": "Principles of Sociology",
+   "titleJa": "社会学原論",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "KIM, Allen"
+   ],
+   "slots": [
+    "3/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-173",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11323",
+   "code": "SOC102",
+   "section": "A",
+   "title": "Principles of Sociology",
+   "titleJa": "社会学原論",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "NAKANO, Yuichi"
+   ],
+   "slots": [
+    "5/TH",
+    "6/TH",
+    "7/TH"
+   ],
+   "room": "T-171",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11324",
+   "code": "SOC103",
+   "section": "",
+   "title": "Approaches to Sociological Research",
+   "titleJa": "社会学的研究へのアプローチ",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "NA, Ildeung"
+   ],
+   "slots": [
+    "3/TU",
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-102",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11325",
+   "code": "SOC205",
+   "section": "",
+   "title": "Introduction to Japanese Society",
+   "titleJa": "日本社会入門",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "MOROI, Yuichi"
+   ],
+   "slots": [
+    "*4/M",
+    "*4/TH"
+   ],
+   "room": "H-274",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11326",
+   "code": "SOC211",
+   "section": "A",
+   "title": "Sociology of the Family",
+   "titleJa": "家族社会学",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "KIM, Allen"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU",
+    "1/TH"
+   ],
+   "room": "H-173",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11327",
+   "code": "SOC211",
+   "section": "B",
+   "title": "Sociology of the Family",
+   "titleJa": "家族社会学",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "KUBOTA, Hiroyuki"
+   ],
+   "slots": [
+    "5/W",
+    "6/W",
+    "7/W"
+   ],
+   "room": "H-205",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11328",
+   "code": "SOC212",
+   "section": "",
+   "title": "Urban Sociology",
+   "titleJa": "都市社会学",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "NAKANO, Yuichi"
+   ],
+   "slots": [
+    "5/W",
+    "6/W",
+    "7/W"
+   ],
+   "room": "T-270",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11329",
+   "code": "SOC302",
+   "section": "",
+   "title": "Qualitative Analysis in Sociology I",
+   "titleJa": "質的社会学分析 I",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "YAMAGUCHI, Tomiko"
+   ],
+   "slots": [
+    "*4/M",
+    "*4/TH"
+   ],
+   "room": "H-125",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11330",
+   "code": "SOC304",
+   "section": "",
+   "title": "Quantitative Analysis in Sociology I",
+   "titleJa": "計量社会学分析 I",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "NA, Ildeung"
+   ],
+   "slots": [
+    "*5/M",
+    "*5/TH"
+   ],
+   "room": "I-206",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11331",
+   "code": "SOC309",
+   "section": "",
+   "title": "Sociology of Science and Technology",
+   "titleJa": "科学技術社会学",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "YAMAGUCHI, Tomiko"
+   ],
+   "slots": [
+    "*5/M",
+    "*5/TH"
+   ],
+   "room": "H-125",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11332",
+   "code": "ISC221",
+   "section": "",
+   "title": "Algorithms and Data Structures",
+   "titleJa": "アルゴリズムとデータ構造",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "ANDO, Kenichiro"
+   ],
+   "slots": [
+    "5/TU",
+    "6/TU",
+    "7/TU"
+   ],
+   "room": "I-206",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11333",
+   "code": "HST331",
+   "section": "",
+   "title": "Advanced Studies in Asian Social History",
+   "titleJa": "アジア社会史特別研究",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "TAKANO, Minoru"
+   ],
+   "slots": [
+    "*5/W",
+    "*5/F"
+   ],
+   "room": "H-308",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11334",
+   "code": "HST265",
+   "section": "",
+   "title": "Japan in Asia",
+   "titleJa": "アジアのなかの日本",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "TAKANO, Minoru"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU"
+   ],
+   "room": "H-275",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11335",
+   "code": "POL215",
+   "section": "",
+   "title": "Political Theory",
+   "titleJa": "政治理論",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "OBA, Dai"
+   ],
+   "slots": [
+    "5/W",
+    "6/W",
+    "7/W"
+   ],
+   "room": "H-276",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11336",
+   "code": "PCS101",
+   "section": "",
+   "title": "Peace Studies I",
+   "titleJa": "平和研究 I",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SASAKI, Moe"
+   ],
+   "slots": [
+    "5/TH",
+    "6/TH",
+    "7/TH"
+   ],
+   "room": "H-151",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "11337",
+   "code": "PHR382",
+   "section": "",
+   "title": "Seminar in Eastern Thought",
+   "titleJa": "東洋思想研究",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "ESKILDSEN, Stephen Edward"
+   ],
+   "slots": [
+    "*5/W",
+    "*5/F"
+   ],
+   "room": "H-275",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12001",
+   "code": "QAMT000",
+   "section": "",
+   "title": "Master Thesis",
+   "titleJa": "修士論文",
+   "lang": "",
+   "credits": 0,
+   "creditsCounted": true,
+   "creditsText": "0",
+   "instructors": [
+    "STAFF"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "",
+   "note": ""
+  },
+  {
+   "id": "12002",
+   "code": "QALL402",
+   "section": "",
+   "title": "Field Research and Professional Learning",
+   "titleJa": "現場実習による専門学習",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "BROWN, Bernardo Enrique",
+    "WANG, Mu-Yun"
+   ],
+   "slots": [
+    "4/M",
+    "5/M"
+   ],
+   "room": "I-161",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12003",
+   "code": "QALL407",
+   "section": "",
+   "title": "Academic English (S)",
+   "titleJa": "アカデミック・イングリッシュ(S)",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "EDWARDS, Susan"
+   ],
+   "slots": [
+    "3/M",
+    "3/W"
+   ],
+   "room": "H-252",
+   "mode": "Face to Face",
+   "note": "(Enroll 10) Those who are selected by ELA Office and GSG can take this course."
+  },
+  {
+   "id": "12004",
+   "code": "QALL410",
+   "section": "",
+   "title": "Academic English for Research(S)",
+   "titleJa": "研究のためのアカデミック・イングリッシュ(S)",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "COUSINS, Emily Y."
+   ],
+   "slots": [
+    "3/M",
+    "3/W"
+   ],
+   "room": "H-253",
+   "mode": "Face to Face",
+   "note": "(Enroll 10) Those who are selected by ELA Office and GSG can take this course."
+  },
+  {
+   "id": "12005",
+   "code": "QALL411",
+   "section": "",
+   "title": "Academic Writing (S)",
+   "titleJa": "アカデミック・ライティング(S)",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "FUKAO, Akiko"
+   ],
+   "slots": [
+    "5/W",
+    "6/W",
+    "7/W"
+   ],
+   "room": "H-106A",
+   "mode": "Face to Face",
+   "note": "(Enroll 8) Those who are selected by GSG can take this course. Sign up in the prescribed way by 15:00, April 16, 2026."
+  },
+  {
+   "id": "12101",
+   "code": "QEFD404",
+   "section": "",
+   "title": "General Linguistics",
+   "titleJa": "一般言語学",
+   "lang": "J",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SHINAGAWA, Daisuke"
+   ],
+   "slots": [
+    "5/TU",
+    "6/TU",
+    "7/TU"
+   ],
+   "room": "H-375",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12102",
+   "code": "QEFD414",
+   "section": "",
+   "title": "Special Study in School Clinical Psychology",
+   "titleJa": "学校臨床心理学特論",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "NISHIMURA, Kaoru"
+   ],
+   "slots": [
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-276",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12103",
+   "code": "QEFD418",
+   "section": "",
+   "title": "Research Methods in Education I",
+   "titleJa": "教育研究法 I",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "HOWARD, Craig Dennis"
+   ],
+   "slots": [
+    "3/M",
+    "3/W",
+    "3/F"
+   ],
+   "room": "H-204",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12104",
+   "code": "QEFD419",
+   "section": "",
+   "title": "Research Methods in Education II",
+   "titleJa": "教育研究法 II",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "NISHIMURA, Mikiko"
+   ],
+   "slots": [
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "I-212",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12105",
+   "code": "QEFD423",
+   "section": "",
+   "title": "Seminar in Cognitive Psychology",
+   "titleJa": "認知心理学セミナー",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "SUDO, Mioko"
+   ],
+   "slots": [
+    "3/M",
+    "3/W",
+    "3/F"
+   ],
+   "room": "H-206",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12106",
+   "code": "QEFD424",
+   "section": "",
+   "title": "Introduction to IB Programmes",
+   "titleJa": "国際バカロレア教育入門",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KOMATSU, Maki"
+   ],
+   "slots": [
+    "1/TU",
+    "2/TU"
+   ],
+   "room": "T-112",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12107",
+   "code": "QEED501",
+   "section": "",
+   "title": "Analysis of Japanese Educational History in the Context the Nation's Development",
+   "titleJa": "日本教育史の開発学的分析",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KAYASHIMA, Nobuko"
+   ],
+   "slots": [
+    "5/TU",
+    "6/TU"
+   ],
+   "room": "H-103",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12108",
+   "code": "QEED502",
+   "section": "",
+   "title": "Christianity and Educational Development (Seminar)",
+   "titleJa": "キリスト教と教育発展（演習）",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "OKAWA, Hiroshi"
+   ],
+   "slots": [
+    "5/F",
+    "6/F"
+   ],
+   "room": "T-250",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12109",
+   "code": "QEED526",
+   "section": "",
+   "title": "Seminar in Philosophy of IB Education: MYP",
+   "titleJa": "IB教育哲学演習：MYP",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KOMATSU, Maki"
+   ],
+   "slots": [
+    "1/W",
+    "1/F"
+   ],
+   "room": "H-104A",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12110",
+   "code": "QEED527",
+   "section": "",
+   "title": "Seminar in Philosophy of IB Education: DP",
+   "titleJa": "IB教育哲学演習：DP",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KOMATSU, Maki"
+   ],
+   "slots": [
+    "2/W",
+    "2/F"
+   ],
+   "room": "H-104A",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12111",
+   "code": "QEED528",
+   "section": "",
+   "title": "Teaching Practicum in IB World School",
+   "titleJa": "IB認定校での教育実習",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "FUJII, Akiko",
+    "KOMATSU, Maki"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12112",
+   "code": "QEPS502",
+   "section": "",
+   "title": "Directed Research Seminar in Psychology I",
+   "titleJa": "心理学特別研究 I",
+   "lang": "J",
+   "credits": 1,
+   "creditsCounted": true,
+   "creditsText": "1",
+   "instructors": [
+    "NAOI, Nozomi",
+    "NISHIMURA, Kaoru"
+   ],
+   "slots": [
+    "5/M",
+    "6/M"
+   ],
+   "room": "H-108",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12113",
+   "code": "QEPS509",
+   "section": "",
+   "title": "Psychology of Language",
+   "titleJa": "言語心理学",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "MORISHIMA, Yasunori"
+   ],
+   "slots": [
+    "2/M",
+    "3/M"
+   ],
+   "room": "H-104A",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12114",
+   "code": "QEPS601",
+   "section": "",
+   "title": "Directed Research Seminar in Psychology III",
+   "titleJa": "心理学特別研究 III",
+   "lang": "E",
+   "credits": 1,
+   "creditsCounted": true,
+   "creditsText": "1",
+   "instructors": [
+    "CHAN, Christian",
+    "SUDO, Mioko"
+   ],
+   "slots": [
+    "5/M",
+    "6/M"
+   ],
+   "room": "H-276",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12115",
+   "code": "QELE502",
+   "section": "",
+   "title": "English Linguistics",
+   "titleJa": "英語学",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "MIZUTA, Yoko"
+   ],
+   "slots": [
+    "5/TH",
+    "6/TH",
+    "7/TH"
+   ],
+   "room": "H-201",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12116",
+   "code": "QELE504",
+   "section": "",
+   "title": "Japanese Linguistics",
+   "titleJa": "日本語学",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "ISHIGURO, Kei"
+   ],
+   "slots": [
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-252",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12117",
+   "code": "QELE507",
+   "section": "",
+   "title": "Middle English",
+   "titleJa": "中英語",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "MIURA, Ayumi"
+   ],
+   "slots": [
+    "5/F",
+    "6/F"
+   ],
+   "room": "H-324",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12118",
+   "code": "QEMR601",
+   "section": "",
+   "title": "Research I",
+   "titleJa": "専門研究 I",
+   "lang": "",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "STAFF"
+   ],
+   "slots": [
+    "8/TU",
+    "8/W"
+   ],
+   "room": "",
+   "mode": "",
+   "note": ""
+  },
+  {
+   "id": "12201",
+   "code": "QPFD413",
+   "section": "",
+   "title": "Modern Theory of Business",
+   "titleJa": "現代企業理論",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "INABA, Yushi"
+   ],
+   "slots": [
+    "4/W",
+    "5/W"
+   ],
+   "room": "H-107",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12202",
+   "code": "QPFD437",
+   "section": "",
+   "title": "Refugee and Forced Migration Studies I",
+   "titleJa": "難民・強制移動研究 I",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "OBI, Naoko"
+   ],
+   "slots": [
+    "2/TU",
+    "3/TU"
+   ],
+   "room": "H-303",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12203",
+   "code": "QPPI503",
+   "section": "",
+   "title": "Comparative Politics and Government",
+   "titleJa": "比較政治・行政論",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KOO, Yoojin"
+   ],
+   "slots": [
+    "5/W",
+    "6/W"
+   ],
+   "room": "H-103",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12204",
+   "code": "QPSC503",
+   "section": "",
+   "title": "Politics and Culture",
+   "titleJa": "政治文化論",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "MATSUNAGA, Yasuyuki"
+   ],
+   "slots": [
+    "2/F",
+    "3/F"
+   ],
+   "room": "H-356",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12205",
+   "code": "QPSC504",
+   "section": "",
+   "title": "Social and Cultural Analysis Special Course I",
+   "titleJa": "社会文化分析特講 I",
+   "lang": "E",
+   "credits": 3,
+   "creditsCounted": true,
+   "creditsText": "3",
+   "instructors": [
+    "YOKOYAMA, Shigeki"
+   ],
+   "slots": [
+    "4/TU",
+    "5/TU",
+    "6/TU"
+   ],
+   "room": "H-356",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12206",
+   "code": "QPPE505",
+   "section": "",
+   "title": "International Corporate Finance II",
+   "titleJa": "国際企業財務 II",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KANEKO, Takuya"
+   ],
+   "slots": [
+    "1/W",
+    "2/W"
+   ],
+   "room": "H-356",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12207",
+   "code": "QPPE519",
+   "section": "",
+   "title": "Logistics/Operations Management",
+   "titleJa": "流通・オペレーション管理",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KANAZAWA, Yuichiro"
+   ],
+   "slots": [
+    "5/TU",
+    "6/TU"
+   ],
+   "room": "H-308",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12208",
+   "code": "QPPE604",
+   "section": "",
+   "title": "International Development Policy",
+   "titleJa": "国際開発政策",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KONDO, Masanori"
+   ],
+   "slots": [
+    "5/M",
+    "5/TH"
+   ],
+   "room": "H-103",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12209",
+   "code": "QPPS505",
+   "section": "",
+   "title": "Human Rights I",
+   "titleJa": "人権論 I",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "SATO, Yasunobu"
+   ],
+   "slots": [
+    "5/F",
+    "6/F"
+   ],
+   "room": "H-123",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12210",
+   "code": "QPMR601",
+   "section": "",
+   "title": "Research I",
+   "titleJa": "専門研究 I",
+   "lang": "",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "STAFF"
+   ],
+   "slots": [
+    "8/TU",
+    "8/W"
+   ],
+   "room": "",
+   "mode": "",
+   "note": ""
+  },
+  {
+   "id": "12301",
+   "code": "QCFD406",
+   "section": "",
+   "title": "History of the West",
+   "titleJa": "西洋の歴史",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "TAKESHITA, Kazuaki"
+   ],
+   "slots": [
+    "5/F",
+    "6/F"
+   ],
+   "room": "H-104B",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12302",
+   "code": "QCFD418",
+   "section": "",
+   "title": "Thought of the East I",
+   "titleJa": "東洋の思想 I",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "ESKILDSEN, Stephen Edward"
+   ],
+   "slots": [
+    "5/TH",
+    "6/TH"
+   ],
+   "room": "H-153",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12303",
+   "code": "QCJC505",
+   "section": "",
+   "title": "Japanese Language Culture I",
+   "titleJa": "日本言語文化論 I",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KOMORI, Yuri"
+   ],
+   "slots": [
+    "5/M",
+    "6/M"
+   ],
+   "room": "H-355",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12304",
+   "code": "QCJC515",
+   "section": "",
+   "title": "Politics and Culture in Early Modern Japan",
+   "titleJa": "近世日本の政治と文化",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "TSUBAKIDA, Yukiko"
+   ],
+   "slots": [
+    "2/TU",
+    "3/TU"
+   ],
+   "room": "H-104A",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12305",
+   "code": "QCAC515",
+   "section": "",
+   "title": "Comparative Culture Research III",
+   "titleJa": "比較文化研究論 III",
+   "lang": "J",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "TAMURA, Miki"
+   ],
+   "slots": [
+    "4/W",
+    "4/F"
+   ],
+   "room": "H-352",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12306",
+   "code": "QCMR601",
+   "section": "",
+   "title": "Research I",
+   "titleJa": "専門研究 I",
+   "lang": "",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "STAFF"
+   ],
+   "slots": [
+    "8/TU",
+    "8/W"
+   ],
+   "room": "",
+   "mode": "",
+   "note": ""
+  },
+  {
+   "id": "12326",
+   "code": "QCTS504",
+   "section": "",
+   "title": "Transcultural Studies IV",
+   "titleJa": "超学域文化論 IV",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "SIMONS, Christopher E. J."
+   ],
+   "slots": [
+    "2/F",
+    "3/F"
+   ],
+   "room": "H-301",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12327",
+   "code": "QCTS513",
+   "section": "",
+   "title": "Gender and Cultural Representations",
+   "titleJa": "ジェンダーと文化的表象",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "AMMOUR-MAYEUR, Olivier"
+   ],
+   "slots": [
+    "2/TH",
+    "3/TH"
+   ],
+   "room": "H-253",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12401",
+   "code": "QNFD403",
+   "section": "",
+   "title": "Studies in Environmental Science",
+   "titleJa": "環境科学特別講義",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "CHUN, Wang Jae",
+    "KAWANO, Yasuro",
+    "TSUNODA, Makoto"
+   ],
+   "slots": [
+    "5/W",
+    "6/W"
+   ],
+   "room": "T-342",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12402",
+   "code": "QNMC501",
+   "section": "",
+   "title": "Advanced Studies in Algebra and Geometry",
+   "titleJa": "代数と幾何特論",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KOBAYASHI, Masato"
+   ],
+   "slots": [
+    "5/F",
+    "6/F"
+   ],
+   "room": "H-301",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12403",
+   "code": "QNMC505",
+   "section": "",
+   "title": "Advanced Studies in Mathematical Science I",
+   "titleJa": "数理科学特論 I",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "DOU, Xiaoling"
+   ],
+   "slots": [
+    "1/M",
+    "2/M"
+   ],
+   "room": "T-343",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12404",
+   "code": "QNMC506",
+   "section": "",
+   "title": "Advanced Studies in Mathematical Science II",
+   "titleJa": "数理科学特論 II",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KABURAGI, Takashi"
+   ],
+   "slots": [
+    "2/F",
+    "3/F"
+   ],
+   "room": "T-343",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12405",
+   "code": "QNMS505",
+   "section": "",
+   "title": "Condensed Matter Physics",
+   "titleJa": "凝縮物性",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "OKANO, Ken"
+   ],
+   "slots": [
+    "1/M",
+    "2/M"
+   ],
+   "room": "T-249",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12406",
+   "code": "QNMS513",
+   "section": "",
+   "title": "Computational Physics",
+   "titleJa": "計算機物理学",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "HITZER, Eckhard"
+   ],
+   "slots": [
+    "5/TH",
+    "6/TH"
+   ],
+   "room": "T-342",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12407",
+   "code": "QNLS502",
+   "section": "",
+   "title": "Advanced Studies in Biological Regulation II",
+   "titleJa": "生体制御特論 II",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "KOSE, Hiroyuki"
+   ],
+   "slots": [
+    "4/SA",
+    "5/SA"
+   ],
+   "room": "T-113",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12408",
+   "code": "QNMR601",
+   "section": "",
+   "title": "Research I",
+   "titleJa": "専門研究 I",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "STAFF"
+   ],
+   "slots": [
+    "8/TU",
+    "8/W"
+   ],
+   "room": "",
+   "mode": "",
+   "note": ""
+  },
+  {
+   "id": "12501",
+   "code": "QARG888",
+   "section": "",
+   "title": "Research Guidance",
+   "titleJa": "研究指導",
+   "lang": "",
+   "credits": 0,
+   "creditsCounted": true,
+   "creditsText": "0",
+   "instructors": [
+    "STAFF"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12502",
+   "code": "QADT601",
+   "section": "",
+   "title": "Techniques for Researchers I - Academic Presentations",
+   "titleJa": "研究者のための技法 I - アカデミック・プレゼンテーション",
+   "lang": "E",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "DAWSON, Walter P.",
+    "KAIZOJI, Taisei",
+    "RO, Johannes Unsok",
+    "MIZOGUCHI, Tsuyoshi",
+    "ISHIO, Yoshito"
+   ],
+   "slots": [
+    "8/M"
+   ],
+   "room": "",
+   "mode": "Face to Face",
+   "note": ""
+  },
+  {
+   "id": "12503",
+   "code": "QADT999",
+   "section": "",
+   "title": "Doctor Thesis",
+   "titleJa": "博士論文",
+   "lang": "",
+   "credits": 0,
+   "creditsCounted": true,
+   "creditsText": "0",
+   "instructors": [
+    "STAFF"
+   ],
+   "slots": [],
+   "room": "",
+   "mode": "",
+   "note": ""
+  },
+  {
+   "id": "12504",
+   "code": "QADR601",
+   "section": "",
+   "title": "Advanced Research I",
+   "titleJa": "特別専門研究 I",
+   "lang": "",
+   "credits": 2,
+   "creditsCounted": true,
+   "creditsText": "2",
+   "instructors": [
+    "STAFF"
+   ],
+   "slots": [
+    "6/SA",
+    "7/SA"
+   ],
+   "room": "",
+   "mode": "",
+   "note": ""
+  }
+ ]
+}

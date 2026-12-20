@@ -3,7 +3,17 @@
   {
    "term": "2026A",
    "season": "Autumn",
-   "updated": "2026-12-01"
+   "updated": "2026-12-21"
+  },
+  {
+   "term": "2026S",
+   "season": "Spring",
+   "updated": "2026-12-21"
+  },
+  {
+   "term": "2026W",
+   "season": "Winter",
+   "updated": "2026-12-21"
   }
  ]
 }
