@@ -6,10 +6,7 @@ import { CalendarIcon, CapIcon, HomeIcon, Logo, ShieldIcon, UserIcon } from "./i
 type Viewer = { role: Role } | null;
 type Tab = "home" | "timetable" | "role" | "account";
 
-const navLink = (active: boolean) =>
-  `inline-flex min-h-11 items-center rounded-xl px-3 font-medium ${
-    active ? "bg-sunken text-ink" : "text-ink-soft hover:bg-sunken"
-  }`;
+const navLink = (active: boolean) => `nav-link${active ? " nav-link-on" : ""}`;
 
 const tabLink = (active: boolean) =>
   `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium ${
@@ -63,46 +60,50 @@ export const Layout = ({
           } ${fixed ? "md:pb-0" : ""}`}
         >
           <header class="sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur">
-            <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2 md:px-6">
+            <div
+              class={`mx-auto flex items-center justify-between gap-4 px-4 py-2 md:px-6 ${fixed ? "max-w-[96rem]" : "max-w-6xl"}`}
+            >
               <a href="/" class="flex min-h-11 items-center gap-2 font-bold tracking-tight">
                 <Logo />
                 <span>ICU Course Registration</span>
               </a>
-              <nav class="hidden items-center gap-1 md:flex" aria-label="Main">
-                {user && (
+              <nav class="hidden items-center gap-3 md:flex" aria-label="Main">
+                <div class="nav-tray">
+                  {user && (
+                    <a
+                      href="/"
+                      class={navLink(tab === "home")}
+                      aria-current={tab === "home" ? "page" : undefined}
+                    >
+                      Home
+                    </a>
+                  )}
                   <a
-                    href="/"
-                    class={navLink(tab === "home")}
-                    aria-current={tab === "home" ? "page" : undefined}
+                    href="/timetable"
+                    class={navLink(tab === "timetable")}
+                    aria-current={tab === "timetable" ? "page" : undefined}
                   >
-                    Home
+                    Timetable
                   </a>
-                )}
-                <a
-                  href="/timetable"
-                  class={navLink(tab === "timetable")}
-                  aria-current={tab === "timetable" ? "page" : undefined}
-                >
-                  Timetable
-                </a>
-                {user && user.role !== "professor" && (
-                  <a href={roleHref} class={navLink(tab === "role")}>
-                    {roleLabel}
-                  </a>
-                )}
-                {user ? (
-                  <>
+                  {user && user.role !== "professor" && (
+                    <a href={roleHref} class={navLink(tab === "role")}>
+                      {roleLabel}
+                    </a>
+                  )}
+                  {user && (
                     <form method="post" action="/auth/switch">
                       <button type="submit" class={navLink(false)}>
                         Switch account
                       </button>
                     </form>
-                    <form method="post" action="/auth/logout">
-                      <button type="submit" class="btn btn-quiet">
-                        Sign out
-                      </button>
-                    </form>
-                  </>
+                  )}
+                </div>
+                {user ? (
+                  <form method="post" action="/auth/logout">
+                    <button type="submit" class="btn btn-quiet">
+                      Sign out
+                    </button>
+                  </form>
                 ) : (
                   <a href="/auth/login" class="btn btn-primary">
                     Sign in with Google
@@ -112,8 +113,10 @@ export const Layout = ({
             </div>
           </header>
           <main
-            class={`mx-auto w-full max-w-6xl flex-1 px-4 md:px-6 ${
-              fixed ? "min-h-0 overflow-hidden py-3 md:py-5" : "py-6 md:py-10"
+            class={`mx-auto w-full flex-1 px-4 md:px-6 ${
+              fixed
+                ? "max-w-[96rem] min-h-0 overflow-hidden py-2 md:py-4"
+                : "max-w-6xl py-6 md:py-10"
             }`}
           >
             {children}

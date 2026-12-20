@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import type { Course } from "../src/timetable/catalog";
 import { searchCourses } from "../src/timetable/filter";
 import { canAdd } from "../src/timetable/plan";
@@ -142,6 +142,10 @@ async function add(page: Page, c: Course) {
     .locator(`li[data-id="${c.id}"]`)
     .getByRole("button", { name: `Add ${c.code}` })
     .click();
+  // A new block pops in: let every animation end, so later measurements see its final place.
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((x) => x.finished.catch(() => {}))),
+  );
 }
 
 test.describe("timetable page: grid and planning", () => {
@@ -896,21 +900,20 @@ test.describe("timetable page: fixed frame and drag fixes (#108)", () => {
     await expect(page.locator("#tt-toast")).toHaveText(`${a.code} is already in this plan.`);
   });
 
-  test("laptop: the trash bar never covers the grid", async ({ page }, info) => {
+  test("laptop: the trash bar sits below the grid and never covers it", async ({ page }, info) => {
     test.skip(isPhone(info), "mouse drag is the laptop path");
     await openPlanPage(page);
     const { a } = await pickPair(page);
     await add(page, a);
-    const b = (await page.locator(`[data-block="${a.id}"]`).first().boundingBox()) as {
-      x: number;
-      y: number;
-    };
+    const block = page.locator(`[data-block="${a.id}"]`).first();
+    await expect(block).toBeVisible();
+    const b = (await block.boundingBox()) as { x: number; y: number };
     await page.mouse.move(b.x + 10, b.y + 10);
     await page.mouse.down();
     await page.mouse.move(b.x + 60, b.y + 60, { steps: 4 });
-    const t = (await page.locator("#tt-trash").boundingBox()) as { y: number; height: number };
-    const g = (await page.locator("#tt-gridwrap").boundingBox()) as { y: number };
-    expect(t.y + t.height).toBeLessThanOrEqual(g.y + 1);
+    const t = (await page.locator("#tt-trash").boundingBox()) as { y: number };
+    const g = (await page.locator("#tt-gridwrap").boundingBox()) as { y: number; height: number };
+    expect(t.y).toBeGreaterThanOrEqual(g.y + g.height - 1);
     await page.mouse.up();
   });
 });
@@ -934,5 +937,228 @@ test.describe("timetable page: server problems (#110)", () => {
     await page.getByRole("button", { name: "Save now" }).click();
     await expect(status(page)).toHaveText("Saved");
     expect((await saved(page))[0]?.courseIds).toEqual([a.id]);
+  });
+});
+
+test.describe("timetable page: visual polish (#122)", () => {
+  async function planWithTwo(page: Page, info: TestInfo) {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await expect(page.locator(`[data-block="${a.id}"]`).first()).toBeVisible();
+    return a;
+  }
+
+  test("row labels are centered in their rows", async ({ page }, info) => {
+    await planWithTwo(page, info);
+    const off = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".tt-period")].map((th) => {
+        const t = th.getBoundingClientRect();
+        const r = document.createRange();
+        r.selectNodeContents(th);
+        const x = r.getBoundingClientRect();
+        return {
+          label: th.textContent,
+          dy: Math.abs(x.top + x.height / 2 - (t.top + t.height / 2)),
+          dx: Math.abs(x.left + x.width / 2 - (t.left + t.width / 2)),
+        };
+      }),
+    );
+    expect(off.length).toBeGreaterThan(5);
+    for (const o of off) {
+      expect(o.dy, `${o.label} vertical`).toBeLessThanOrEqual(2);
+      expect(o.dx, `${o.label} horizontal`).toBeLessThanOrEqual(2);
+    }
+  });
+
+  test("the credit count is its own highlighted pill", async ({ page }, info) => {
+    await planWithTwo(page, info);
+    const pill = page.locator("#tt-summary .tt-credits");
+    await expect(pill).toHaveCount(1);
+    await expect(pill).toContainText("credits");
+    const bg = await pill.evaluate((e) => getComputedStyle(e).backgroundColor);
+    expect(bg).not.toBe("rgba(0, 0, 0, 0)");
+  });
+
+  test("blocks keep a clear margin inside their cell and leave the lines visible", async ({
+    page,
+  }, info) => {
+    const a = await planWithTwo(page, info);
+    const read = () =>
+      page
+        .locator(`[data-block="${a.id}"]`)
+        .first()
+        .evaluate((e) => {
+          const c = getComputedStyle(e);
+          return { clip: c.backgroundClip, border: c.borderTopColor, width: c.borderTopWidth };
+        });
+    // The phone redraws once when the plan view opens, so read until the block settles.
+    await expect.poll(async () => (await read()).clip).toBe("padding-box");
+    const style = await read();
+    expect(style.border).toBe("rgba(0, 0, 0, 0)");
+    expect(Number.parseFloat(style.width)).toBeGreaterThanOrEqual(4);
+  });
+
+  test("an empty slot lights up as a whole cell", async ({ page }, info) => {
+    await planWithTwo(page, info);
+    const gap = await page.evaluate(() => {
+      const b = document.querySelector<HTMLElement>(".tt-cell-btn");
+      const td = b?.closest("td");
+      if (!b || !td) return null;
+      const x = b.getBoundingClientRect();
+      const y = td.getBoundingClientRect();
+      return { w: y.width - x.width, h: y.height - x.height };
+    });
+    expect(gap).not.toBeNull();
+    expect(Math.abs(gap?.w ?? 99)).toBeLessThanOrEqual(1);
+    expect(Math.abs(gap?.h ?? 99)).toBeLessThanOrEqual(1);
+  });
+
+  test("buttons are pills and still 44px tall to tap", async ({ page }, info) => {
+    await planWithTwo(page, info);
+    const tops = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".btn, .tt-terms button, .tt-chips button")]
+        .filter((e) => e.getBoundingClientRect().height > 0)
+        .map((e) => ({
+          r: getComputedStyle(e).borderTopLeftRadius,
+          h: e.getBoundingClientRect().height,
+        })),
+    );
+    expect(tops.length).toBeGreaterThan(3);
+    for (const t of tops) {
+      expect(Number.parseFloat(t.r)).toBeGreaterThanOrEqual(100);
+      expect(t.h).toBeGreaterThanOrEqual(43.5);
+    }
+  });
+
+  test("term and plan chips share the top row and the summary box sits below the grid", async ({
+    page,
+  }, info) => {
+    await planWithTwo(page, info);
+    const box = (sel: string) => page.locator(sel).first().boundingBox();
+    const grid = await box("#tt-gridwrap");
+    const bar = await box(".tt-bar");
+    const terms = await box("#tt-terms");
+    const plans = await box("#tt-plans");
+    expect(bar && grid && bar.y).toBeGreaterThan((grid?.y ?? 0) + (grid?.height ?? 0) - 1);
+    // Side by side on a laptop; stacked on small screens so both stay visible.
+    if (info.project.name === "laptop") {
+      expect(Math.abs((terms?.y ?? 0) - (plans?.y ?? 99))).toBeLessThanOrEqual(12);
+    }
+    // Nothing sits between the chip row and the grid except the gap.
+    expect((grid?.y ?? 0) - ((plans?.y ?? 0) + (plans?.height ?? 0))).toBeLessThanOrEqual(24);
+  });
+
+  test("a tablet gets the single-view layout, with the grid right under the chips", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "laptop", "sizes the window itself");
+    await page.setViewportSize({ width: 820, height: 1100 });
+    await signIn(page, "student");
+    await openPlanPage(page);
+    await expect(page.locator(".tt-switch")).toBeVisible();
+    await page.locator('[data-view-button="plan"]').click();
+    await expect(page.locator(".tt-courses")).toBeHidden();
+    const grid = await page.locator("#tt-gridwrap").boundingBox();
+    const plans = await page.locator("#tt-plans").boundingBox();
+    expect((grid?.y ?? 0) - ((plans?.y ?? 0) + (plans?.height ?? 0))).toBeLessThanOrEqual(24);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollHeight - innerHeight),
+    ).toBeLessThanOrEqual(0);
+  });
+
+  test("every block's spoken name contains the text it shows", async ({ page }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    // Lecture blocks and the two-period "Super" blocks both carry visible text.
+    for (let i = 0; i < 8; i++) {
+      const buttons = page.locator("#tt-list [data-add]");
+      const btn = buttons.nth(i);
+      if ((await btn.textContent())?.includes("Add")) await btn.click();
+    }
+    await showPlan(page, info);
+    await expect(page.locator(".tt-block").first()).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>(".tt-block")]
+            .filter((b) => {
+              // The visible text is the code, then the "Super" tag when shown: one span each.
+              const shown = [...b.children]
+                .map((c) => c.textContent ?? "")
+                .join(" ")
+                .toLowerCase();
+              return !(b.getAttribute("aria-label") ?? "").toLowerCase().includes(shown);
+            })
+            .map((b) => b.textContent),
+        ),
+      )
+      .toEqual([]);
+  });
+
+  test("every button and link shows a pointer cursor", async ({ page }, info) => {
+    await planWithTwo(page, info);
+    const bad = await page.evaluate(() =>
+      [
+        ...document.querySelectorAll<HTMLElement>(
+          "button:not(:disabled), a[href], .tt-cell-btn, .tt-block, .btn",
+        ),
+      ]
+        .filter(
+          (e) => e.getBoundingClientRect().width > 0 && getComputedStyle(e).cursor !== "pointer",
+        )
+        .map((e) => `${e.tagName}.${e.className}`),
+    );
+    expect(bad).toEqual([]);
+  });
+
+  test("the summary has no box and sits grouped on the right", async ({ page }, info) => {
+    await planWithTwo(page, info);
+    const bar = await page.locator(".tt-bar").evaluate((e) => {
+      const c = getComputedStyle(e);
+      return { bg: c.backgroundColor, shadow: c.boxShadow };
+    });
+    expect(bar.bg).toBe("rgba(0, 0, 0, 0)");
+    expect(bar.shadow).toBe("none");
+    if (info.project.name !== "laptop") return;
+    const grid = (await page.locator("#tt-gridwrap").boundingBox()) as { x: number; width: number };
+    const sum = (await page.locator("#tt-summary").boundingBox()) as { x: number };
+    // The right-most visible item in the bar (the save state, or the Save now button) ends at the grid's edge.
+    const right = await page.locator(".tt-bar").evaluate((bar) =>
+      Math.max(
+        ...[...bar.children]
+          .map((c) => c.getBoundingClientRect())
+          .filter((r) => r.width > 0)
+          .map((r) => r.right),
+      ),
+    );
+    expect(sum.x).toBeGreaterThan(grid.x + grid.width * 0.5);
+    expect(grid.x + grid.width - right).toBeLessThanOrEqual(16);
+  });
+
+  test("course cards have roomy vertical padding", async ({ page }) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const pad = await page
+      .locator(".tt-card")
+      .first()
+      .evaluate((e) => Number.parseFloat(getComputedStyle(e).paddingTop));
+    expect(pad).toBeGreaterThanOrEqual(13);
+  });
+
+  test("the top nav is a pill tray with pill links", async ({ page }, info) => {
+    test.skip(info.project.name !== "laptop", "the nav shows from tablet width up");
+    await signIn(page, "student");
+    await openPlanPage(page);
+    await expect(page.locator("nav[aria-label='Main'] .nav-tray")).toBeVisible();
+    const radii = await page
+      .locator("nav[aria-label='Main'] .nav-tray a, nav[aria-label='Main'] .nav-tray button")
+      .evaluateAll((els) =>
+        els.map((e) => Number.parseFloat(getComputedStyle(e).borderTopLeftRadius)),
+      );
+    expect(radii.length).toBeGreaterThan(2);
+    for (const r of radii) expect(r).toBeGreaterThanOrEqual(100);
   });
 });
