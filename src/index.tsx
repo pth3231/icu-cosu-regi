@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { Layout } from "./views/layout";
 
-export type Bindings = { DB: D1Database };
+export type Bindings = { DB: D1Database; ICU_EMAIL_DOMAIN: string };
 
 const app = new Hono<{ Bindings: Bindings }>();
 
