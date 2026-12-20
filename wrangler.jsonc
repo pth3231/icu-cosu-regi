@@ -3,6 +3,8 @@
   "main": "src/index.tsx",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./public" },
+  // Confirm the real ICU email domain before the first sign-in deploy.
+  "vars": { "ICU_EMAIL_DOMAIN": "icu.ac.jp" },
   "d1_databases": [
     {
       "binding": "DB",
@@ -31,6 +33,7 @@
     }
   },
   "previews": {
+    "vars": { "ICU_EMAIL_DOMAIN": "icu.ac.jp" },
     "d1_databases": [{ "binding": "DB", "database_id": "c9e1ee5e-ad27-476b-a769-3852ba46b3ba" }],
     "observability": {
       "enabled": false,
