@@ -85,6 +85,25 @@ describe("canAdd", () => {
     expect(canAdd([a], b)).toMatchObject({ ok: false, reason: "duplicate" });
   });
 
+  it("refuses the same course in another language and at another time", () => {
+    const english = course(["3/M", "3/W"], { code: "HPE001", lang: "E", section: "A" });
+    const japanese = course(["6/F"], { code: "HPE001", lang: "J", section: "C" });
+    expect(canAdd([english], japanese)).toEqual({
+      ok: false,
+      reason: "duplicate",
+      with: [english.id],
+    });
+    expect(validatePlan([english.id, japanese.id], [english, japanese])).toMatchObject({
+      ok: false,
+    });
+  });
+
+  it("does not block different codes that share a title (cross-listed or per-program courses)", () => {
+    const undergrad = course(["3/M"], { code: "MCC273", title: "Intercultural Communication" });
+    const grad = course(["5/TU"], { code: "QPFD404", title: "Intercultural Communication" });
+    expect(canAdd([undergrad], grad)).toEqual({ ok: true });
+  });
+
   it("refuses a course with no fixed time", () => {
     expect(canAdd([], course([]))).toEqual({ ok: false, reason: "no_time", with: [] });
   });
