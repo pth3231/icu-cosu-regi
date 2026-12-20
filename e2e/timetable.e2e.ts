@@ -232,9 +232,16 @@ test.describe("timetable page: grid and planning", () => {
     await showCourses(page, info);
     await add(page, norm as Course);
     await showPlan(page, info);
+    // The grid redraws once when the view opens on a phone, so wait for both blocks to settle.
     const h = async (id: string) =>
       (await page.locator(`[data-block="${id}"]`).first().boundingBox())?.height ?? 0;
-    expect(await h((sup as Course).id)).toBeGreaterThan(await h((norm as Course).id));
+    await expect
+      .poll(
+        async () =>
+          (await h((sup as Course).id)) > (await h((norm as Course).id)) &&
+          (await h((norm as Course).id)) > 0,
+      )
+      .toBe(true);
     await expect(page.locator(".tt-block-tag").first()).toHaveText("Super");
   });
 
@@ -771,5 +778,134 @@ test.describe("timetable page: empty and error states", () => {
     await expect(page.locator("#tt-summary")).toContainText(
       "No courses yet. Add one from the list.",
     );
+  });
+});
+
+test.describe("timetable page: fixed frame and drag fixes (#108)", () => {
+  test("the frame stays fixed: the page never scrolls, only the course list does", async ({
+    page,
+  }, info) => {
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await search(page, "");
+    const m = await page.evaluate(() => ({
+      doc: document.documentElement.scrollHeight - window.innerHeight,
+      list: (() => {
+        const s = document.querySelector(".tt-scroll") as HTMLElement;
+        return { over: s.scrollHeight - s.clientHeight, overflowY: getComputedStyle(s).overflowY };
+      })(),
+    }));
+    expect(m.doc).toBeLessThanOrEqual(0);
+    expect(m.list.overflowY).toBe("auto");
+    expect(m.list.over).toBeGreaterThan(0);
+    const headerBefore = (await page.locator("header").boundingBox())?.y;
+    await page.locator(".tt-scroll").evaluate((e) => e.scrollTo(0, 400));
+    expect((await page.locator("header").boundingBox())?.y).toBe(headerBefore);
+    await showPlan(page, info);
+    const grid = (await page.locator("#tt-gridwrap").boundingBox()) as {
+      y: number;
+      height: number;
+    };
+    expect(grid.y + grid.height).toBeLessThanOrEqual(await page.evaluate(() => window.innerHeight));
+  });
+
+  test("laptop: the grid fits beside the list with nothing scrolling", async ({ page }, info) => {
+    test.skip(isPhone(info), "laptop layout");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    const g = await page.locator("#tt-gridwrap").evaluate((e) => e.scrollHeight - e.clientHeight);
+    expect(g).toBeLessThanOrEqual(0);
+  });
+
+  test("laptop: a dragged block's copy follows the pointer", async ({ page }, info) => {
+    test.skip(isPhone(info), "mouse drag is the laptop path");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    const b = (await page.locator(`[data-block="${a.id}"]`).first().boundingBox()) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 220, b.y + 90, { steps: 6 });
+    const ghost = (await page.locator(".tt-ghost-drag").boundingBox()) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+    expect(Math.abs(ghost.x + ghost.width / 2 - (b.x + 220))).toBeLessThan(30);
+    expect(Math.abs(ghost.y + ghost.height / 2 - (b.y + 90))).toBeLessThan(30);
+    await page.mouse.up();
+  });
+
+  test("laptop: a card can be grabbed by its Add button; letting go in the list adds nothing", async ({
+    page,
+  }, info) => {
+    test.skip(isPhone(info), "mouse drag is the laptop path");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await search(page, a.code);
+    const btn = (await page.locator(`li[data-id="${a.id}"] [data-add]`).boundingBox()) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+    await page.mouse.move(btn.x + 20, btn.y + btn.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(btn.x + btn.width - 10, btn.y + btn.height / 2 - 20, { steps: 6 });
+    await page.mouse.up();
+    await expect(page.locator("#tt-summary")).toContainText("No courses yet");
+
+    const grid = (await page.locator("#tt-gridwrap").boundingBox()) as { x: number; y: number };
+    await page.mouse.move(btn.x + 20, btn.y + btn.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(grid.x + 250, grid.y + 200, { steps: 8 });
+    await page.mouse.up();
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+  });
+
+  test("laptop: dragging a course that is already in the plan shows no slot hint and is refused", async ({
+    page,
+  }, info) => {
+    test.skip(isPhone(info), "mouse drag is the laptop path");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    const c = (await page.locator(`li[data-id="${a.id}"]`).boundingBox()) as {
+      x: number;
+      y: number;
+    };
+    const grid = (await page.locator("#tt-gridwrap").boundingBox()) as { x: number; y: number };
+    await page.mouse.move(c.x + 30, c.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(grid.x + 250, grid.y + 200, { steps: 8 });
+    await expect(page.locator(".tt-ghost-slot")).toHaveCount(0);
+    await page.mouse.up();
+    await expect(page.locator("#tt-toast")).toHaveText(`${a.code} is already in this plan.`);
+  });
+
+  test("laptop: the trash bar never covers the grid", async ({ page }, info) => {
+    test.skip(isPhone(info), "mouse drag is the laptop path");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    const b = (await page.locator(`[data-block="${a.id}"]`).first().boundingBox()) as {
+      x: number;
+      y: number;
+    };
+    await page.mouse.move(b.x + 10, b.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 60, b.y + 60, { steps: 4 });
+    const t = (await page.locator("#tt-trash").boundingBox()) as { y: number; height: number };
+    const g = (await page.locator("#tt-gridwrap").boundingBox()) as { y: number };
+    expect(t.y + t.height).toBeLessThanOrEqual(g.y + 1);
+    await page.mouse.up();
   });
 });

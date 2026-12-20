@@ -9,8 +9,13 @@ timetable.get("/", (c) => {
   const session = c.get("session");
   const user = session && { role: session.role };
   return c.html(
-    <Layout title="Timetable" user={user} tab="timetable" script="/timetable.js">
-      <div id="timetable" data-signed-in={user ? "true" : "false"} data-view="courses">
+    <Layout title="Timetable" user={user} tab="timetable" script="/timetable.js" fixed>
+      <div
+        id="timetable"
+        class="tt-frame"
+        data-signed-in={user ? "true" : "false"}
+        data-view="courses"
+      >
         <h1 class="sr-only">Timetable</h1>
         <fieldset class="tt-switch tt-fieldset md:hidden">
           <legend class="sr-only">View</legend>
@@ -52,11 +57,19 @@ timetable.get("/", (c) => {
               </fieldset>
               <button type="button" id="tt-slotchip" class="tt-slotchip" hidden />
               <p id="tt-count" class="text-sm text-ink-soft" />
+              {!user && (
+                <p class="tt-note">
+                  Sign in to keep this plan on all your devices. Until then it stays on this
+                  browser.
+                </p>
+              )}
             </div>
-            <ul id="tt-list" class="tt-list" />
-            <button type="button" id="tt-more" class="btn btn-quiet mt-3 w-full" hidden>
-              Show more
-            </button>
+            <div class="tt-scroll">
+              <ul id="tt-list" class="tt-list" />
+              <button type="button" id="tt-more" class="btn btn-quiet mt-3 w-full" hidden>
+                Show more
+              </button>
+            </div>
           </section>
           <section class="tt-plan" aria-label="Timetable" id="tt-plan">
             <fieldset id="tt-plans" class="tt-terms tt-fieldset">
@@ -68,17 +81,12 @@ timetable.get("/", (c) => {
               <button type="button" id="tt-save-now" class="btn btn-quiet" hidden>
                 Save now
               </button>
+              <div id="tt-trash" class="tt-trash" hidden>
+                Drop here to remove
+              </div>
             </div>
             <div id="tt-gridwrap" class="tt-gridwrap" />
-            {!user && (
-              <p class="mt-3 text-sm text-ink-soft">
-                Sign in to keep this plan on all your devices. Until then it stays on this browser.
-              </p>
-            )}
           </section>
-        </div>
-        <div id="tt-trash" class="tt-trash" hidden>
-          Drop here to remove
         </div>
         <p id="tt-toast" class="tt-toast" role="status" aria-live="polite" hidden />
         <p id="tt-error" class="tt-error" role="alert" hidden />

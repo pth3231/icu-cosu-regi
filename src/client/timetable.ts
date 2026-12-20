@@ -29,7 +29,10 @@ const state = {
   slot: null as { day: Day; period: number } | null,
 };
 
-const PX = 0.75; // pixels per minute on the grid
+const PX_MIN = 0.6; // a 75 minute block stays 45px tall, the smallest comfortable tap target
+const PX_MAX = 0.9;
+let px = 0.75; // pixels per minute on the grid, fitted to the space by renderPlan
+let dragging = false;
 const HEAD = 36; // height of the day header row, px
 const cellRange = (s: { day: Day; period: number }): Range =>
   slotRange({ day: s.day, period: s.period, super: false });
@@ -161,6 +164,12 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const ghostBlocks = ghost ? blocksOf([ghost.course]) : [];
   const shape = gridShape([...blocks, ...ghostBlocks]);
   const rows = periodRows(shape.end);
+  // Fit the grid to the room it has, so the frame does not scroll. It scrolls inside only on tiny screens.
+  const room = $("tt-gridwrap").clientHeight;
+  px =
+    room > 0
+      ? Math.min(PX_MAX, Math.max(PX_MIN, (room - HEAD - 4) / (shape.end - shape.start)))
+      : 0.75;
   const n = plan.length;
   $("tt-summary").textContent = n
     ? `${n} ${n === 1 ? "course" : "courses"} · ${totalCredits(plan)} credits`
@@ -182,7 +191,7 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const body = el("tbody");
   for (const row of rows) {
     const tr = el("tr", row.label === "Lunch" ? "tt-lunch" : "");
-    tr.style.height = `${(row.end - row.start) * PX}px`;
+    tr.style.height = `${(row.end - row.start) * px}px`;
     const th = el("th", "tt-period", row.label === "Lunch" ? "Lunch" : row.label);
     th.setAttribute("scope", "row");
     tr.appendChild(th);
@@ -229,8 +238,10 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
     place(g, b, shape);
     layer.appendChild(g);
   }
-  const wrap = $("tt-gridwrap");
-  wrap.replaceChildren(table, layer);
+  const inner = el("div", "tt-gridinner");
+  inner.appendChild(table);
+  inner.appendChild(layer);
+  $("tt-gridwrap").replaceChildren(inner);
 }
 
 function place(
@@ -238,8 +249,8 @@ function place(
   b: { day: Day; start: number; end: number },
   shape: { days: Day[]; start: number },
 ) {
-  node.style.top = `${(b.start - shape.start) * PX}px`;
-  node.style.height = `${(b.end - b.start) * PX}px`;
+  node.style.top = `${(b.start - shape.start) * px}px`;
+  node.style.height = `${(b.end - b.start) * px}px`;
   node.style.left = `${(shape.days.indexOf(b.day) / shape.days.length) * 100}%`;
   node.style.width = `${100 / shape.days.length}%`;
 }
@@ -257,6 +268,8 @@ function pulse(id: string) {
     b.classList.remove("tt-pulse");
     void b.offsetWidth;
     b.classList.add("tt-pulse");
+    // One pulse only: the outline must not stay behind.
+    window.setTimeout(() => b.classList.remove("tt-pulse"), 1000);
   }
 }
 
@@ -445,7 +458,7 @@ function wireDrag() {
   const inside = (under: Element | null, id: string) => !!under?.closest(`#${id}`);
   makeDraggable(root, {
     pick(target) {
-      if (target.closest("[data-add]")) return null;
+      // A card can be grabbed anywhere, its Add/Remove button included: a drag swallows the click.
       return target.closest<HTMLElement>("li.tt-card, .tt-block");
     },
     start(item) {
@@ -457,8 +470,13 @@ function wireDrag() {
         kind = "add";
         course = courseById(item.dataset.id);
         if ($("tt-plan").offsetParent === null) return false; // the grid is not on screen (phone)
-        if (course) renderPlan({ course, ok: canAdd(planCourses(), course).ok });
+        const verdict = course ? canAdd(planCourses(), course) : null;
+        // Only a time clash has a place on the grid to show; a duplicate or a full plan is told on drop.
+        if (course && verdict && (verdict.ok || verdict.reason === "clash")) {
+          renderPlan({ course, ok: verdict.ok });
+        }
       }
+      dragging = !!course;
       return course ? undefined : false;
     },
     over(_item, under) {
@@ -471,6 +489,7 @@ function wireDrag() {
       if (kind === "remove" && inside(under, "tt-trash")) removeCourse(course);
     },
     end() {
+      dragging = false;
       $("tt-trash").hidden = true;
       $("tt-trash").classList.remove("tt-over");
       $("tt-gridwrap").classList.remove("tt-over");
@@ -512,6 +531,14 @@ function wireDraft() {
 
 function wire() {
   wireDrag();
+  // The grid fits the room it has: redraw when that changes (window resize, view switch on a phone).
+  let lastRoom = 0;
+  new ResizeObserver(() => {
+    const room = $("tt-gridwrap").clientHeight;
+    if (Math.abs(room - lastRoom) < 2 || dragging) return;
+    lastRoom = room;
+    if (state.catalogs.has(state.term)) renderPlan();
+  }).observe($("tt-gridwrap"));
   wireDraft();
   let timer = 0;
   $<HTMLInputElement>("tt-text").addEventListener("input", (e) => {

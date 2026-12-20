@@ -53,11 +53,21 @@ export function makeDraggable(root: HTMLElement, o: DragOptions) {
       clearTimeout(holdTimer);
       if (o.start(item) === false) return finish(false);
       active = true;
-      ghost = item.cloneNode(true) as HTMLElement;
-      ghost.removeAttribute("id");
-      ghost.classList.add("tt-ghost-drag");
+      // A copy inside a plain fixed box. The copy keeps none of the original's grid position,
+      // ids or data attributes, so it follows the pointer and nothing can find it by mistake.
       const r = item.getBoundingClientRect();
+      const copy = item.cloneNode(true) as HTMLElement;
+      for (const n of [copy, ...copy.querySelectorAll<HTMLElement>("*")]) {
+        n.removeAttribute("id");
+        for (const k of Object.keys(n.dataset)) delete n.dataset[k];
+      }
+      copy.style.cssText = "position:static;margin:0;width:100%;height:100%;";
+      ghost = document.createElement("div");
+      ghost.className = "tt-ghost-drag";
+      ghost.setAttribute("aria-hidden", "true");
       ghost.style.width = `${r.width}px`;
+      ghost.style.height = `${r.height}px`;
+      ghost.appendChild(copy);
       document.body.appendChild(ghost);
       ghost.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`;
       item.classList.add("tt-dragging");
@@ -98,7 +108,5 @@ export function makeDraggable(root: HTMLElement, o: DragOptions) {
 
 // The dragged copy and the original never count as "under the pointer".
 function underPoint(x: number, y: number): Element | null {
-  return (
-    document.elementsFromPoint(x, y).find((el) => !el.classList.contains("tt-ghost-drag")) ?? null
-  );
+  return document.elementsFromPoint(x, y).find((el) => !el.closest(".tt-ghost-drag")) ?? null;
 }
