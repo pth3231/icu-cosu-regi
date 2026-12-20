@@ -31,9 +31,7 @@
     }
   },
   "previews": {
-    "d1_databases": [
-      { "binding": "DB", "database_id": "c9e1ee5e-ad27-476b-a769-3852ba46b3ba" }
-    ],
+    "d1_databases": [{ "binding": "DB", "database_id": "c9e1ee5e-ad27-476b-a769-3852ba46b3ba" }],
     "observability": {
       "enabled": false,
       "head_sampling_rate": 1,

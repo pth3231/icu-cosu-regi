@@ -13,12 +13,15 @@ beforeEach(async () => {
   await db.batch([db.prepare("DELETE FROM professor_requests"), db.prepare("DELETE FROM users")]);
 });
 
-const count = async () => (await db.prepare("SELECT COUNT(*) AS n FROM users").first<{ n: number }>())!.n;
+const count = async () =>
+  (await db.prepare("SELECT COUNT(*) AS n FROM users").first<{ n: number }>())?.n ?? -1;
 
 describe("findOrCreateUser", () => {
   it("creates a student the first time", async () => {
     const res = await findOrCreateUser(db, { email: "  Ann@ICU.ac.jp ", googleSub: "sub-1" });
-    expect(res).toMatchObject({ user: { email: "ann@icu.ac.jp", googleSub: "sub-1", role: "student" } });
+    expect(res).toMatchObject({
+      user: { email: "ann@icu.ac.jp", googleSub: "sub-1", role: "student" },
+    });
   });
 
   it("returns the same user for the same sub and email", async () => {
@@ -51,7 +54,9 @@ describe("findOrCreateUser", () => {
 
 describe("users table constraints", () => {
   it("requires google_sub", async () => {
-    await expect(db.prepare("INSERT INTO users (email) VALUES ('x@icu.ac.jp')").run()).rejects.toThrow();
+    await expect(
+      db.prepare("INSERT INTO users (email) VALUES ('x@icu.ac.jp')").run(),
+    ).rejects.toThrow();
   });
 
   it("keeps google_sub unique", async () => {

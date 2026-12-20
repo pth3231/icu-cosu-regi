@@ -10,6 +10,8 @@
     "build:vendor": "mkdir -p public/vendor && cp node_modules/htmx.org/dist/htmx.min.js public/vendor/htmx.min.js",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:preview": "wrangler d1 migrations apply DB --remote --config wrangler.preview.jsonc",
+    "lint": "biome check --error-on-warnings .",
+    "lint:fix": "biome check --write .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
@@ -19,6 +21,7 @@
     "sortablejs": "^1.15.7"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "@cloudflare/workers-types": "^5.20261217.1",
     "@tailwindcss/cli": "^4.3.5",
     "@types/sortablejs": "^1.15.9",
