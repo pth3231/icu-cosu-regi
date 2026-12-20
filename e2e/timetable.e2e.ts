@@ -220,7 +220,7 @@ test.describe("timetable page: grid and planning", () => {
     test.skip(!un, "no uncounted course in this catalog");
     await add(page, un as Course);
     await showPlan(page, info);
-    await expect(page.locator("#tt-summary")).toContainText("1 course · 0 credits");
+    await expect(page.locator("#tt-summary")).toContainText("1 course 0 credits");
   });
 
   test("a super block is drawn taller than a normal block", async ({ page }, info) => {
