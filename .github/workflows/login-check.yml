@@ -1,0 +1,19 @@
+name: Catalog login check
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  login-check:
+    runs-on: ubuntu-latest
+    environment: catalog
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run catalog:login-check
+        env:
+          ICU_USER: ${{ secrets.ICU_USER }}
+          ICU_PASS: ${{ secrets.ICU_PASS }}
