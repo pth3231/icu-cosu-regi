@@ -58,6 +58,10 @@ gh api repos/OWNER/REPO/rulesets --method POST --input .github/rulesets/main.jso
 gh api repos/OWNER/REPO/rulesets --method POST --input .github/rulesets/develop.json
 ```
 
+## Licensing of contributions
+
+By opening a pull request, you agree that your contribution is licensed under the project's [MIT license](LICENSE).
+
 ## Security
 
 Never commit `.env` files, API keys or other sensitive information. If a secret is committed, revoke it first, then clean the history.
