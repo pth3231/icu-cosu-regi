@@ -40,6 +40,11 @@ export const Layout = ({
         )}
       </header>
       <main class="mx-auto max-w-5xl p-6">{children}</main>
+      <footer class="mx-auto max-w-5xl p-6 text-sm text-stone-600">
+        <a class="underline" href="/privacy">
+          Privacy
+        </a>
+      </footer>
     </body>
   </html>
 );

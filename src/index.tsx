@@ -5,6 +5,7 @@ import type { Env } from "./env";
 import { admin } from "./routes/admin";
 import { auth } from "./routes/auth";
 import { dev } from "./routes/dev";
+import { privacy } from "./routes/privacy";
 import { professor } from "./routes/professor";
 import { Layout } from "./views/layout";
 
@@ -16,6 +17,7 @@ app.use(sessionMiddleware);
 app.route("/admin", admin);
 app.route("/auth", auth);
 app.route("/dev", dev);
+app.route("/privacy", privacy);
 app.route("/professor", professor);
 
 app.get("/health", (c) => c.json({ ok: true }));
