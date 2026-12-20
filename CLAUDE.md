@@ -6,3 +6,4 @@ Read [CONVENTION.md](CONVENTION.md) and [CONTRIBUTION.md](CONTRIBUTION.md) befor
 - Never push, merge or open a PR against `main` unless the owner asks for it explicitly for that task.
 - Never force-push or commit secrets.
 - Product scope: `docs/ideas/1-overview-ideas.md`. Stack and free-tier limits: `docs/ideas/2-free-stack.md`.
+- Never ignore or silence a warning or error (install, lint, typecheck, tests, build, CI, Wrangler). Find the root cause and fix it. If it cannot be fixed here, track it in issue #45. See CONVENTION.md, section Warnings and errors.

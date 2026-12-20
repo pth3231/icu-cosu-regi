@@ -1,0 +1,133 @@
+import { Hono } from "hono";
+import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
+import { decodeIdTokenPayload, validateClaims } from "../auth/claims";
+import { endSession, startSession } from "../auth/session";
+import { findOrCreateUser, promoteIfAdmin } from "../db/users";
+import type { Env } from "../env";
+import { Layout } from "../views/layout";
+
+const OAUTH_COOKIE = "oauth";
+const GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
+const GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
+
+const b64url = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+const random = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
+
+const notice = (title: string, message: string) => (
+  <Layout title={title}>
+    <h1 class="text-2xl font-bold tracking-tight">{title}</h1>
+    <p class="mt-2 max-w-prose text-ink-soft">{message}</p>
+    <a class="btn btn-primary mt-5" href="/auth/login">
+      Try again
+    </a>
+  </Layout>
+);
+
+export const auth = new Hono<Env>();
+
+auth.get("/login", async (c) => {
+  const state = random();
+  const nonce = random();
+  const verifier = random();
+  const challenge = b64url(
+    new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))),
+  );
+  // State, nonce and the PKCE verifier stay in a short-lived signed cookie, never in the URL.
+  await setSignedCookie(
+    c,
+    OAUTH_COOKIE,
+    JSON.stringify({ state, nonce, verifier }),
+    c.env.SESSION_SECRET,
+    { httpOnly: true, secure: true, sameSite: "Lax", path: "/auth", maxAge: 600 },
+  );
+  const url = new URL(GOOGLE_AUTH);
+  url.search = new URLSearchParams({
+    client_id: c.env.GOOGLE_CLIENT_ID,
+    redirect_uri: `${new URL(c.req.url).origin}/auth/callback`,
+    response_type: "code",
+    scope: "openid email",
+    state,
+    nonce,
+    code_challenge: challenge,
+    code_challenge_method: "S256",
+    hd: c.env.ICU_EMAIL_DOMAIN,
+  }).toString();
+  // The chooser is the only prompt we allow: it is how a user switches account.
+  if (c.req.query("prompt") === "select_account") url.searchParams.set("prompt", "select_account");
+  return c.redirect(url.toString(), 302);
+});
+
+auth.get("/callback", async (c) => {
+  const raw = await getSignedCookie(c, c.env.SESSION_SECRET, OAUTH_COOKIE);
+  deleteCookie(c, OAUTH_COOKIE, { path: "/auth" });
+  let saved: { state: string; nonce: string; verifier: string } | null = null;
+  try {
+    saved = raw ? JSON.parse(raw) : null;
+  } catch {
+    saved = null;
+  }
+  const code = c.req.query("code");
+  if (!saved || c.req.query("state") !== saved.state || c.req.query("error") || !code) {
+    return c.html(notice("Sign-in failed", "The sign-in was cancelled or expired."), 400);
+  }
+
+  const tokenRes = await fetch(GOOGLE_TOKEN, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      code,
+      client_id: c.env.GOOGLE_CLIENT_ID,
+      client_secret: c.env.GOOGLE_CLIENT_SECRET,
+      redirect_uri: `${new URL(c.req.url).origin}/auth/callback`,
+      grant_type: "authorization_code",
+      code_verifier: saved.verifier,
+    }),
+  });
+  const body = tokenRes.ok
+    ? ((await tokenRes.json().catch(() => null)) as { id_token?: string })
+    : null;
+  const claims = body?.id_token ? decodeIdTokenPayload(body.id_token) : null;
+  if (!claims) {
+    return c.html(notice("Sign-in failed", "Google could not complete the sign-in."), 502);
+  }
+
+  const checked = validateClaims(claims, {
+    clientId: c.env.GOOGLE_CLIENT_ID,
+    nonce: saved.nonce,
+    domain: c.env.ICU_EMAIL_DOMAIN,
+    now: Math.floor(Date.now() / 1000),
+  });
+  if (!checked.ok) {
+    console.log("sign-in rejected", checked.reason);
+    return c.html(notice("Sign-in refused", "Only ICU Google accounts can sign in."), 403);
+  }
+
+  const found = await findOrCreateUser(c.env.DB, {
+    email: checked.email,
+    googleSub: checked.googleSub,
+  });
+  if ("error" in found) {
+    return c.html(
+      notice("Sign-in refused", "This email is already linked to another Google account."),
+      403,
+    );
+  }
+  const user = await promoteIfAdmin(c.env.DB, found.user, c.env.ADMIN_EMAIL);
+  await startSession(c, user);
+  return c.redirect("/", 302);
+});
+
+// POST so that another site cannot sign a user out with a link or image.
+auth.post("/logout", (c) => {
+  endSession(c);
+  return c.redirect("/", 303);
+});
+
+auth.post("/switch", (c) => {
+  endSession(c);
+  return c.redirect("/auth/login?prompt=select_account", 303);
+});

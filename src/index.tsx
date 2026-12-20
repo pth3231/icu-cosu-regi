@@ -1,19 +1,42 @@
 import { Hono } from "hono";
+import { csrf } from "hono/csrf";
+import { sessionMiddleware } from "./auth/session";
+import type { Env } from "./env";
+import { admin } from "./routes/admin";
+import { auth } from "./routes/auth";
+import { dev } from "./routes/dev";
+import { account, home } from "./routes/home";
+import { privacy } from "./routes/privacy";
+import { professor } from "./routes/professor";
 import { Layout } from "./views/layout";
 
-export type Bindings = { DB: D1Database };
+const app = new Hono<Env>();
 
-const app = new Hono<{ Bindings: Bindings }>();
+// Rejects form posts whose Origin is another site.
+app.use(csrf());
+app.use(sessionMiddleware);
+app.route("/admin", admin);
+app.route("/auth", auth);
+app.route("/dev", dev);
+app.route("/privacy", privacy);
+app.route("/professor", professor);
+app.route("/account", account);
+app.route("/", home);
 
 app.get("/health", (c) => c.json({ ok: true }));
 
-app.get("/", (c) =>
-  c.html(
-    <Layout title="ICU Course Registration">
-      <h1 class="text-3xl font-semibold">ICU Course Registration</h1>
-      <p class="mt-2 text-stone-600">Work in progress.</p>
+app.notFound((c) => {
+  const session = c.get("session");
+  return c.html(
+    <Layout title="Page not found" user={session && { role: session.role }}>
+      <h1 class="text-2xl font-bold tracking-tight">Page not found</h1>
+      <p class="mt-2 text-ink-soft">That page does not exist.</p>
+      <a href="/" class="btn btn-primary mt-5">
+        Back to home
+      </a>
     </Layout>,
-  ),
-);
+    404,
+  );
+});
 
 export default app;

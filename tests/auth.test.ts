@@ -1,0 +1,278 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Bindings } from "../src/env";
+import app from "../src/index";
+import { createTestDb } from "./helpers/db";
+
+let db: D1Database;
+let dispose: () => Promise<void>;
+let env: Bindings;
+
+const ORIGIN = "http://localhost:8787";
+const b64url = (o: unknown) =>
+  btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o))))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+const jwt = (claims: Record<string, unknown>) =>
+  `${b64url({ alg: "RS256" })}.${b64url(claims)}.sig`;
+const call = (path: string, init: RequestInit = {}) => app.request(`${ORIGIN}${path}`, init, env);
+const cookieOf = (res: Response, name: string) =>
+  (res.headers.getSetCookie().find((c) => c.startsWith(`${name}=`)) ?? "").split(";")[0] ?? "";
+
+beforeAll(async () => {
+  ({ db, dispose } = await createTestDb());
+  env = {
+    DB: db,
+    SESSION_SECRET: "test-secret-test-secret-test-secret",
+    GOOGLE_CLIENT_ID: "client-1",
+    GOOGLE_CLIENT_SECRET: "client-secret-1",
+    ICU_EMAIL_DOMAIN: "icu.ac.jp",
+    ADMIN_EMAIL: "",
+  };
+});
+afterAll(() => dispose());
+beforeEach(async () => {
+  await db.batch([db.prepare("DELETE FROM professor_requests"), db.prepare("DELETE FROM users")]);
+});
+afterEach(() => vi.restoreAllMocks());
+
+// Starts a sign-in and returns what Google would have seen.
+async function startLogin(query = "") {
+  const res = await call(`/auth/login${query}`);
+  const url = new URL(res.headers.get("location") ?? "");
+  return { res, url, oauth: cookieOf(res, "oauth") };
+}
+
+const goodClaims = (nonce: string, change: Record<string, unknown> = {}) => ({
+  iss: "https://accounts.google.com",
+  aud: "client-1",
+  exp: Math.floor(Date.now() / 1000) + 300,
+  nonce,
+  email: "ann@icu.ac.jp",
+  email_verified: true,
+  hd: "icu.ac.jp",
+  sub: "sub-1",
+  ...change,
+});
+
+const mockToken = (idToken: string, status = 200) =>
+  vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(new Response(JSON.stringify({ id_token: idToken }), { status }));
+
+const count = async () =>
+  (await db.prepare("SELECT COUNT(*) AS n FROM users").first<{ n: number }>())?.n ?? -1;
+
+describe("GET /auth/login", () => {
+  it("sends the browser to Google with PKCE, state, nonce and the ICU hint", async () => {
+    const { res, url } = await startLogin();
+    expect(res.status).toBe(302);
+    expect(`${url.origin}${url.pathname}`).toBe("https://accounts.google.com/o/oauth2/v2/auth");
+    const p = url.searchParams;
+    expect(p.get("client_id")).toBe("client-1");
+    expect(p.get("redirect_uri")).toBe(`${ORIGIN}/auth/callback`);
+    expect(p.get("response_type")).toBe("code");
+    expect(p.get("scope")).toBe("openid email");
+    expect(p.get("code_challenge_method")).toBe("S256");
+    expect(p.get("code_challenge")).toBeTruthy();
+    expect(p.get("state")).toBeTruthy();
+    expect(p.get("nonce")).toBeTruthy();
+    expect(p.get("hd")).toBe("icu.ac.jp");
+    expect(p.has("prompt")).toBe(false);
+  });
+
+  it("keeps its secrets in a short-lived HttpOnly cookie, never in the URL", async () => {
+    const { res, url } = await startLogin();
+    const header = res.headers.getSetCookie().find((c) => c.startsWith("oauth=")) ?? "";
+    for (const part of ["HttpOnly", "Secure", "SameSite=Lax", "Path=/auth", "Max-Age=600"]) {
+      expect(header).toContain(part);
+    }
+    expect(url.href).not.toContain("client-secret-1");
+    expect(url.searchParams.has("code_verifier")).toBe(false);
+  });
+
+  it("asks Google for the account chooser only when told to", async () => {
+    expect((await startLogin("?prompt=select_account")).url.searchParams.get("prompt")).toBe(
+      "select_account",
+    );
+    expect((await startLogin("?prompt=none")).url.searchParams.has("prompt")).toBe(false);
+  });
+});
+
+describe("GET /auth/callback", () => {
+  it("signs in a valid ICU account: creates the user, sets the session, goes home", async () => {
+    const { url, oauth } = await startLogin();
+    const nonce = url.searchParams.get("nonce") ?? "";
+    const fetchMock = mockToken(jwt(goodClaims(nonce)));
+    const res = await call(`/auth/callback?code=abc&state=${url.searchParams.get("state")}`, {
+      headers: { cookie: oauth },
+    });
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/");
+    expect(cookieOf(res, "session")).toMatch(/^session=/);
+    expect(res.headers.getSetCookie().some((c) => /^oauth=;|oauth=.*Max-Age=0/.test(c))).toBe(true);
+    expect(await count()).toBe(1);
+
+    const [tokenUrl, init] = fetchMock.mock.calls[0] ?? [];
+    expect(String(tokenUrl)).toBe("https://oauth2.googleapis.com/token");
+    const body = new URLSearchParams(String((init as RequestInit).body));
+    expect(body.get("code")).toBe("abc");
+    expect(body.get("client_secret")).toBe("client-secret-1");
+    expect(body.get("redirect_uri")).toBe(`${ORIGIN}/auth/callback`);
+    expect(body.get("grant_type")).toBe("authorization_code");
+    // The verifier sent to Google must hash to the challenge we gave Google.
+    const hash = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(body.get("code_verifier") ?? ""),
+    );
+    const challenge = btoa(String.fromCharCode(...new Uint8Array(hash)))
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "");
+    expect(challenge).toBe(url.searchParams.get("code_challenge"));
+  });
+
+  it("rejects a wrong state without calling Google", async () => {
+    const { oauth } = await startLogin();
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+    const res = await call("/auth/callback?code=abc&state=forged", { headers: { cookie: oauth } });
+    expect(res.status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await count()).toBe(0);
+  });
+
+  it("rejects a callback with no sign-in in progress", async () => {
+    expect((await call("/auth/callback?code=abc&state=x")).status).toBe(400);
+  });
+
+  it("handles Google reporting an error", async () => {
+    const { url, oauth } = await startLogin();
+    const res = await call(
+      `/auth/callback?error=access_denied&state=${url.searchParams.get("state")}`,
+      { headers: { cookie: oauth } },
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it("rejects a non-ICU account and creates nothing", async () => {
+    const { url, oauth } = await startLogin();
+    mockToken(
+      jwt(goodClaims(url.searchParams.get("nonce") ?? "", { hd: undefined, email: "a@gmail.com" })),
+    );
+    const res = await call(`/auth/callback?code=abc&state=${url.searchParams.get("state")}`, {
+      headers: { cookie: oauth },
+    });
+    expect(res.status).toBe(403);
+    expect(cookieOf(res, "session")).toBe("");
+    expect(await count()).toBe(0);
+  });
+
+  it("rejects an email that already belongs to another Google account", async () => {
+    await db
+      .prepare("INSERT INTO users (email, google_sub) VALUES ('ann@icu.ac.jp', 'other-sub')")
+      .run();
+    const { url, oauth } = await startLogin();
+    mockToken(jwt(goodClaims(url.searchParams.get("nonce") ?? "")));
+    const res = await call(`/auth/callback?code=abc&state=${url.searchParams.get("state")}`, {
+      headers: { cookie: oauth },
+    });
+    expect(res.status).toBe(403);
+    expect(cookieOf(res, "session")).toBe("");
+    expect(await count()).toBe(1);
+  });
+
+  it("answers 502 when Google's token endpoint fails, without leaking details", async () => {
+    const { url, oauth } = await startLogin();
+    mockToken("", 500);
+    const res = await call(`/auth/callback?code=abc&state=${url.searchParams.get("state")}`, {
+      headers: { cookie: oauth },
+    });
+    expect(res.status).toBe(502);
+    expect(await res.text()).not.toContain("client-secret-1");
+  });
+});
+
+describe("home page", () => {
+  it("offers sign-in when signed out", async () => {
+    const html = await (await call("/")).text();
+    expect(html).toContain('href="/auth/login"');
+  });
+});
+
+// A browser form post from our own pages.
+const form = (cookie = "", origin = ORIGIN) => ({
+  method: "POST",
+  headers: {
+    cookie,
+    origin,
+    "content-type": "application/x-www-form-urlencoded",
+  },
+  body: "",
+});
+
+async function signIn() {
+  const { url, oauth } = await startLogin();
+  mockToken(jwt(goodClaims(url.searchParams.get("nonce") ?? "")));
+  const res = await call(`/auth/callback?code=abc&state=${url.searchParams.get("state")}`, {
+    headers: { cookie: oauth },
+  });
+  vi.restoreAllMocks();
+  return cookieOf(res, "session");
+}
+
+describe("signing out and switching account", () => {
+  it("POST /auth/logout clears the session cookie and goes home", async () => {
+    const session = await signIn();
+    const res = await call("/auth/logout", form(session));
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("/");
+    expect(res.headers.getSetCookie().join("\n")).toMatch(
+      /session=;.*Max-Age=0|Max-Age=0.*session=;/,
+    );
+  });
+
+  it("logging out while signed out is harmless", async () => {
+    expect((await call("/auth/logout", form())).status).toBe(303);
+  });
+
+  it("POST /auth/switch clears the session and sends the user to Google's account chooser", async () => {
+    const session = await signIn();
+    const res = await call("/auth/switch", form(session));
+    expect(res.status).toBe(303);
+    expect(res.headers.getSetCookie().join("\n")).toContain("Max-Age=0");
+    const next = res.headers.get("location") ?? "";
+    expect(next).toBe("/auth/login?prompt=select_account");
+    const google = await call(next);
+    expect(new URL(google.headers.get("location") ?? "").searchParams.get("prompt")).toBe(
+      "select_account",
+    );
+  });
+
+  it("refuses a sign-out posted from another site", async () => {
+    const session = await signIn();
+    const res = await call("/auth/logout", form(session, "https://evil.example"));
+    expect(res.status).toBe(403);
+    expect(res.headers.getSetCookie().join("\n")).not.toContain("Max-Age=0");
+  });
+
+  it("shows sign-out and switch forms to a signed-in user", async () => {
+    const session = await signIn();
+    const html = await (await call("/", { headers: { cookie: session } })).text();
+    expect(html).toContain('action="/auth/logout"');
+    expect(html).toContain('action="/auth/switch"');
+    expect(html).not.toContain('href="/auth/login"');
+  });
+});
+
+describe("admin bootstrap", () => {
+  it("makes the ADMIN_EMAIL account admin when it signs in", async () => {
+    env.ADMIN_EMAIL = "Ann@ICU.ac.jp";
+    try {
+      await signIn();
+    } finally {
+      env.ADMIN_EMAIL = "";
+    }
+    const row = await db.prepare("SELECT role FROM users").first<{ role: string }>();
+    expect(row?.role).toBe("admin");
+  });
+});
