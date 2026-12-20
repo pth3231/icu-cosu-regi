@@ -11,6 +11,7 @@ import {
   sortTerms,
   termLabel,
 } from "../timetable/terms";
+import { makeDraggable } from "./drag";
 
 const PAGE = 40;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -143,10 +144,12 @@ function renderList() {
         : what;
 }
 
-function renderPlan() {
+/** The grid. While a card is dragged, `ghost` also shows where it would land, in green or red. */
+function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const plan = planCourses();
   const blocks = blocksOf(plan);
-  const shape = gridShape(blocks);
+  const ghostBlocks = ghost ? blocksOf([ghost.course]) : [];
+  const shape = gridShape([...blocks, ...ghostBlocks]);
   const rows = periodRows(shape.end);
   const n = plan.length;
   $("tt-summary").textContent = n
@@ -201,17 +204,34 @@ function renderPlan() {
     const btn = el("button", `tt-block tt-block-${course.lang || "O"}`) as HTMLButtonElement;
     btn.type = "button";
     btn.dataset.block = b.id;
-    btn.style.top = `${(b.start - shape.start) * PX}px`;
-    btn.style.height = `${(b.end - b.start) * PX}px`;
-    btn.style.left = `${(shape.days.indexOf(b.day) / shape.days.length) * 100}%`;
-    btn.style.width = `${100 / shape.days.length}%`;
+    place(btn, b, shape);
     btn.setAttribute("aria-label", `${course.code} ${course.title}, ${DAY_LABEL[b.day]}. Details`);
     btn.appendChild(el("span", "tt-block-code", course.code));
     if (b.super) btn.appendChild(el("span", "tt-block-tag", "Super"));
     layer.appendChild(btn);
   }
+  for (const b of ghostBlocks) {
+    const g = el(
+      "div",
+      `tt-ghost-slot ${ghost?.ok ? "tt-ghost-ok" : "tt-ghost-bad"}`,
+      ghost?.ok ? "Fits" : "Clash",
+    );
+    place(g, b, shape);
+    layer.appendChild(g);
+  }
   const wrap = $("tt-gridwrap");
   wrap.replaceChildren(table, layer);
+}
+
+function place(
+  node: HTMLElement,
+  b: { day: Day; start: number; end: number },
+  shape: { days: Day[]; start: number },
+) {
+  node.style.top = `${(b.start - shape.start) * PX}px`;
+  node.style.height = `${(b.end - b.start) * PX}px`;
+  node.style.left = `${(shape.days.indexOf(b.day) / shape.days.length) * 100}%`;
+  node.style.width = `${100 / shape.days.length}%`;
 }
 
 function syncButtons() {
@@ -319,7 +339,51 @@ function setView(view: "courses" | "plan") {
   }
 }
 
+// Drag is an extra path. Tapping Add, Remove and the detail sheet always work.
+function wireDrag() {
+  let kind: "add" | "remove" | null = null;
+  let course: Course | undefined;
+  const inside = (under: Element | null, id: string) => !!under?.closest(`#${id}`);
+  makeDraggable(root, {
+    pick(target) {
+      if (target.closest("[data-add]")) return null;
+      return target.closest<HTMLElement>("li.tt-card, .tt-block");
+    },
+    start(item) {
+      if (item.matches(".tt-block")) {
+        kind = "remove";
+        course = courseById(item.dataset.block);
+        $("tt-trash").hidden = false;
+      } else {
+        kind = "add";
+        course = courseById(item.dataset.id);
+        if ($("tt-plan").offsetParent === null) return false; // the grid is not on screen (phone)
+        if (course) renderPlan({ course, ok: canAdd(planCourses(), course).ok });
+      }
+      return course ? undefined : false;
+    },
+    over(_item, under) {
+      $("tt-gridwrap").classList.toggle("tt-over", kind === "add" && inside(under, "tt-gridwrap"));
+      $("tt-trash").classList.toggle("tt-over", kind === "remove" && inside(under, "tt-trash"));
+    },
+    drop(_item, under) {
+      if (!course) return;
+      if (kind === "add" && inside(under, "tt-gridwrap")) addCourse(course);
+      if (kind === "remove" && inside(under, "tt-trash")) removeCourse(course);
+    },
+    end() {
+      $("tt-trash").hidden = true;
+      $("tt-trash").classList.remove("tt-over");
+      $("tt-gridwrap").classList.remove("tt-over");
+      if (kind === "add") renderPlan();
+      kind = null;
+      course = undefined;
+    },
+  });
+}
+
 function wire() {
+  wireDrag();
   let timer = 0;
   $<HTMLInputElement>("tt-text").addEventListener("input", (e) => {
     clearTimeout(timer);

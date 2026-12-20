@@ -329,3 +329,196 @@ test.describe("timetable page: slot-first mode", () => {
     expect(cells).toBeLessThan(total);
   });
 });
+
+// Fills the search box and waits for the list to settle on exactly what the shared search returns.
+async function search(page: Page, text: string) {
+  const all = await catalog(page);
+  const n = searchCourses(all, { text }).length;
+  await page.getByLabel("Search courses").fill(text);
+  await expect(page.locator("#tt-list li")).toHaveCount(Math.min(n, 40));
+}
+
+test.describe("timetable page: drag and drop", () => {
+  test("laptop: drag a card onto the grid, then drag its block to the trash", async ({
+    page,
+  }, info) => {
+    test.skip(isPhone(info), "mouse drag is the laptop path");
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a } = await pickPair(page);
+    await search(page, a.code);
+    const card = page.locator(`li[data-id="${a.id}"]`);
+    const from = (await card.boundingBox()) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+    await page.mouse.move(from.x + 20, from.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 120, from.y + 60, { steps: 4 });
+    // While dragging, the slots it would take are marked.
+    const grid = (await page.locator("#tt-gridwrap").boundingBox()) as { x: number; y: number };
+    await page.mouse.move(grid.x + 200, grid.y + 200, { steps: 6 });
+    await expect(page.locator(".tt-ghost-ok").first()).toBeVisible();
+    await expect(page.locator(".tt-ghost-ok").first()).toHaveText("Fits");
+    await page.mouse.up();
+    await expect(page.locator("#tt-toast")).toHaveText(`Added ${a.code}.`);
+    await expect(page.locator(".tt-ghost-ok")).toHaveCount(0);
+    const block = page.locator(`[data-block="${a.id}"]`).first();
+    await expect(block).toBeVisible();
+
+    const b = (await block.boundingBox()) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2 + 40, b.y + b.height / 2 + 40, { steps: 4 });
+    await expect(page.locator("#tt-trash")).toBeVisible();
+    const t = (await page.locator("#tt-trash").boundingBox()) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+    await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2, { steps: 6 });
+    await page.mouse.up();
+    await expect(page.locator("#tt-toast")).toHaveText(`Removed ${a.code}.`);
+    await expect(page.locator(`[data-block="${a.id}"]`)).toHaveCount(0);
+    await expect(page.locator("#tt-trash")).toBeHidden();
+  });
+
+  test("laptop: a clashing course shows red while dragging and is refused on drop", async ({
+    page,
+  }, info) => {
+    test.skip(isPhone(info), "mouse drag is the laptop path");
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a, clash } = await pickPair(page);
+    test.skip(!clash, "no clashing pair in this catalog");
+    await add(page, a);
+    await search(page, (clash as Course).code);
+    const card = page.locator(`li[data-id="${(clash as Course).id}"]`);
+    const from = (await card.boundingBox()) as { x: number; y: number };
+    await page.mouse.move(from.x + 20, from.y + 20);
+    await page.mouse.down();
+    const grid = (await page.locator("#tt-gridwrap").boundingBox()) as { x: number; y: number };
+    await page.mouse.move(grid.x + 200, grid.y + 200, { steps: 8 });
+    await expect(page.locator(".tt-ghost-bad").first()).toHaveText("Clash");
+    await page.mouse.up();
+    await expect(page.locator("#tt-toast")).toContainText(`Clashes with ${a.code}`);
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+  });
+
+  test("dropping a card anywhere but the grid adds nothing, and Escape cancels", async ({
+    page,
+  }, info) => {
+    test.skip(isPhone(info), "mouse drag is the laptop path");
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a } = await pickPair(page);
+    await search(page, a.code);
+    const from = (await page.locator(`li[data-id="${a.id}"]`).boundingBox()) as {
+      x: number;
+      y: number;
+    };
+    await page.mouse.move(from.x + 20, from.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 60, from.y + 300, { steps: 5 });
+    await page.mouse.up();
+    await expect(page.locator("#tt-summary")).toContainText("No courses yet");
+    await page.mouse.move(from.x + 20, from.y + 20);
+    await page.mouse.down();
+    const grid = (await page.locator("#tt-gridwrap").boundingBox()) as { x: number; y: number };
+    await page.mouse.move(grid.x + 200, grid.y + 200, { steps: 5 });
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect(page.locator("#tt-summary")).toContainText("No courses yet");
+  });
+
+  test("a mouse click still adds, with no drag", async ({ page }, info) => {
+    test.skip(isPhone(info), "covered by the tap tests on phone");
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+  });
+
+  test("phone: a long press on a block drags it to the trash; a short tap still opens the sheet", async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info), "touch long-press path");
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    const block = page.locator(`[data-block="${a.id}"]`).first();
+    await block.tap();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.getByRole("button", { name: "Close" }).click();
+
+    // A finger is simulated with pointer events: down, hold 450 ms without moving, move to the trash, up.
+    await page.evaluate(async (id) => {
+      const el = document.querySelector(`[data-block="${id}"]`) as HTMLElement;
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      const fire = (target: EventTarget, type: string, px: number, py: number) =>
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            pointerType: "touch",
+            isPrimary: true,
+            button: 0,
+            bubbles: true,
+            clientX: px,
+            clientY: py,
+          }),
+        );
+      fire(el, "pointerdown", x, y);
+      await new Promise((res) => setTimeout(res, 450));
+      const trash = document.getElementById("tt-trash") as HTMLElement;
+      const t = trash.getBoundingClientRect();
+      fire(document, "pointermove", t.left + t.width / 2, t.top + t.height / 2);
+      fire(document, "pointerup", t.left + t.width / 2, t.top + t.height / 2);
+    }, a.id);
+    await expect(page.locator("#tt-toast")).toHaveText(`Removed ${a.code}.`);
+    await expect(page.locator(`[data-block="${a.id}"]`)).toHaveCount(0);
+  });
+
+  test("phone: moving the finger before the hold ends is a scroll, not a drag", async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info), "touch long-press path");
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await page.evaluate(async (id) => {
+      const el = document.querySelector(`[data-block="${id}"]`) as HTMLElement;
+      const r = el.getBoundingClientRect();
+      const fire = (target: EventTarget, type: string, px: number, py: number) =>
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            pointerType: "touch",
+            isPrimary: true,
+            button: 0,
+            bubbles: true,
+            clientX: px,
+            clientY: py,
+          }),
+        );
+      fire(el, "pointerdown", r.left + 5, r.top + 5);
+      fire(document, "pointermove", r.left + 5, r.top + 60);
+      await new Promise((res) => setTimeout(res, 500));
+      fire(document, "pointerup", r.left + 5, r.top + 60);
+    }, a.id);
+    await expect(page.locator("#tt-trash")).toBeHidden();
+    await expect(page.locator(`[data-block="${a.id}"]`).first()).toBeVisible();
+  });
+});

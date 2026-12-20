@@ -68,6 +68,9 @@ timetable.get("/", (c) => {
             )}
           </section>
         </div>
+        <div id="tt-trash" class="tt-trash" hidden>
+          Drop here to remove
+        </div>
         <p id="tt-toast" class="tt-toast" role="status" aria-live="polite" hidden />
         <p id="tt-error" class="tt-error" role="alert" hidden />
         <dialog id="tt-detail" class="tt-dialog" aria-labelledby="tt-detail-title">
