@@ -8,6 +8,7 @@ import { dev } from "./routes/dev";
 import { account, home } from "./routes/home";
 import { privacy } from "./routes/privacy";
 import { professor } from "./routes/professor";
+import { Layout } from "./views/layout";
 
 const app = new Hono<Env>();
 
@@ -23,5 +24,19 @@ app.route("/account", account);
 app.route("/", home);
 
 app.get("/health", (c) => c.json({ ok: true }));
+
+app.notFound((c) => {
+  const session = c.get("session");
+  return c.html(
+    <Layout title="Page not found" user={session && { role: session.role }}>
+      <h1 class="text-2xl font-bold tracking-tight">Page not found</h1>
+      <p class="mt-2 text-ink-soft">That page does not exist.</p>
+      <a href="/" class="btn btn-primary mt-5">
+        Back to home
+      </a>
+    </Layout>,
+    404,
+  );
+});
 
 export default app;

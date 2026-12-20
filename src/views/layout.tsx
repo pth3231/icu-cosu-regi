@@ -1,3 +1,4 @@
+import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
 import type { Role } from "../db/users";
 import { CapIcon, HomeIcon, Logo, ShieldIcon, UserIcon } from "./icons";
@@ -29,79 +30,92 @@ export const Layout = ({
   const roleLabel = user?.role === "admin" ? "Requests" : "Professor";
   const roleHref = user?.role === "admin" ? "/admin/requests" : "/professor";
   return (
-    <html lang="en">
-      <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <meta name="theme-color" content="#faf4e8" />
-        <title>{title}</title>
-        <link rel="stylesheet" href="/app.css" />
-        <script src="/vendor/htmx.min.js" defer></script>
-        <script src="/app.js" defer></script>
-      </head>
-      <body class="min-h-screen bg-paper pb-20 text-ink antialiased md:pb-0">
-        <header class="sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur">
-          <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2 md:px-6">
-            <a href="/" class="flex min-h-11 items-center gap-2 font-bold tracking-tight">
-              <Logo />
-              <span>ICU Course Registration</span>
-            </a>
-            <nav class="hidden items-center gap-1 md:flex" aria-label="Main">
-              <a href="/" class={navLink(tab === "home")}>
-                Home
+    <>
+      {raw("<!DOCTYPE html>")}
+      <html lang="en">
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+          <meta name="theme-color" content="#faf4e8" />
+          <title>{title}</title>
+          <meta
+            name="description"
+            content="Plan your ICU term: timetable, credit check and course ratings for ICU students."
+          />
+          <link
+            rel="icon"
+            href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%232b1d12'/%3E%3Cpath d='M8 12h16M8 17h16M8 22h10' stroke='%23e9b44c' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E"
+          />
+          <link rel="stylesheet" href="/app.css" />
+          <script src="/vendor/htmx.min.js" defer></script>
+          <script src="/app.js" defer></script>
+        </head>
+        <body class="flex min-h-screen flex-col bg-paper pb-20 text-ink antialiased md:pb-0">
+          <header class="sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur">
+            <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2 md:px-6">
+              <a href="/" class="flex min-h-11 items-center gap-2 font-bold tracking-tight">
+                <Logo />
+                <span>ICU Course Registration</span>
               </a>
-              {user && user.role !== "professor" && (
-                <a href={roleHref} class={navLink(tab === "role")}>
-                  {roleLabel}
-                </a>
-              )}
-              {user ? (
-                <>
-                  <form method="post" action="/auth/switch">
-                    <button type="submit" class={navLink(false)}>
-                      Switch account
-                    </button>
-                  </form>
-                  <form method="post" action="/auth/logout">
-                    <button type="submit" class="btn btn-quiet">
-                      Sign out
-                    </button>
-                  </form>
-                </>
-              ) : (
-                <a href="/auth/login" class="btn btn-primary">
-                  Sign in with Google
-                </a>
-              )}
-            </nav>
-          </div>
-        </header>
-        <main class="mx-auto max-w-6xl px-4 py-6 md:px-6 md:py-10">{children}</main>
-        <footer class="mx-auto max-w-6xl px-4 pb-8 text-sm text-ink-soft md:px-6">
-          <a class="underline underline-offset-4" href="/privacy">
-            Privacy
-          </a>
-        </footer>
-        <nav
-          class="fixed inset-x-0 bottom-0 z-10 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
-          aria-label="Main"
-        >
-          <a href="/" class={tabLink(tab === "home")}>
-            <HomeIcon />
-            Home
-          </a>
-          {user && user.role !== "professor" && (
-            <a href={roleHref} class={tabLink(tab === "role")}>
-              {user.role === "admin" ? <ShieldIcon /> : <CapIcon />}
-              {roleLabel}
+              <nav class="hidden items-center gap-1 md:flex" aria-label="Main">
+                {user && (
+                  <a href="/" class={navLink(tab === "home")}>
+                    Home
+                  </a>
+                )}
+                {user && user.role !== "professor" && (
+                  <a href={roleHref} class={navLink(tab === "role")}>
+                    {roleLabel}
+                  </a>
+                )}
+                {user ? (
+                  <>
+                    <form method="post" action="/auth/switch">
+                      <button type="submit" class={navLink(false)}>
+                        Switch account
+                      </button>
+                    </form>
+                    <form method="post" action="/auth/logout">
+                      <button type="submit" class="btn btn-quiet">
+                        Sign out
+                      </button>
+                    </form>
+                  </>
+                ) : (
+                  <a href="/auth/login" class="btn btn-primary">
+                    Sign in with Google
+                  </a>
+                )}
+              </nav>
+            </div>
+          </header>
+          <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-6 md:py-10">{children}</main>
+          <footer class="mx-auto w-full max-w-6xl px-4 pb-8 text-sm text-ink-soft md:px-6">
+            <a class="underline underline-offset-4" href="/privacy">
+              Privacy
             </a>
-          )}
-          <a href={user ? "/account" : "/auth/login"} class={tabLink(tab === "account")}>
-            <UserIcon />
-            {user ? "Account" : "Sign in"}
-          </a>
-        </nav>
-      </body>
-    </html>
+          </footer>
+          <nav
+            class="fixed inset-x-0 bottom-0 z-10 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+            aria-label="Main"
+          >
+            <a href="/" class={tabLink(tab === "home")}>
+              <HomeIcon />
+              Home
+            </a>
+            {user && user.role !== "professor" && (
+              <a href={roleHref} class={tabLink(tab === "role")}>
+                {user.role === "admin" ? <ShieldIcon /> : <CapIcon />}
+                {roleLabel}
+              </a>
+            )}
+            <a href={user ? "/account" : "/auth/login"} class={tabLink(tab === "account")}>
+              <UserIcon />
+              {user ? "Account" : "Sign in"}
+            </a>
+          </nav>
+        </body>
+      </html>
+    </>
   );
 };
