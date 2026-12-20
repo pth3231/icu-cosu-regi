@@ -10,5 +10,10 @@
       "database_id": "1911b511-9fb3-49a5-b8af-6d4e2c97e9b1",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  "previews": {
+    "d1_databases": [
+      { "binding": "DB", "database_id": "c9e1ee5e-ad27-476b-a769-3852ba46b3ba" }
+    ]
+  }
 }

@@ -122,7 +122,7 @@ CI never receives production secrets. Fork PRs cannot read secrets, which is fin
 
 ## Step 3: Merge gate
 
-Add a third ruleset, `require-checks`, targeting `main` and `develop` with **no bypass actors**, containing a `required_status_checks` rule for the `check` context with strict mode on (the branch must be up to date). A separate ruleset is needed because the existing `main` ruleset lets the admin bypass the approval step, and a bypass there would also skip the checks.
+Add a third ruleset, `require-checks`, targeting `main` and `develop` with **no bypass actors**, containing a `required_status_checks` rule for the `check` context with strict mode off. Strict mode would force `develop` to be up to date with `main` before every release PR, and merge-commit releases always leave `develop` one commit behind. A separate ruleset is needed because the existing `main` ruleset lets the admin bypass the approval step, and a bypass there would also skip the checks.
 
 Apply it with the same `gh api .../rulesets` command as the others. The check must have run at least once before GitHub lets you require it (it has).
 

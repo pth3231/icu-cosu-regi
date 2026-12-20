@@ -12,6 +12,8 @@ Rules for code and style are in [CONVENTION.md](CONVENTION.md).
 
 The rules are stored in `.github/rulesets/` and applied with the commands in the section "Applying the branch rules" below.
 
+Branches are deleted automatically after their PR merges (repository setting "Automatically delete head branches"). `main` and `develop` are protected from deletion by the rulesets, so a release PR from `develop` never deletes it. Delete any leftover local branch yourself with `git branch -D <name>` once its PR is merged.
+
 ## Workflow
 
 1. Open or pick an issue. Every change starts with an issue.
@@ -56,6 +58,7 @@ Needs a GitHub repository with `main` as the default branch. Rulesets on private
 ```sh
 gh api repos/OWNER/REPO/rulesets --method POST --input .github/rulesets/main.json
 gh api repos/OWNER/REPO/rulesets --method POST --input .github/rulesets/develop.json
+gh api repos/OWNER/REPO/rulesets --method POST --input .github/rulesets/require-checks.json
 ```
 
 ## Licensing of contributions
