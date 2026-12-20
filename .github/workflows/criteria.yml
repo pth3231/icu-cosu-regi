@@ -1,0 +1,18 @@
+name: Criteria
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+    branches: [develop, main]
+permissions:
+  contents: read
+  issues: read
+jobs:
+  criteria:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: .github/scripts/check-criteria.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BODY: ${{ github.event.pull_request.body }}
+          REPO: ${{ github.repository }}
