@@ -2,7 +2,7 @@
   "name": "icu-cosu-regi",
   "main": "src/index.tsx",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./public" },
+  "assets": { "directory": "./public", "binding": "ASSETS" },
   // Confirm the real ICU email domain before the first sign-in deploy.
   "vars": { "ICU_EMAIL_DOMAIN": "icu.ac.jp" },
   "d1_databases": [
