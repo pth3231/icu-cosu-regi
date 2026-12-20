@@ -14,7 +14,11 @@ app.post("/login/:id/:role", async (c) => {
   const now = c.req.query("now") ? Number(c.req.query("now")) : undefined;
   await startSession(
     c,
-    { id: Number(c.req.param("id")), role: c.req.param("role") as "student" },
+    {
+      id: Number(c.req.param("id")),
+      googleSub: c.req.query("sub") ?? "sub-1",
+      role: c.req.param("role") as "student",
+    },
     now,
   );
   return c.text("ok");
@@ -96,6 +100,18 @@ describe("requireUser (write routes)", () => {
     const cookie = cookieOf(await call(`/login/${user.id}/admin`, { method: "POST" }));
     const res = await call("/write", withCookie(cookie));
     expect(await res.json()).toEqual({ id: user.id, role: "student" });
+  });
+
+  it("rejects an old cookie after its user was deleted and the id was reused", async () => {
+    const user = await newUser();
+    const cookie = cookieOf(await call(`/login/${user.id}/student`, { method: "POST" }));
+    await db.prepare("DELETE FROM users WHERE id = ?").bind(user.id).run();
+    await db
+      .prepare("INSERT INTO users (id, email, google_sub) VALUES (?, 'bob@icu.ac.jp', 'sub-2')")
+      .bind(user.id)
+      .run();
+    const res = await call("/write", withCookie(cookie));
+    expect(res.status).toBe(401);
   });
 
   it("blocks a deleted user at once and clears the cookie", async () => {

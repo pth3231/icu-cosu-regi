@@ -3,7 +3,7 @@ import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
 import { findUserById, type Role, type User } from "../db/users";
 
-export type Session = { id: number; role: Role; exp: number };
+export type Session = { id: number; sub: string; role: Role; exp: number };
 export type SessionEnv = {
   Bindings: { DB: D1Database; SESSION_SECRET: string };
   Variables: { session: Session | null; user: User };
@@ -15,10 +15,15 @@ const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 export async function startSession(
   c: Context<SessionEnv>,
-  user: { id: number; role: Role },
+  user: { id: number; googleSub: string; role: Role },
   now = nowSeconds(),
 ) {
-  const session: Session = { id: user.id, role: user.role, exp: now + MAX_AGE };
+  const session: Session = {
+    id: user.id,
+    sub: user.googleSub,
+    role: user.role,
+    exp: now + MAX_AGE,
+  };
   await setSignedCookie(c, COOKIE, JSON.stringify(session), c.env.SESSION_SECRET, {
     httpOnly: true,
     secure: true,
@@ -39,9 +44,11 @@ async function readSession(c: Context<SessionEnv>): Promise<Session | null> {
       typeof s === "object" &&
       s !== null &&
       "id" in s &&
+      "sub" in s &&
       "role" in s &&
       "exp" in s &&
       typeof s.id === "number" &&
+      typeof s.sub === "string" &&
       typeof s.role === "string" &&
       typeof s.exp === "number" &&
       s.exp > nowSeconds();
@@ -60,7 +67,9 @@ export const sessionMiddleware = createMiddleware<SessionEnv>(async (c, next) =>
 // Reloads the user row, so a deleted or demoted user is blocked at once.
 export const requireUser = createMiddleware<SessionEnv>(async (c, next) => {
   const session = c.get("session");
-  const user = session ? await findUserById(c.env.DB, session.id) : null;
+  const found = session ? await findUserById(c.env.DB, session.id) : null;
+  // SQLite can reuse a row id after a delete, so the Google id must match too.
+  const user = found && found.googleSub === session?.sub ? found : null;
   if (!user) {
     if (session) endSession(c);
     return c.text("Sign in required", 401);
