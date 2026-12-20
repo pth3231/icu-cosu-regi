@@ -1,13 +1,11 @@
 import type { Context } from "hono";
 import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
-import { findUserById, type Role, type User } from "../db/users";
+import { findUserById, type Role } from "../db/users";
+import type { Env } from "../env";
 
 export type Session = { id: number; sub: string; role: Role; exp: number };
-export type SessionEnv = {
-  Bindings: { DB: D1Database; SESSION_SECRET: string };
-  Variables: { session: Session | null; user: User };
-};
+export type SessionEnv = Env;
 
 const COOKIE = "session";
 const MAX_AGE = 30 * 24 * 60 * 60;
