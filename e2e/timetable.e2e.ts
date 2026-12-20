@@ -254,8 +254,13 @@ test.describe("timetable page: grid and planning", () => {
     await add(page, a);
     await showPlan(page, info);
     expect(await overflow(page)).toBeLessThanOrEqual(0);
-    const box = await page.locator(`[data-block="${a.id}"]`).first().boundingBox();
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5);
+    // The phone redraws once when the plan view opens, so measure until it settles.
+    await expect
+      .poll(
+        async () =>
+          (await page.locator(`[data-block="${a.id}"]`).first().boundingBox())?.height ?? 0,
+      )
+      .toBeGreaterThanOrEqual(43.5);
   });
 
   test("no console errors while planning", async ({ page }, info) => {
