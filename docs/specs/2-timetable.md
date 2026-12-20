@@ -10,7 +10,7 @@ A student builds a weekly plan for a term in minutes, on a phone or a laptop, wi
 
 - Two ways in: pick courses from a list and they appear on the grid, or pick a grid slot and see the courses that fit it.
 - A course that clashes with the plan is refused automatically, and the student is told what it clashes with.
-- One plan per term (Autumn, Winter or Spring plus the year, such as 2026 Autumn). Tabs switch between terms. A signed-in student's plans are saved to the account.
+- Up to 3 plans per term (Autumn, Winter or Spring plus the year, such as 2026 Autumn), to compare options. Tabs switch between terms and a small selector switches between Plan 1, 2 and 3. A signed-in student's plans are saved to the account.
 - Usable without signing in. A guest's plan stays on their device. Signing in adds saving across devices.
 - A draft survives a refresh, a closed tab and a bad connection.
 - Smooth on a phone: tap to add, optional drag.
@@ -44,20 +44,32 @@ Days: Monday to Saturday, codes `M TU W TH F SA`.
 
 Every slot is a **time range**, not just a period number. Two courses clash when their ranges overlap on the same day. This matters for **super periods**: a super period is a longer class block (about 1.5 times a normal period) that overlaps the normal periods next to it, so a plain "same period number" check would miss real clashes.
 
-Normal periods (from the ICUrriculum screenshot, confirmed by the owner for 2026):
+The source is ICU's official "New Timetable (from Academic Year 2025)" table.
+
+Normal periods, every day Monday to Saturday:
 
 | Period | Time |
 |---|---|
 | 1 | 08:45 to 10:00 |
 | 2 | 10:10 to 11:25 |
 | 3 | 11:35 to 12:50 |
-| lunch | 12:50 to 14:00 (not bookable) |
+| lunch | 12:50 to 14:00 (no normal class) |
 | 4 | 14:00 to 15:15 |
 | 5 | 15:25 to 16:40 |
 | 6 | 16:50 to 18:05 |
 | 7 | 18:15 to 19:30 |
 
-Super periods (written `*4/M` in ICUMap, "Super 4", "Super 5", "Super 7"): each has its own start and end time, taken from ICU's official timetable. They are data in one table (`src/timetable/schedule.ts`), so fixing a time is one edit. The exact times are an open question below: ICU's pages I found disagree (75 or 65 minute normal periods, 105 minute super periods), so I will not guess them.
+Super periods, only on **Monday, Wednesday, Thursday and Friday** (none on Tuesday or Saturday):
+
+| Super | Time | Overlaps normal periods |
+|---|---|---|
+| Super 4 | 13:20 to 15:15 | the end of lunch time and all of period 4 |
+| Super 5 | 15:25 to 17:20 | all of period 5 and the start of period 6 |
+| Super 7 | 18:15 to 20:10 | all of period 7 and 40 minutes after it |
+
+They are written `*4/M`, `*5/W`, `*7/F` in ICUMap. All times live in one table (`src/timetable/schedule.ts`), so a change is one edit. The validator rejects a super period on Tuesday or Saturday. The tests include the clashes this causes, for example a Super 5 course on Monday clashes with a period 5 or period 6 course on Monday, but not with period 4.
+
+**Grid drawing.** Because slots are time ranges, the grid places each block by its start and end time (rows are 5 minute units), so a super block is drawn taller and sits across the rows it overlaps. Lunch is shown as a shaded band.
 
 ## Catalog format
 
@@ -104,9 +116,9 @@ Lives in `src/timetable/` with no browser or Worker imports, so one set of unit 
 
 ## Screens
 
-**Laptop (two columns).** Left: course search with filters (term is the tab, language, code or major, instructor text). Right: term tabs (for example 2026 Autumn, 2026 Winter, 2026 Spring), the weekly grid, total credits, Save. Matches the ICUrriculum layout the owner likes.
+**Laptop (two columns).** Left: course search with filters (term is the tab, language, code or major, instructor text). Right: term tabs (for example 2026 Autumn, 2026 Winter, 2026 Spring), plan chips (Plan 1, Plan 2, Plan 3, rename and clear in a small menu), the weekly grid, total credits, Save. Matches the ICUrriculum layout the owner likes.
 
-**Phone (one view at a time).** A two-way switch at the top: **Courses** and **Timetable**. Tapping a course card adds it and shows a short confirmation; the Timetable view shows the grid with course blocks. Term tabs scroll sideways. The grid shows period numbers and day letters, a block shows the code (full title in a detail sheet on tap).
+**Phone (one view at a time).** A two-way switch at the top: **Courses** and **Timetable**. Tapping a course card adds it and shows a short confirmation; the Timetable view shows the grid with course blocks. Term tabs scroll sideways, and the plan chips sit under them. The grid shows period numbers and day letters, a block shows the code (full title in a detail sheet on tap).
 
 **Slot-first mode.** Tapping an empty cell sets a "slot filter": the list shows only courses that meet that slot and do not clash. A chip "Mon 3rd period ×" clears it. On a phone the tap switches to the Courses view with the chip set.
 
@@ -120,24 +132,24 @@ Lives in `src/timetable/` with no browser or Worker imports, so one set of unit 
 
 ## State and saving
 
-One plan per term. The term id is the year plus a letter: `2026A` Autumn, `2026W` Winter, `2026S` Spring.
+Up to 3 plans per term, numbered 1 to 3, each with an optional name (at most 24 characters, default "Plan 1"). The term id is the year plus a letter: `2026A` Autumn, `2026W` Winter, `2026S` Spring.
 
 - **Who can use it:** everyone. The timetable page, the catalog and all the rules work without signing in. Only saving to an account needs sign-in. A guest sees a quiet note: "Sign in to keep this plan on all your devices."
-- **Browser:** one key `icu:timetable:v1` in `localStorage` holds, per term, `{ courseIds, savedAt, dirty }`. The page reads it on load and writes on every change. A guest's plan lives only here, so it is lost if they clear the site data, and the page says so.
-- **Server:** tables `plans(user_id, term, updated_at, PRIMARY KEY (user_id, term))` and `plan_courses(user_id, term, course_id)`.
-- **Save** (signed-in only; button, or automatically 5 seconds after the last change while online): `PUT /api/plans/:term` with `{ courseIds }`. The Worker loads the catalog from its static assets binding (free, no extra request), runs `validatePlan`, and replaces the term's rows in one D1 batch.
-- **Load:** `GET /api/plans` once per page visit for a signed-in student, returning every term.
-- **Signing in with a guest draft:** if the account has no saved plan for that term, the draft is uploaded. If it does, the student chooses (keep mine or use saved), per term.
+- **Browser:** one key `icu:timetable:v1` in `localStorage` holds, per term and plan number, `{ name, courseIds, savedAt, dirty }`, plus the active term and plan. The page reads it on load and writes on every change. A guest's plan lives only here, so it is lost if they clear the site data, and the page says so.
+- **Server:** tables `plans(user_id, term, slot, name, updated_at, PRIMARY KEY (user_id, term, slot))` with `slot` 1 to 3, and `plan_courses(user_id, term, slot, course_id)`.
+- **Save** (signed-in only; button, or automatically 5 seconds after the last change while online): `PUT /api/plans/:term/:slot` with `{ name, courseIds }`. The Worker loads the catalog from its static assets binding (free, no extra request), runs `validatePlan`, and replaces that plan's rows in one D1 batch.
+- **Load:** `GET /api/plans` once per page visit for a signed-in student, returning every term and plan.
+- **Signing in with a guest draft:** for each term and plan number where the account has nothing saved, the draft is uploaded. Where it does, the student chooses (keep mine or use saved).
 - **Merge rule (signed in):** the newest `updated_at` wins. A `dirty` local copy is sent first. If the server copy is newer than a dirty local copy, the student chooses.
 - **Offline or limit hit:** Save fails quietly, the plan stays `dirty`, a badge says "Not saved yet", and it retries when the connection returns and on the next visit.
-- **Limits:** at most 20 courses per plan. Terms must exist in the catalog list. The Worker enforces them and answers 422 with a reason.
-- **Delete:** `DELETE /api/plans/:term` clears the term's saved plan.
+- **Limits:** plan number 1 to 3 only (a fourth is refused with 422), at most 20 courses per plan, a name of at most 24 characters. Terms must exist in the catalog list. The Worker enforces them and answers 422 with a reason.
+- **Delete:** `DELETE /api/plans/:term/:slot` clears that saved plan.
 - **Security:** `/api/plans` routes need `requireUser` (reads the database). A user only ever touches their own rows, because the user id comes from the session, never the request. CSRF stays on. JSON bodies are size-limited.
 - **Ratings and feedback** (milestone 6) always require sign-in. A guest who tries is sent to sign in.
 
 ## Free-tier cost
 
-Guests cost nothing after the page and catalog load. A signed-in student: about 1 load and 1 to 3 saves per day, 1 D1 read at load and 1 batch of writes per save (one plan row plus up to 20 course rows). The catalog file is a static asset, so browsing is free.
+Guests cost nothing after the page and catalog load. A signed-in student: about 1 load and 1 to 3 saves per day, 1 D1 read at load and 1 batch of writes per save (one plan row plus up to 20 course rows). Three plans per term do not change this, because only the plan being edited is saved. The catalog file is a static asset, so browsing is free.
 
 ## Testing
 
@@ -156,10 +168,11 @@ Guests cost nothing after the page and catalog load. A signed-in student: about 
 
 - Period times for normal periods: correct.
 - `*` means a super period, about 1.5 times a normal period.
-- One plan per term, chosen by term tabs.
+- Up to 3 plans per term (changed from one), chosen with term tabs and plan chips.
+- Super period times and days: from ICU's official table (above).
 - Most features work without sign-in. Ratings and feedback need it.
 
 ## Open questions for the owner
 
-1. What are the exact start and end times of Super 4, Super 5 and Super 7 for 2026, and on which days do they run? The official ICU timetable image has them. Until then the sample catalog uses clearly marked placeholder times.
-2. Should the Spring term appear in the tabs before its catalog exists? Default: only terms that have a catalog file get a tab.
+1. Should the Spring term appear in the tabs before its catalog exists? Default: only terms that have a catalog file get a tab.
+2. Super periods do not appear in the screenshot of the old ICUrriculum grid. Do you want a small "Super" tag on those blocks? Default: yes.
