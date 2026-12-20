@@ -101,6 +101,58 @@
     box-shadow: inset 0 0 0 1px #d2bf99;
   }
   /* Top nav: a soft tray with pill links; the current page is a raised pill. */
+  /* Mobile tab bar: a raised sheet, so it reads as its own layer under the page. */
+  .tabbar {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 10;
+    display: flex;
+    gap: 0.25rem;
+    border-top: 1px solid var(--color-line);
+    border-radius: 1.4rem 1.4rem 0 0;
+    background: var(--color-surface);
+    padding: 0.35rem 0.6rem calc(0.35rem + env(safe-area-inset-bottom));
+    box-shadow: 0 -12px 28px -16px rgb(43 29 18 / 0.35);
+  }
+  .tab {
+    display: flex;
+    min-height: 3.4rem;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--color-ink-soft);
+    transition: color 0.2s;
+  }
+  .tab-ico {
+    display: grid;
+    width: 3.1rem;
+    height: 1.7rem;
+    place-items: center;
+    border-radius: 999px;
+    transition:
+      background-color 0.25s,
+      transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .tab-on {
+    color: var(--color-ink);
+  }
+  .tab-on .tab-ico {
+    background-color: var(--color-sunken);
+    color: var(--color-amber-deep);
+  }
+  .tab:active .tab-ico {
+    transform: scale(0.92);
+  }
+  /* Page footer: its own band, divided from the content by a line. */
+  .site-footer {
+    border-top: 1px solid var(--color-line);
+    background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+  }
   .nav-tray {
     display: flex;
     align-items: center;
@@ -299,6 +351,7 @@
     -webkit-touch-callout: none;
   }
   .tt-card {
+    cursor: pointer;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 0.75rem;
@@ -341,6 +394,22 @@
     padding: 0 0.5rem;
     color: var(--color-ink-soft);
   }
+  .tt-title-btn {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    width: 100%;
+    padding: 0;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+    border-radius: 0.4rem;
+  }
+  .tt-card:hover .tt-title-btn {
+    text-decoration: underline;
+    text-decoration-color: var(--color-line);
+    text-underline-offset: 3px;
+  }
   .tt-title {
     margin-top: 0.3rem;
     font-size: 0.9rem;
@@ -352,21 +421,64 @@
     color: var(--color-ink-soft);
   }
   .tt-slots {
+    overflow-wrap: anywhere;
     margin-top: 0.4rem;
     font-size: 0.8rem;
     font-weight: 500;
   }
+  /* The time filter: "Time 2/F" with a round close button, in one line. */
   .tt-slotchip {
-    align-self: flex-start;
+    display: inline-flex;
     min-height: 44px;
+    align-self: flex-start;
+    align-items: center;
+    gap: 0.45rem;
+    border: 4px solid transparent;
+    background-clip: padding-box;
     border-radius: 999px;
-    background: var(--color-surface);
-    padding: 0 1.05rem;
+    background-color: color-mix(in srgb, var(--color-amber-deep) 9%, var(--color-surface));
+    padding: 0 0.3rem 0 0.85rem;
     font-size: 0.8125rem;
-    font-weight: 700;
     color: var(--color-amber-deep);
-    box-shadow: inset 0 0 0 2px var(--color-amber-deep);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-amber-deep) 40%, transparent);
+    transition:
+      background-color 0.2s,
+      box-shadow 0.2s,
+      transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: pop 0.3s cubic-bezier(0.2, 1.1, 0.3, 1) both;
   }
+  .tt-slotchip:hover {
+    background-color: color-mix(in srgb, var(--color-amber-deep) 16%, var(--color-surface));
+    transform: translateY(-1px);
+  }
+  .tt-slotchip:active {
+    transform: scale(0.96);
+  }
+  .tt-chip-label {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    opacity: 0.75;
+  }
+  .tt-slotchip b {
+    font-weight: 800;
+    letter-spacing: 0.02em;
+  }
+  .tt-chip-x {
+    display: grid;
+    width: 1.4rem;
+    height: 1.4rem;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--color-amber-deep);
+    color: var(--color-surface);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .tt-slotchip:hover .tt-chip-x {
+    transform: rotate(90deg);
+  }
+
   .tt-slotchip[hidden] {
     display: none;
   }
@@ -580,6 +692,11 @@
     transform: translateY(-1px);
     filter: drop-shadow(0 5px 6px rgb(43 29 18 / 0.18));
   }
+  .tt-block.tt-out,
+  .tt-toast.tt-out {
+    animation: out 0.19s ease-in both;
+    pointer-events: none;
+  }
   .tt-block.tt-new {
     animation: pop 0.38s cubic-bezier(0.2, 1.1, 0.3, 1) both;
   }
@@ -695,6 +812,18 @@
   .tt-dialog::backdrop {
     background: rgb(43 29 18 / 0.45);
   }
+  .tt-dialog[open] {
+    animation: sheet 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .tt-dialog[open]::backdrop {
+    animation: fade 0.26s ease-out both;
+  }
+  .tt-dialog.tt-closing {
+    animation: sheet-out 0.18s ease-in both;
+  }
+  .tt-dialog.tt-closing::backdrop {
+    animation: fade-out 0.18s ease-in both;
+  }
   .tt-facts {
     margin-top: 1rem;
     display: grid;
@@ -715,10 +844,8 @@
     font-weight: 600;
   }
   .tt-x {
-    width: 1em;
-    height: 1em;
-    margin-left: 0.35rem;
-    vertical-align: -0.12em;
+    width: 0.6rem;
+    height: 0.6rem;
   }
   @media (max-width: 1023px) {
     #timetable[data-view="courses"] .tt-plan,
@@ -735,6 +862,33 @@
   }
   35% {
     transform: scale(1.08);
+  }
+}
+@keyframes out {
+  to {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes sheet {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sheet-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
   }
 }
 @keyframes pop {
@@ -773,6 +927,15 @@ main > * {
     animation: none;
   }
   .btn,
+  .tt-slotchip,
+  .tt-dialog[open],
+  .tt-dialog.tt-closing,
+  .tt-dialog[open]::backdrop,
+  .tt-dialog.tt-closing::backdrop,
+  .tt-block.tt-out,
+  .tt-toast.tt-out,
+  .nav-link,
+  .tab,
   .tt-terms button,
   .tt-chips button,
   .tt-cell-btn,
