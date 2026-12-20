@@ -60,4 +60,6 @@ Every change starts with an issue, goes through a pull request into `develop`, a
 
 ## License
 
-Not chosen yet. Until a license is added, all rights are reserved.
+[MIT](LICENSE). The copyright notice must stay with copies and substantial portions of the code.
+
+If you build on this project, please credit the original author and link back to https://github.com/pth3231/icu-cosu-regi.
