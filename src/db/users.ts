@@ -2,7 +2,12 @@ export type Role = "student" | "professor" | "admin";
 export type User = { id: number; email: string; googleSub: string; role: Role };
 
 type Row = { id: number; email: string; google_sub: string; role: Role };
-const toUser = (r: Row): User => ({ id: r.id, email: r.email, googleSub: r.google_sub, role: r.role });
+const toUser = (r: Row): User => ({
+  id: r.id,
+  email: r.email,
+  googleSub: r.google_sub,
+  role: r.role,
+});
 
 // shortcut: a known user whose Google email changed keeps the stored email, upgrade when renames matter.
 export async function findOrCreateUser(
@@ -17,10 +22,13 @@ export async function findOrCreateUser(
 
   try {
     const created = await db
-      .prepare("INSERT INTO users (email, google_sub) VALUES (?, ?) RETURNING id, email, google_sub, role")
+      .prepare(
+        "INSERT INTO users (email, google_sub) VALUES (?, ?) RETURNING id, email, google_sub, role",
+      )
       .bind(input.email.trim().toLowerCase(), input.googleSub)
       .first<Row>();
-    return { user: toUser(created!) };
+    if (!created) throw new Error("insert returned no row");
+    return { user: toUser(created) };
   } catch (err) {
     // The unique index is the authority, so a race between two sign-ins cannot create two accounts.
     if (!String(err).includes("UNIQUE")) throw err;

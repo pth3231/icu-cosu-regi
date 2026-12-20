@@ -33,6 +33,33 @@ The `criteria` check enforces this. It reads the PR description, finds every `Re
 
 GitHub closes an issue automatically only when the PR that says `Closes #N` merges into the default branch (`main`). Feature PRs go into `develop`, so they use `Refs #N`. The release PR carries the `Closes #N` lines, and the issues close when it merges into `main`. Check on the first release that this worked.
 
+## Local development and testing
+
+Needs Node 24 or newer. Local runs use a local D1 database kept in `.wrangler/` (gitignored). They never touch production. Do not add `--remote` to experiment.
+
+**Run the app by hand**
+
+1. `npm install`
+2. `npm run db:migrate:local` creates the local database from `migrations/`.
+3. `npm run dev` builds the assets and starts Wrangler at http://localhost:8787.
+4. Check it:
+   - Open http://localhost:8787. The page loads with styles.
+   - `curl localhost:8787/health` returns `{"ok":true}`.
+   - `curl -i localhost:8787/nope` returns 404.
+5. Look inside the database: `npx wrangler d1 execute DB --local --command "SELECT * FROM users"`.
+6. Start over: stop the server, delete `.wrangler/state`, run step 2 again.
+
+Sign-in is not built yet. When it is, this section will gain the `.dev.vars` steps and the dev-only fake login.
+
+**Run the automated checks** (CI runs the same four, so run them before opening a PR)
+
+| Command | What it checks |
+|---|---|
+| `npm run lint` | Style and common mistakes (Biome). Any warning fails. Fix with `npm run lint:fix` |
+| `npm run typecheck` | Types |
+| `npm test` | Tests, on a real local D1 |
+| `npm run build` | CSS and browser bundle |
+
 ## Issues
 
 Create issues from the templates in `.github/ISSUE_TEMPLATE/`. Blank issues are disabled.
