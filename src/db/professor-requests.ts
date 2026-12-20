@@ -36,3 +36,48 @@ export async function requestProfessorRole(
   const existing = await getRequest(db, user.id);
   return { error: existing?.status === "rejected" ? "cooldown" : "pending" };
 }
+
+export type PendingRequest = {
+  userId: number;
+  email: string;
+  note: string | null;
+  createdAt: string;
+};
+
+export async function listPending(db: D1Database): Promise<PendingRequest[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT r.user_id, u.email, r.note, r.created_at FROM professor_requests r
+       JOIN users u ON u.id = r.user_id WHERE r.status = 'pending' ORDER BY r.created_at`,
+    )
+    .all<{ user_id: number; email: string; note: string | null; created_at: string }>();
+  return results.map((r) => ({
+    userId: r.user_id,
+    email: r.email,
+    note: r.note,
+    createdAt: r.created_at,
+  }));
+}
+
+// One D1 batch is one transaction: the role change only happens while the request is still
+// pending, and the status only changes if it was pending.
+export async function decide(
+  db: D1Database,
+  userId: number,
+  decision: "approved" | "rejected",
+): Promise<boolean> {
+  const promote = db
+    .prepare(
+      `UPDATE users SET role = 'professor' WHERE id = ?1 AND role = 'student'
+       AND EXISTS (SELECT 1 FROM professor_requests WHERE user_id = ?1 AND status = 'pending')`,
+    )
+    .bind(userId);
+  const record = db
+    .prepare(
+      `UPDATE professor_requests SET status = ?2, decided_at = datetime('now')
+       WHERE user_id = ?1 AND status = 'pending'`,
+    )
+    .bind(userId, decision);
+  const results = await db.batch(decision === "approved" ? [promote, record] : [record]);
+  return (results.at(-1)?.meta.changes ?? 0) > 0;
+}

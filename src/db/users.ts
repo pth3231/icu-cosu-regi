@@ -48,3 +48,15 @@ export async function findUserById(db: D1Database, id: number): Promise<User | n
     .first<Row>();
   return row ? toUser(row) : null;
 }
+
+// The account whose email is ADMIN_EMAIL becomes admin when it signs in.
+export async function promoteIfAdmin(
+  db: D1Database,
+  user: User,
+  adminEmail: string,
+): Promise<User> {
+  const admin = adminEmail.trim().toLowerCase();
+  if (!admin || user.email !== admin || user.role === "admin") return user;
+  await db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").bind(user.id).run();
+  return { ...user, role: "admin" };
+}

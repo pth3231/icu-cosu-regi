@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { csrf } from "hono/csrf";
 import { sessionMiddleware } from "./auth/session";
 import type { Env } from "./env";
+import { admin } from "./routes/admin";
 import { auth } from "./routes/auth";
 import { dev } from "./routes/dev";
 import { professor } from "./routes/professor";
@@ -12,6 +13,7 @@ const app = new Hono<Env>();
 // Rejects form posts whose Origin is another site.
 app.use(csrf());
 app.use(sessionMiddleware);
+app.route("/admin", admin);
 app.route("/auth", auth);
 app.route("/dev", dev);
 app.route("/professor", professor);
