@@ -15,22 +15,22 @@ dev.use(async (c, next) => (c.env.ENVIRONMENT === "dev" ? next() : c.notFound())
 dev.get("/login", (c) =>
   c.html(
     <Layout title="Dev login">
-      <h1 class="text-2xl font-semibold">Dev login</h1>
-      <p class="mt-1 text-sm text-stone-600">Local development only.</p>
-      <form method="post" action="/dev/login" class="mt-4 flex flex-col gap-3">
+      <h1 class="text-2xl font-bold tracking-tight">Dev login</h1>
+      <p class="mt-1 text-sm text-ink-soft">Local development only.</p>
+      <form method="post" action="/dev/login" class="panel mt-4 flex max-w-md flex-col gap-3">
         <label>
           Email
-          <input name="email" type="email" required class="ml-2 border px-2 py-1" />
+          <input name="email" type="email" required class="field mt-1" />
         </label>
         <label>
           Role
-          <select name="role" class="ml-2 border px-2 py-1">
+          <select name="role" class="field mt-1">
             {ROLES.map((r) => (
               <option value={r}>{r}</option>
             ))}
           </select>
         </label>
-        <button type="submit" class="w-fit rounded bg-stone-900 px-3 py-1 text-white">
+        <button type="submit" class="btn btn-primary">
           Sign in
         </button>
       </form>

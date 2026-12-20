@@ -5,9 +5,9 @@ import type { Env } from "./env";
 import { admin } from "./routes/admin";
 import { auth } from "./routes/auth";
 import { dev } from "./routes/dev";
+import { account, home } from "./routes/home";
 import { privacy } from "./routes/privacy";
 import { professor } from "./routes/professor";
-import { Layout } from "./views/layout";
 
 const app = new Hono<Env>();
 
@@ -19,16 +19,9 @@ app.route("/auth", auth);
 app.route("/dev", dev);
 app.route("/privacy", privacy);
 app.route("/professor", professor);
+app.route("/account", account);
+app.route("/", home);
 
 app.get("/health", (c) => c.json({ ok: true }));
-
-app.get("/", (c) =>
-  c.html(
-    <Layout title="ICU Course Registration" signedIn={c.get("session") !== null}>
-      <h1 class="text-3xl font-semibold">ICU Course Registration</h1>
-      <p class="mt-2 text-stone-600">Work in progress.</p>
-    </Layout>,
-  ),
-);
 
 export default app;

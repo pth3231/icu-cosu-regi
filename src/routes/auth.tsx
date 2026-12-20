@@ -19,9 +19,9 @@ const random = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
 
 const notice = (title: string, message: string) => (
   <Layout title={title}>
-    <h1 class="text-2xl font-semibold">{title}</h1>
-    <p class="mt-2 text-stone-600">{message}</p>
-    <a class="mt-4 inline-block underline" href="/auth/login">
+    <h1 class="text-2xl font-bold tracking-tight">{title}</h1>
+    <p class="mt-2 max-w-prose text-ink-soft">{message}</p>
+    <a class="btn btn-primary mt-5" href="/auth/login">
       Try again
     </a>
   </Layout>

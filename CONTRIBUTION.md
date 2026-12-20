@@ -108,3 +108,7 @@ By opening a pull request, you agree that your contribution is licensed under th
 ## Security
 
 Never commit `.env` files, API keys or other sensitive information. If a secret is committed, revoke it first, then clean the history.
+
+## End-to-end tests
+
+`npm run test:e2e` drives a real browser (Chromium) on a laptop and a phone viewport against a private local database on port 8790, so it never touches `.dev.vars` or real data. First time: `npx playwright install chromium`. CI runs it too.

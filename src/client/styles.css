@@ -1,1 +1,117 @@
 @import "tailwindcss";
+
+/* Warm paper and cocoa, from the ICUrriculum screenshots, with a deeper amber for contrast. */
+@theme {
+  --color-paper: #faf4e8;
+  --color-surface: #fffcf6;
+  --color-sunken: #f1e7d3;
+  --color-line: #e3d4b8;
+  --color-ink: #2b1d12;
+  --color-ink-soft: #66543f;
+  --color-amber: #e9b44c;
+  --color-amber-deep: #9a4a12;
+  --color-ok: #2c6b4b;
+  --color-danger: #a3261f;
+  --font-sans: ui-rounded, "Hiragino Maru Gothic ProN", "Segoe UI", system-ui, sans-serif;
+  --shadow-card: 0 1px 2px rgb(60 38 12 / 0.06), 0 8px 24px -12px rgb(60 38 12 / 0.18);
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+  ::selection {
+    background: var(--color-amber);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-amber-deep);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  button,
+  a {
+    touch-action: manipulation;
+  }
+  textarea,
+  input,
+  select {
+    font: inherit;
+  }
+}
+
+@layer components {
+  .btn {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 0.875rem;
+    padding: 0.5rem 1.1rem;
+    font-weight: 600;
+    transition:
+      background-color 0.15s,
+      transform 0.15s;
+  }
+  .btn:active {
+    transform: scale(0.98);
+  }
+  .btn-primary {
+    background: var(--color-ink);
+    color: var(--color-surface);
+  }
+  .btn-primary:hover {
+    background: #46301d;
+  }
+  .btn-quiet {
+    background: var(--color-sunken);
+    color: var(--color-ink);
+  }
+  .btn-quiet:hover {
+    background: var(--color-line);
+  }
+  .field {
+    width: 100%;
+    min-height: 44px;
+    border: 1px solid var(--color-line);
+    border-radius: 0.875rem;
+    background: var(--color-surface);
+    padding: 0.5rem 0.9rem;
+  }
+  .field::placeholder {
+    color: var(--color-ink-soft);
+  }
+  .panel {
+    border: 1px solid var(--color-line);
+    border-radius: 1.25rem;
+    background: var(--color-surface);
+    padding: 1.25rem;
+    box-shadow: var(--shadow-card);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0.001;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+main > * {
+  animation: rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  main > * {
+    animation: none;
+  }
+  .btn {
+    transition: none;
+  }
+}
