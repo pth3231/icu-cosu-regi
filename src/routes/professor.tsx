@@ -10,23 +10,29 @@ professor.get("/", requireUserPage, async (c) => {
   const user = c.get("user");
   const request = await getRequest(c.env.DB, user.id);
   return c.html(
-    <Layout title="Professor role" signedIn>
-      <h1 class="text-2xl font-semibold">Professor role</h1>
+    <Layout title="Professor role" user={user} tab="role">
+      <h1 class="text-2xl font-bold tracking-tight">Professor role</h1>
       {user.role !== "student" ? (
-        <p class="mt-2">You are signed in as {user.role}.</p>
+        <p class="mt-3 max-w-prose">You are signed in as {user.role}.</p>
       ) : request?.status === "pending" ? (
-        <p class="mt-2">Your request is pending. The admin will review it.</p>
+        <p class="mt-3 max-w-prose">Your request is pending. The admin will review it.</p>
       ) : (
         <>
           {request?.status === "rejected" && (
-            <p class="mt-2">Your last request was rejected. You can ask again after a day.</p>
+            <p class="mt-3 max-w-prose">
+              Your last request was rejected. You can ask again after a day.
+            </p>
           )}
-          <form method="post" action="/professor/request" class="mt-4 flex flex-col gap-3">
-            <label class="flex flex-col gap-1">
+          <form
+            method="post"
+            action="/professor/request"
+            class="panel mt-4 flex max-w-xl flex-col gap-4"
+          >
+            <label class="flex flex-col gap-2 font-medium">
               Note for the admin (optional, for example a link to your faculty page)
-              <textarea name="note" maxlength={500} rows={3} class="border px-2 py-1" />
+              <textarea name="note" maxlength={500} rows={3} class="field font-normal" />
             </label>
-            <button type="submit" class="w-fit rounded bg-stone-900 px-3 py-1 text-white">
+            <button type="submit" class="btn btn-primary">
               Request the professor role
             </button>
           </form>

@@ -14,24 +14,24 @@ export const admin = new Hono<Env>();
 admin.get("/requests", requireUserPage, adminOnly, async (c) => {
   const pending = await listPending(c.env.DB);
   return c.html(
-    <Layout title="Professor requests" signedIn>
-      <h1 class="text-2xl font-semibold">Professor requests</h1>
+    <Layout title="Professor requests" user={c.get("user")} tab="role">
+      <h1 class="text-2xl font-bold tracking-tight">Professor requests</h1>
       {pending.length === 0 ? (
-        <p class="mt-2 text-stone-600">No pending requests.</p>
+        <p class="mt-2 text-ink-soft">No pending requests.</p>
       ) : (
-        <ul class="mt-4 flex flex-col gap-4">
+        <ul class="mt-4 grid gap-4 md:grid-cols-2">
           {pending.map((r) => (
-            <li class="rounded border p-4">
+            <li class="panel">
               <p class="font-medium">{r.email}</p>
-              <p class="text-sm text-stone-600">{r.note ?? "No note"}</p>
+              <p class="mt-1 break-words text-sm text-ink-soft">{r.note ?? "No note"}</p>
               <div class="mt-3 flex gap-3">
                 <form method="post" action={`/admin/requests/${r.userId}/approve`}>
-                  <button type="submit" class="rounded bg-stone-900 px-3 py-1 text-white">
+                  <button type="submit" class="btn btn-primary">
                     Approve
                   </button>
                 </form>
                 <form method="post" action={`/admin/requests/${r.userId}/reject`}>
-                  <button type="submit" class="rounded border px-3 py-1">
+                  <button type="submit" class="btn btn-quiet">
                     Reject
                   </button>
                 </form>
