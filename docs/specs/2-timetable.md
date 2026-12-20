@@ -1,6 +1,8 @@
 # Milestone 2: Interactive timetable (design)
 
-Status: proposed, waiting for the owner's approval. Scope source: `docs/ideas/1-overview-ideas.md`, priority 2.
+Status: approved by the owner to start. Scope source: `docs/ideas/1-overview-ideas.md`, priority 2.
+
+The lead feature of this milestone is the automated catalog update, specified in `docs/specs/2-catalog-update.md`. It is built first. This document covers the timetable that reads the catalog.
 
 ## Intent
 
@@ -17,7 +19,7 @@ A student builds a weekly plan for a term in minutes, on a phone or a laptop, wi
 
 ## Non-goals
 
-- The scraper (milestone 5 and later). The catalog here is a hand-made sample in the real format.
+- Scraper internals (see `docs/specs/2-catalog-update.md`). The timetable only reads the catalog files it produces. Until the first real update, a hand-made sample in the real format is used.
 - Graduation rules, term records, ratings, discussion.
 - Registering the student in ICU's real system. This app plans only.
 - Credit limits or prerequisite checks. Credits are shown, not enforced.
@@ -73,7 +75,9 @@ They are written `*4/M`, `*5/W`, `*7/F` in ICUMap. All times live in one table (
 
 ## Catalog format
 
-One file per term: `public/catalog/<term>.json`, for example `2026A.json`. Static, cacheable, fetched once per visit.
+One file per term: `public/catalog/<term>.json`, for example `2026A.json`. Static, cacheable, fetched once per visit. Written only by the update job (or by hand for the sample), checked by one validator.
+
+Term ids are the academic year plus a letter: `S` Spring, `A` Autumn, `W` Winter (ICUMap's terms 1, 2 and 3). The academic year is the year ICUMap shows, so `2026W` is the Winter term of academic year 2026.
 
 ```json
 {
@@ -82,27 +86,33 @@ One file per term: `public/catalog/<term>.json`, for example `2026A.json`. Stati
   "updated": "2026-12-01",
   "courses": [
     {
-      "id": "GEX001-1",
+      "id": "30301",
+      "regNo": "30301",
       "code": "GEX001",
+      "section": "",
       "title": "X: Introduction to Christianity",
+      "titleJa": "...",
       "lang": "J",
       "credits": 3,
+      "creditsCounted": true,
       "instructors": ["NAGAYAMA, Michi"],
       "slots": ["3/M", "3/W", "3/F"],
-      "ela": false
+      "room": "",
+      "mode": "Face to Face",
+      "note": ""
     }
   ]
 }
 ```
 
-- `id` is stable and unique per class section: `code` plus a section number. Ratings in milestone 6 attach to code plus instructor.
-- `lang` is `J`, `E` or `J&E`.
-- `slots` use the ICUMap style `period/day`. A leading `*` (as in `*4/M`) means a super period. The catalog keeps that text as is; the code turns it into a time range through the schedule table.
-- `ela: true` courses (English for Liberal Arts) carry no credits in the total, as in ICUrriculum.
-- A course with no slots (intensive, TBA) is listed but cannot be placed. It shows "no fixed time".
-- Validation: a test checks the sample file against this format. The same validator will check the scraper's output later.
+- `id` is the ICUMap registration number, unique inside a term. Ratings in milestone 6 attach to course code plus instructor.
+- `lang` is `J`, `E`, `O` or `""` (as ICUMap shows).
+- `slots` use the ICUMap style `period/day`. A leading `*` (as in `*4/W`) means a super period. The catalog keeps that text as is; the code turns it into a time range through the schedule table. Notations the code does not know fail validation.
+- `creditsCounted: false` marks courses whose credits ICUMap shows in parentheses (English for Liberal Arts). They do not add to the total, as in ICUrriculum. To be confirmed against real rows.
+- A course with no slots (intensive, TBA, about 5 percent) is listed but cannot be placed. It shows "no fixed time".
+- Validation: one validator checks the sample now and the update job's output later. Personal data never appears here.
 
-The sample is about 30 courses covering all days, all periods, 2 and 3 slot courses, `J`, `E` and `J&E`, an ELA course and a TBA course.
+The sample is about 30 courses covering all days, all periods, 2 and 3 slot courses, `J`, `E` and `O`, a course with uncounted credits and a course with no slot, copied in shape from real rows.
 
 ## Rules (pure code, shared by browser and Worker)
 
@@ -176,3 +186,4 @@ Guests cost nothing after the page and catalog load. A signed-in student: about 
 
 1. Should the Spring term appear in the tabs before its catalog exists? Default: only terms that have a catalog file get a tab.
 2. Super periods do not appear in the screenshot of the old ICUrriculum grid. Do you want a small "Super" tag on those blocks? Default: yes.
+3. The catalog update questions are listed in `docs/specs/2-catalog-update.md`.
