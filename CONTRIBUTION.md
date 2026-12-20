@@ -27,6 +27,8 @@ Branches are deleted automatically after their PR merges (repository setting "Au
 
 Each milestone has one tracker issue (label `tracking`) with a checklist of its issues. Tick an item when its PR is merged. A milestone is done when every item is ticked. Do not open a PR for an issue whose own acceptance criteria are not all ticked.
 
+The `criteria` check enforces this. It reads the PR description, finds every `Refs #N` or `Closes #N`, and fails if no issue is linked or any linked issue still has an unticked `- [ ]` box. It is required on `main` and `develop` through `.github/rulesets/require-checks.json`. The script is `.github/scripts/check-criteria.sh`.
+
 ### Why issues close on release
 
 GitHub closes an issue automatically only when the PR that says `Closes #N` merges into the default branch (`main`). Feature PRs go into `develop`, so they use `Refs #N`. The release PR carries the `Closes #N` lines, and the issues close when it merges into `main`. Check on the first release that this worked.

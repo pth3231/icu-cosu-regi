@@ -3,7 +3,13 @@
   "target": "branch",
   "enforcement": "active",
   "conditions": {
-    "ref_name": { "include": ["refs/heads/main", "refs/heads/develop"], "exclude": [] }
+    "ref_name": {
+      "include": [
+        "refs/heads/main",
+        "refs/heads/develop"
+      ],
+      "exclude": []
+    }
   },
   "bypass_actors": [],
   "rules": [
@@ -11,7 +17,14 @@
       "type": "required_status_checks",
       "parameters": {
         "strict_required_status_checks_policy": false,
-        "required_status_checks": [{ "context": "check" }]
+        "required_status_checks": [
+          {
+            "context": "check"
+          },
+          {
+            "context": "criteria"
+          }
+        ]
       }
     }
   ]
