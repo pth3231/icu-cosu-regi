@@ -12,6 +12,7 @@
    "lang": "J",
    "credits": 3,
    "creditsCounted": true,
+   "creditsText": "3",
    "instructors": [
     "SAMPLE, Aiko"
    ],
@@ -34,6 +35,7 @@
    "lang": "E",
    "credits": 3,
    "creditsCounted": true,
+   "creditsText": "3",
    "instructors": [
     "SAMPLE, Ben"
    ],
@@ -55,6 +57,7 @@
    "lang": "J",
    "credits": 3,
    "creditsCounted": true,
+   "creditsText": "3",
    "instructors": [
     "SAMPLE, Chie"
    ],
@@ -76,6 +79,7 @@
    "lang": "E",
    "credits": 3,
    "creditsCounted": true,
+   "creditsText": "3",
    "instructors": [
     "SAMPLE, Daiki"
    ],
@@ -97,6 +101,7 @@
    "lang": "O",
    "credits": 3,
    "creditsCounted": true,
+   "creditsText": "3",
    "instructors": [
     "SAMPLE, Emi"
    ],
@@ -118,6 +123,7 @@
    "lang": "J",
    "credits": 3,
    "creditsCounted": true,
+   "creditsText": "3",
    "instructors": [
     "SAMPLE, Aiko"
    ],
@@ -139,6 +145,7 @@
    "lang": "E",
    "credits": 3,
    "creditsCounted": true,
+   "creditsText": "3",
    "instructors": [
     "SAMPLE, Ben"
    ],
@@ -160,6 +167,7 @@
    "lang": "J",
    "credits": 3,
    "creditsCounted": true,
+   "creditsText": "3",
    "instructors": [
     "SAMPLE, Chie"
    ],
@@ -181,6 +189,7 @@
    "lang": "J",
    "credits": 2,
    "creditsCounted": true,
+   "creditsText": "2",
    "instructors": [
     "SAMPLE, Daiki"
    ],
@@ -202,6 +211,7 @@
    "lang": "E",
    "credits": 2,
    "creditsCounted": true,
+   "creditsText": "2",
    "instructors": [
     "SAMPLE, Emi"
    ],
@@ -223,6 +233,7 @@
    "lang": "E",
    "credits": 4,
    "creditsCounted": true,
+   "creditsText": "4",
    "instructors": [
     "SAMPLE, Aiko"
    ],
@@ -244,6 +255,7 @@
    "lang": "J",
    "credits": 4,
    "creditsCounted": true,
+   "creditsText": "4",
    "instructors": [
     "SAMPLE, Ben"
    ],
@@ -265,6 +277,7 @@
    "lang": "J",
    "credits": 4,
    "creditsCounted": true,
+   "creditsText": "4",
    "instructors": [
     "SAMPLE, Chie"
    ],
@@ -286,6 +299,7 @@
    "lang": "E",
    "credits": 6,
    "creditsCounted": false,
+   "creditsText": "(6)",
    "instructors": [
     "SAMPLE, Daiki"
    ],
@@ -308,6 +322,7 @@
    "lang": "E",
    "credits": 6,
    "creditsCounted": false,
+   "creditsText": "(6)",
    "instructors": [
     "SAMPLE, Emi"
    ],
@@ -330,6 +345,7 @@
    "lang": "",
    "credits": 2,
    "creditsCounted": true,
+   "creditsText": "2",
    "instructors": [
     "SAMPLE, Aiko",
     "SAMPLE, Ben"
@@ -354,6 +370,7 @@
    "lang": "J",
    "credits": 2,
    "creditsCounted": true,
+   "creditsText": "2",
    "instructors": [
     "SAMPLE, Chie"
    ],
@@ -378,6 +395,7 @@
    "lang": "E",
    "credits": 2,
    "creditsCounted": true,
+   "creditsText": "2",
    "instructors": [
     "SAMPLE, Daiki"
    ],
@@ -401,6 +419,7 @@
    "lang": "J",
    "credits": 1,
    "creditsCounted": true,
+   "creditsText": "1",
    "instructors": [
     "SAMPLE, Emi"
    ],
@@ -419,6 +438,7 @@
    "lang": "E",
    "credits": 3,
    "creditsCounted": true,
+   "creditsText": "3",
    "instructors": [
     "SAMPLE, Aiko"
    ],
@@ -440,6 +460,7 @@
    "lang": "E",
    "credits": 2,
    "creditsCounted": true,
+   "creditsText": "2",
    "instructors": [
     "SAMPLE, Ben"
    ],
@@ -461,6 +482,7 @@
    "lang": "",
    "credits": 2,
    "creditsCounted": true,
+   "creditsText": "2",
    "instructors": [
     "SAMPLE, Chie"
    ],
@@ -481,6 +503,7 @@
    "lang": "E",
    "credits": 3,
    "creditsCounted": true,
+   "creditsText": "3",
    "instructors": [
     "SAMPLE, Daiki"
    ],
@@ -503,6 +526,7 @@
    "lang": "E",
    "credits": 3,
    "creditsCounted": true,
+   "creditsText": "3",
    "instructors": [
     "SAMPLE, Emi"
    ],
@@ -525,6 +549,7 @@
    "lang": "J",
    "credits": 3,
    "creditsCounted": true,
+   "creditsText": "3",
    "instructors": [
     "SAMPLE, Aiko"
    ],
@@ -546,6 +571,7 @@
    "lang": "J",
    "credits": 2,
    "creditsCounted": true,
+   "creditsText": "2",
    "instructors": [
     "SAMPLE, Ben"
    ],
@@ -567,6 +593,7 @@
    "lang": "E",
    "credits": 3,
    "creditsCounted": true,
+   "creditsText": "3",
    "instructors": [
     "SAMPLE, Chie"
    ],
@@ -588,6 +615,7 @@
    "lang": "O",
    "credits": 3,
    "creditsCounted": true,
+   "creditsText": "3",
    "instructors": [
     "SAMPLE, Daiki"
    ],
@@ -609,6 +637,7 @@
    "lang": "E",
    "credits": 3,
    "creditsCounted": true,
+   "creditsText": "3",
    "instructors": [
     "SAMPLE, Emi"
    ],
@@ -630,6 +659,7 @@
    "lang": "J",
    "credits": 1,
    "creditsCounted": true,
+   "creditsText": "1",
    "instructors": [
     "SAMPLE, Aiko"
    ],

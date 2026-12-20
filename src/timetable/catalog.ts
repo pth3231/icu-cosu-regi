@@ -11,6 +11,8 @@ export type Course = {
   lang: Lang;
   credits: number | null;
   creditsCounted: boolean;
+  /** The credits exactly as ICUMap writes them, such as "3", "(9)" or "1/3". */
+  creditsText: string;
   instructors: string[];
   slots: string[];
   /** Slots ICUMap writes in parentheses (lab blocks). Kept apart from `slots`. */
@@ -35,6 +37,7 @@ const COURSE = [
   "lang",
   "credits",
   "creditsCounted",
+  "creditsText",
   "instructors",
   "slots",
   "optionalSlots",
@@ -42,7 +45,7 @@ const COURSE = [
   "mode",
   "note",
 ];
-const TEXT = ["code", "section", "title", "titleJa", "room", "mode", "note"];
+const TEXT = ["code", "section", "title", "titleJa", "creditsText", "room", "mode", "note"];
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
