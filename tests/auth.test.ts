@@ -263,3 +263,16 @@ describe("signing out and switching account", () => {
     expect(html).not.toContain('href="/auth/login"');
   });
 });
+
+describe("admin bootstrap", () => {
+  it("makes the ADMIN_EMAIL account admin when it signs in", async () => {
+    env.ADMIN_EMAIL = "Ann@ICU.ac.jp";
+    try {
+      await signIn();
+    } finally {
+      env.ADMIN_EMAIL = "";
+    }
+    const row = await db.prepare("SELECT role FROM users").first<{ role: string }>();
+    expect(row?.role).toBe("admin");
+  });
+});

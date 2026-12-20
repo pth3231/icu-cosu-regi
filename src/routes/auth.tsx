@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
 import { decodeIdTokenPayload, validateClaims } from "../auth/claims";
 import { endSession, startSession } from "../auth/session";
-import { findOrCreateUser } from "../db/users";
+import { findOrCreateUser, promoteIfAdmin } from "../db/users";
 import type { Env } from "../env";
 import { Layout } from "../views/layout";
 
@@ -116,7 +116,8 @@ auth.get("/callback", async (c) => {
       403,
     );
   }
-  await startSession(c, found.user);
+  const user = await promoteIfAdmin(c.env.DB, found.user, c.env.ADMIN_EMAIL);
+  await startSession(c, user);
   return c.redirect("/", 302);
 });
 
