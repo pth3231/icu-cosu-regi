@@ -323,6 +323,16 @@
   .tt-save[data-kind="choose"] {
     color: var(--color-danger);
   }
+  #tt-plans button {
+    padding: 0 0.8rem;
+    font-size: 0.9rem;
+  }
+  .tt-x {
+    width: 1em;
+    height: 1em;
+    margin-left: 0.35rem;
+    vertical-align: -0.12em;
+  }
   .tt-more-btn {
     text-decoration: underline;
     text-underline-offset: 3px;

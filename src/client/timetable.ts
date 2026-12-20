@@ -129,7 +129,14 @@ function renderList() {
   chip.hidden = !state.slot;
   if (state.slot) {
     const name = formatPeriod(state.slot.day, state.slot.period);
-    chip.textContent = `${name} ×`;
+    chip.textContent = name;
+    const x = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    x.setAttribute("viewBox", "0 0 12 12");
+    x.setAttribute("class", "tt-x");
+    x.setAttribute("aria-hidden", "true");
+    x.innerHTML =
+      '<path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
+    chip.appendChild(x);
     chip.setAttribute("aria-label", `Clear the time filter: ${name}`);
   }
   const list = $("tt-list");

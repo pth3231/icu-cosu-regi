@@ -160,6 +160,14 @@ Up to 3 plans per term, numbered 1 to 3, each with an optional name (at most 24 
 - **Security:** `/api/plans` routes need `requireUser` (reads the database). A user only ever touches their own rows, because the user id comes from the session, never the request. CSRF stays on. JSON bodies are size-limited.
 - **Ratings and feedback** (milestone 6) always require sign-in. A guest who tries is sent to sign in.
 
+## As built
+
+- `/timetable` is open to everyone and is in the main navigation for all roles. It reads `/catalog/index.json` (written by the catalog update) for the list of terms, then one catalog file per term, once per visit.
+- The page is `src/routes/timetable.tsx` (markup) and `src/client/timetable.ts` (behaviour); `src/client/plans.ts` does storage and saving, `src/client/drag.ts` does dragging. The rules stay in `src/timetable/` (`grid.ts`, `filter.ts`, `store.ts`, `terms.ts`), covered by unit tests.
+- Open questions 1 and 2 were taken at their defaults: only terms with a catalog file get a tab, and super blocks carry a "Super" tag.
+- Saving: status shows Saved on this device only (guests), Not saved yet, Not saved yet (offline), Saving, or why the account refused a plan. Sign-in merges as described above; when both sides differ the student picks a version.
+- A phone cannot drag a card to the grid (only one view shows at a time), so Add is the phone path; long-press drag works for moving a block to the trash.
+
 ## Free-tier cost
 
 Guests cost nothing after the page and catalog load. A signed-in student: about 1 load and 1 to 3 saves per day, 1 D1 read at load and 1 batch of writes per save (one plan row plus up to 20 course rows). Three plans per term do not change this, because only the plan being edited is saved. The catalog file is a static asset, so browsing is free.
