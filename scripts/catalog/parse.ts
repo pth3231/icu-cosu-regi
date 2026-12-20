@@ -4,7 +4,7 @@
 
 import { type Catalog, type Course, validateCatalog } from "../../src/timetable/catalog";
 import { parseSlot } from "../../src/timetable/schedule";
-import { decodeEntities } from "./html";
+import { labels } from "./html";
 
 export type ParseErrorCode =
   | "no-grid"
@@ -46,11 +46,6 @@ const REQUIRED = [
   "instructor",
   "unit",
 ];
-
-const text = (html: string) =>
-  decodeEntities(html.replace(/<[^>]*>/g, " "))
-    .replace(/\s+/g, " ")
-    .trim();
 
 /** `3/M,5/TU,(5/SA,6/SA)`: parentheses group lab blocks. Their slots are regular slots. */
 function readSlots(schedule: string): { slots: string[] } {
@@ -101,11 +96,7 @@ function readCredits(raw: string): Pick<Course, "credits" | "creditsCounted" | "
 }
 
 function readRow(row: string): Offering {
-  const f: Record<string, string> = {};
-  for (const m of row.matchAll(/<span\b[^>]*\bid="[^"]*_lbl_(\w+)"[^>]*>([\s\S]*?)<\/span>/g)) {
-    const key = m[1] ?? "";
-    if (!(key in f)) f[key] = text(m[2] ?? "");
-  }
+  const f = labels(row);
   for (const k of REQUIRED) if (!(k in f)) throw new ParseError("bad-row");
   const get = (k: string) => f[k] ?? "";
   const letter = SEASON_LETTER[get("season")];

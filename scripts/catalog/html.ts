@@ -67,3 +67,19 @@ export function metaRefresh(html: string): string | null {
   }
   return null;
 }
+
+/** The text of an HTML fragment: tags dropped, entities decoded, spaces collapsed. */
+export const plainText = (html: string): string =>
+  decodeEntities(html.replace(/<[^>]*>/g, " "))
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** ASP.NET labels in a row: `<span id="..._lbl_name">value</span>` gives { name: value }. First one wins. */
+export function labels(row: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const m of row.matchAll(/<span\b[^>]*\bid="[^"]*_lbl_(\w+)"[^>]*>([\s\S]*?)<\/span>/g)) {
+    const key = m[1] ?? "";
+    if (!(key in out)) out[key] = plainText(m[2] ?? "");
+  }
+  return out;
+}
