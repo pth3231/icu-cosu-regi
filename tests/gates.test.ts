@@ -16,7 +16,6 @@ const course = (id: number, over: Partial<Course> = {}): Course => ({
   creditsText: "3",
   instructors: ["SAMPLE, Aiko"],
   slots: ["3/M"],
-  optionalSlots: [],
   room: "",
   mode: "Face to Face",
   note: "",

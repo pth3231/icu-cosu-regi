@@ -46,7 +46,7 @@ Days: Monday to Saturday, codes `M TU W TH F SA`.
 
 Every slot is a **time range**, not just a period number. Two courses clash when their ranges overlap on the same day. This matters for **super periods**: a super period is a longer class block (about 1.5 times a normal period) that overlaps the normal periods next to it, so a plain "same period number" check would miss real clashes.
 
-The source is ICU's official "New Timetable (from Academic Year 2025)" table.
+The source is ICU's official "New Timetable (from Academic Year 2025)" table. Period 8 is not in that table but appears in graduate courses (for example `8/TU,8/W`). Its time is inferred from the pattern of the table (a 10 minute break and a 75 minute class after period 7), so it clashes with a super period 7 but not with period 7. Check it against the Graduate School timetable when possible.
 
 Normal periods, every day Monday to Saturday:
 
@@ -60,6 +60,7 @@ Normal periods, every day Monday to Saturday:
 | 5 | 15:25 to 16:40 |
 | 6 | 16:50 to 18:05 |
 | 7 | 18:15 to 19:30 |
+| 8 | 19:40 to 20:55 (graduate evening courses; inferred, see below) |
 
 Super periods, only on **Monday, Wednesday, Thursday and Friday** (none on Tuesday or Saturday):
 
@@ -97,7 +98,6 @@ Term ids are the academic year plus a letter: `S` Spring, `A` Autumn, `W` Winter
       "creditsText": "3",
       "instructors": ["NAGAYAMA, Michi"],
       "slots": ["3/M", "3/W", "3/F"],
-      "optionalSlots": [],
       "room": "",
       "mode": "Face to Face",
       "note": ""
@@ -108,13 +108,12 @@ Term ids are the academic year plus a letter: `S` Spring, `A` Autumn, `W` Winter
 
 - `id` is the ICUMap registration number (`Reg.No.`), unique inside a term. Ratings in milestone 6 attach to course code plus instructor.
 - `lang` is `J`, `E`, `O` or `""` (as ICUMap shows).
-- `slots` use the ICUMap style `period/day`, periods 1 to 8. A leading `*` (as in `*4/W`) means a super period. The catalog keeps that text as is; the code turns it into a time range through the schedule table. Notations the code does not know fail validation. Period 8 (graduate evening courses) is accepted but has no confirmed time, so such a course is listed with "time to be confirmed" and cannot be placed on the grid until the owner gives the time.
-- `optionalSlots` holds the slots ICUMap writes in parentheses, such as `4/M,(5/M,6/M,7/M)` on laboratory courses. They are kept apart from `slots`. Proposed meaning: the lab block runs inside that range, so the grid shades it as "may be needed" and a clash with it is a warning, not a refusal. To be confirmed by the owner.
-- `credits` is the number and `creditsText` is the text exactly as ICUMap writes it. `creditsCounted: false` marks credits shown fully in parentheses, such as `(9)` on English for Liberal Arts courses. They do not add to the total, as in ICUrriculum. Other shapes seen in real data: `0` (thesis, research guidance), `1/3` (physical education) and `3/(9)` (senior thesis). For `a/b` the first number is used as `credits` and the text is kept; the meaning of `a/b` is an open question.
+- `slots` use the ICUMap style `period/day`, periods 1 to 8. A leading `*` (as in `*4/W`) means a super period. The catalog keeps that text as is; the code turns it into a time range through the schedule table. Notations the code does not know fail validation. Slots written in parentheses on real pages, such as `4/M,(5/M,6/M,7/M)` on laboratory courses, are regular slots (the owner confirmed). Period 8 (graduate evening courses) is not in the official table; its time is inferred (see the time model).
+- `credits` is the number and `creditsText` is the text exactly as ICUMap writes it. `creditsCounted: false` marks credits shown fully in parentheses, such as `(9)` on English for Liberal Arts courses. They do not add to the total, as in ICUrriculum. Other shapes seen in real data, all confirmed by the owner: `0` (thesis, research guidance), `1/3` (physical education: a third of a credit, so `credits` is 0.333 and totals are shown rounded to 2 decimals) and `3/(9)` (senior thesis: 3 credits a term, usually over 3 terms for 9 in total; `credits` is 3 and the text keeps the 9).
 - A course with no slots (intensive, TBA, about 5 percent) is listed but cannot be placed. It shows "no fixed time".
 - Validation: one validator checks the sample now and the update job's output later. Personal data never appears here.
 
-The sample is about 30 courses covering all days, all periods, 2 and 3 slot courses, `J`, `E` and `O`, a course with uncounted credits and a course with no slot, copied in shape from real rows.
+The sample is about 30 courses covering all days, all periods, 2 and 3 slot courses, `J`, `E` and `O`, a lab block, a third-of-a-credit course, a course with uncounted credits and a course with no slot, copied in shape from real rows.
 
 ## Rules (pure code, shared by browser and Worker)
 
@@ -188,7 +187,4 @@ Guests cost nothing after the page and catalog load. A signed-in student: about 
 
 1. Should the Spring term appear in the tabs before its catalog exists? Default: only terms that have a catalog file get a tab.
 2. Super periods do not appear in the screenshot of the old ICUrriculum grid. Do you want a small "Super" tag on those blocks? Default: yes.
-3. Period 8 (graduate evening courses, such as `8/TU,8/W`): what time is it? Until answered it has no place on the grid.
-4. Parentheses in a schedule: does `4/M,(5/M,6/M,7/M)` mean the lab block runs somewhere inside periods 5 to 7 on Monday? The proposal above treats it that way.
-5. Credits written `1/3` (physical education) and `3/(9)` (senior thesis): what do they mean? Until answered the first number is used and the text is shown as written.
-6. The catalog update questions are listed in `docs/specs/2-catalog-update.md`.
+3. The catalog update questions are listed in `docs/specs/2-catalog-update.md`.

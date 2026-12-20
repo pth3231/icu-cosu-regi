@@ -11,7 +11,7 @@ The timetable is only as good as its data. Students must see the real course off
 - ICUMap sits behind ICU's single sign-on (SAML). A script can complete it with the login id and password alone: fetch the sign-in page, post the form, follow the redirects, and the identity provider posts a signed response back to ICUMap. No one-time password was asked for in a test from a home connection. Whether one is asked from GitHub's servers is not yet known (task 2 finds out).
 - Course offerings (`ehb/SearchCO.aspx`) is an ASP.NET form. One request for a whole academic year with all terms and the page size set to ALL returns every course in one page, about 1,300 rows and 8 MB, most of it hidden form state. Terms are `1 Spring`, `2 Autumn`, `3 Winter`.
 - Each row has labelled fields: registration number, term, year, course number, language, section, English and Japanese title, schedule, room, comment, enrollment limit, mode of instruction, instructors, credits.
-- Schedule text looks like `3/M,5/TU,3/W,3/F` (period then day). A leading `*` marks a super period (`*4/W`, `*5/F`). Some rows use parentheses around slots (`(5/SA` ... `6/SA)`), whose meaning must be confirmed from real rows. About 5 percent of rows have no schedule at all. Language is `J`, `E`, `O` or empty. Credits of ELA courses are shown in parentheses.
+- Schedule text looks like `3/M,5/TU,3/W,3/F` (period then day). A leading `*` marks a super period (`*4/W`, `*5/F`). Some rows use parentheses around lab blocks (`4/M,(5/M,6/M,7/M)`); they are regular slots (confirmed by the owner). Period 8 appears on graduate courses. About 5 percent of rows have no schedule at all. Language is `J`, `E`, `O` or empty. Credits of ELA courses are shown in parentheses.
 - The change list (`ehb/COChangeHistory.aspx`) is a table of recent changes: date, registration number, course number, title, changed item (for example STAFF or CANCEL), before, after. Its header shows the logged-in person's id and name, which must never be stored.
 
 ## Goals
@@ -60,7 +60,7 @@ All of these must pass, or the run fails and nothing is published.
 3. Size: the new course count of a term is at least 70 percent of the last good count.
 4. Churn: more than 40 percent of courses changed, or more than 25 removed, makes the run `needs review`. It is published only as a PR that is never auto-merged and says so at the top.
 5. Unique ids: no duplicate course ids inside a term.
-6. Known notation only: every slot is `[*]period/day`, with periods 1 to 7 and a super period only on Monday, Wednesday, Thursday or Friday, or the course has no slot. Parentheses are handled only once their meaning is confirmed and tested.
+6. Known notation only: every slot is `[*]period/day`, with periods 1 to 8 and a super period only on Monday, Wednesday, Thursday or Friday, or the course has no slot. Parentheses must be balanced; the slots inside are regular slots.
 7. No personal data: a check refuses any output containing the login id, a name field or the words `Login ID`.
 
 The thresholds are constants in one file with tests, so they are easy to review and change.
@@ -126,4 +126,3 @@ One run a day, off peak (early morning Japan time), about 3 requests per run (si
 
 1. Token for pull requests: a fine-grained personal token limited to this repository (simple, recommended), or a GitHub App (cleaner, more setup)?
 2. May the job open data PRs into `main` (recommended), or should they go into `develop` and wait for releases?
-3. Period 8 time and the meaning of parentheses in a schedule: see the timetable spec. Until answered, those courses are listed without placing them on the grid.

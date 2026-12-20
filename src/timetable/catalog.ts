@@ -15,8 +15,6 @@ export type Course = {
   creditsText: string;
   instructors: string[];
   slots: string[];
-  /** Slots ICUMap writes in parentheses (lab blocks). Kept apart from `slots`. */
-  optionalSlots: string[];
   room: string;
   mode: string;
   note: string;
@@ -40,7 +38,6 @@ const COURSE = [
   "creditsText",
   "instructors",
   "slots",
-  "optionalSlots",
   "room",
   "mode",
   "note",
@@ -90,11 +87,8 @@ export function validateCatalog(input: unknown): Validation {
       bad("credits must be a number of 0 or more, or null");
     if (typeof c.creditsCounted !== "boolean") bad("creditsCounted must be true or false");
     if (!isStrings(c.instructors)) bad("instructors must be a list of text");
-    for (const k of ["slots", "optionalSlots"]) {
-      const v = c[k];
-      if (!isStrings(v)) bad(`${k} must be a list of text`);
-      else for (const s of v) if (!parseSlot(s)) bad(`${k} has an unknown slot "${s}"`);
-    }
+    if (!isStrings(c.slots)) bad("slots must be a list of text");
+    else for (const s of c.slots) if (!parseSlot(s)) bad(`slots has an unknown slot "${s}"`);
   }
 
   return errors.length ? { ok: false, errors } : { ok: true, catalog: input as unknown as Catalog };

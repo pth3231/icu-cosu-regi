@@ -40,7 +40,7 @@ function termGates(prev: Catalog | undefined, next: Catalog): GateResult[] {
   out.push(r("unique-ids", dup ? "fail" : "pass", dup ? `${dup} duplicate ids` : "all unique"));
 
   const badSlots = next.courses.reduce(
-    (n, c) => n + [...c.slots, ...c.optionalSlots].filter((s) => !parseSlot(s)).length,
+    (n, c) => n + c.slots.filter((s) => !parseSlot(s)).length,
     0,
   );
   out.push(
