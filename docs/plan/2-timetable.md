@@ -18,7 +18,7 @@ Specs: `docs/specs/2-catalog-update.md` (lead feature) and `docs/specs/2-timetab
 | # | Task | Done when |
 |---|---|---|
 | 7 | **Plan rules.** `parseSlot` (time ranges, super periods), `clashes` by overlap, `canAdd`, `totalCredits`, `validatePlan`. Pure functions, no browser or Worker imports. | Unit tests cover clash by overlap (a super period against its neighbours), duplicate, no-time, uncounted credits, limits. |
-| 8 | **Plans in the database and API.** Migration 0004 (`plans`, `plan_courses`, up to 3 plans per user and term), `GET /api/plans`, `PUT/DELETE /api/plans/:term/:slot`, assets binding for the catalog. | Worker tests: save, load, replace, limits, ownership, invalid plan, signed out. |
+| 8 | **Plans in the database and API.** Migration 0004 (`plans`, `plan_courses`, up to 3 plans per user and term), `GET /api/plans`, `PUT/DELETE /api/plans/:term/:slot`, assets binding for the catalog. | Worker tests: save, load, replace, limits, ownership, invalid plan, signed out, and the same saves work for a student, an admin and a professor account. |
 | 9 | **Timetable page and course list.** `/timetable` (public), catalog fetch and cache, search and filters, course cards, phone Courses/Timetable switch. | Searching and filtering work with no network call after the first load. |
 | 10 | **Grid, add and remove, clashes.** Weekly grid placed by time (super blocks drawn taller), tap to add, remove from the detail sheet, clash message, credits total. | Browser test: add, refuse a clash with the message, remove. |
 | 11 | **Slot-first mode.** Tap a cell to filter the list, chip to clear. | Browser test on both viewports. |

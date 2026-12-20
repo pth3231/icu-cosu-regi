@@ -13,6 +13,7 @@ A student builds a weekly plan for a term in minutes, on a phone or a laptop, wi
 - Two ways in: pick courses from a list and they appear on the grid, or pick a grid slot and see the courses that fit it.
 - A course that clashes with the plan is refused automatically, and the student is told what it clashes with.
 - Up to 3 plans per term (Autumn, Winter or Spring plus the year, such as 2026 Autumn), to compare options. Tabs switch between terms and a small selector switches between Plan 1, 2 and 3. A signed-in student's plans are saved to the account.
+- Anyone signed in can save plans, whatever the role. An admin is also a student (the owner's rule), so an admin builds and saves timetables exactly like a student. Saving is checked by the signed-in account only, never by a student role, so the admin and professor roles are not locked out.
 - Usable without signing in. A guest's plan stays on their device. Signing in adds saving across devices.
 - A draft survives a refresh, a closed tab and a bad connection.
 - Smooth on a phone: tap to add, optional drag.
