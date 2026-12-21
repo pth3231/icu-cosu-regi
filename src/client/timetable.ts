@@ -7,8 +7,8 @@ import { type Conflict, displayName, edit, getPlan, setActive } from "../timetab
 import {
   currentTerm,
   formatPeriod,
-  formatSlot,
   formatSlots,
+  slotCode,
   sortTerms,
   termLabel,
 } from "../timetable/terms";
@@ -79,7 +79,12 @@ function card(c: Course): HTMLLIElement {
   head.appendChild(el("span", "tt-meta", `${c.creditsCounted ? c.credits : 0} cr`));
   if (c.lang) head.appendChild(el("span", "tt-meta", { E: "EN", J: "JP", O: "Other" }[c.lang]));
   li.appendChild(head);
-  li.appendChild(el("p", "tt-title", c.title));
+  const title = el("p", "tt-title");
+  const open = el("button", "tt-title-btn", c.title) as HTMLButtonElement;
+  open.type = "button";
+  open.setAttribute("aria-label", `Details ${c.code} ${c.title}`);
+  title.appendChild(open);
+  li.appendChild(title);
   const sub = [c.titleJa, c.instructors.join(", ")].filter(Boolean).join(" · ");
   if (sub) li.appendChild(el("p", "tt-sub", sub));
   li.appendChild(el("p", "tt-slots", formatSlots(c.slots)));
@@ -112,12 +117,39 @@ function paintButton(li: HTMLElement, c: Course) {
 
 function say(message: string) {
   const t = $("tt-toast");
-  t.textContent = message;
-  t.hidden = message === "";
   clearTimeout(toastTimer);
-  if (message) toastTimer = window.setTimeout(() => say(""), 5000);
+  clearTimeout(toastHide);
+  if (message) {
+    t.classList.remove("tt-out");
+    t.textContent = message;
+    t.hidden = false;
+    toastTimer = window.setTimeout(() => say(""), 5000);
+  } else if (!t.hidden) {
+    t.classList.add("tt-out"); // fade out, then hide
+    toastHide = window.setTimeout(() => {
+      t.hidden = true;
+      t.classList.remove("tt-out");
+    }, 200);
+  }
 }
 let toastTimer = 0;
+let toastHide = 0;
+
+/** Fades a dialog out before closing it. Reduced motion closes at once. */
+function closeDialog(d: HTMLDialogElement) {
+  if (!d.open || d.classList.contains("tt-closing")) return;
+  if (getComputedStyle(d).animationName === "none") {
+    d.close();
+    return;
+  }
+  d.classList.add("tt-closing");
+  const done = () => {
+    d.classList.remove("tt-closing");
+    d.close();
+  };
+  d.addEventListener("animationend", done, { once: true });
+  window.setTimeout(() => d.classList.contains("tt-closing") && done(), 400);
+}
 
 function renderList() {
   const catalog = state.catalogs.get(state.term);
@@ -132,15 +164,16 @@ function renderList() {
   const chip = $("tt-slotchip");
   chip.hidden = !state.slot;
   if (state.slot) {
-    const name = formatPeriod(state.slot.day, state.slot.period);
-    chip.textContent = name;
+    const name = slotCode(state.slot.day, state.slot.period);
     const x = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     x.setAttribute("viewBox", "0 0 12 12");
     x.setAttribute("class", "tt-x");
     x.setAttribute("aria-hidden", "true");
     x.innerHTML =
-      '<path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
-    chip.appendChild(x);
+      '<path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
+    const dot = el("span", "tt-chip-x");
+    dot.appendChild(x);
+    chip.replaceChildren(el("span", "tt-chip-label", "Time"), el("b", "", name), dot);
     chip.setAttribute("aria-label", `Clear the time filter: ${name}`);
   }
   const list = $("tt-list");
@@ -306,8 +339,14 @@ function addCourse(c: Course) {
 }
 
 function removeCourse(c: Course) {
-  setCourses(planIds().filter((id) => id !== c.id));
-  afterChange(`Removed ${c.code}.`);
+  const blocks = document.querySelectorAll(`[data-block="${c.id}"]`);
+  const finish = () => {
+    setCourses(planIds().filter((id) => id !== c.id));
+    afterChange(`Removed ${c.code}.`);
+  };
+  if (!blocks.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return finish();
+  for (const b of blocks) b.classList.add("tt-out"); // fade out first, then really remove
+  window.setTimeout(finish, 190);
 }
 
 function afterChange(message: string) {
@@ -326,7 +365,7 @@ function openDetail(c: Course) {
   const rows: [string, string][] = [
     ["Japanese title", c.titleJa],
     ["Instructors", c.instructors.join(", ")],
-    ["Times", c.slots.map(formatSlot).join(", ")],
+    ["Times", formatSlots(c.slots)],
     ["Credits", c.creditsText],
     ["Room", c.room],
     ["Mode", c.mode],
@@ -340,6 +379,7 @@ function openDetail(c: Course) {
     dl.appendChild(el("dd", "", v));
   }
   dlg.dataset.id = c.id;
+  $("tt-detail-remove").textContent = planIds().includes(c.id) ? "Remove from plan" : "Add to plan";
   dlg.showModal();
 }
 
@@ -402,7 +442,7 @@ function ask(c: Conflict): Promise<"mine" | "saved"> {
     `${termLabel(c.term)}, ${displayName(c.slot, c.server.name)}: this device has ${mine} ${mine === 1 ? "course" : "courses"} and your account has ${saved}. Which one should stay?`;
   return new Promise((resolve) => {
     const done = (choice: "mine" | "saved") => {
-      dlg.close();
+      closeDialog(dlg);
       resolve(choice);
     };
     $("tt-keep-mine").addEventListener("click", () => done("mine"), { once: true });
@@ -525,11 +565,11 @@ function wireDraft() {
     else if (t.closest("#tt-open-menu")) openMenu();
   });
   const menu = $<HTMLDialogElement>("tt-menu");
-  $("tt-menu-close").addEventListener("click", () => menu.close());
+  $("tt-menu-close").addEventListener("click", () => closeDialog(menu));
   $("tt-name-save").addEventListener("click", () => {
     const name = $<HTMLInputElement>("tt-name").value.trim();
     plans.change((s) => edit(s, state.term, slotNo(), { name }));
-    menu.close();
+    closeDialog(menu);
     refreshAll();
   });
   $("tt-clear").addEventListener("click", () => {
@@ -539,7 +579,7 @@ function wireDraft() {
       return;
     }
     plans.change((s) => edit(s, state.term, slotNo(), { name: "", courseIds: [] }));
-    menu.close();
+    closeDialog(menu);
     say("Plan cleared.");
     refreshAll();
   });
@@ -576,8 +616,15 @@ function wire() {
     renderList();
   });
   $("tt-list").addEventListener("click", (e) => {
-    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-add]");
-    const c = courseById(b?.dataset.add);
+    const target = e.target as HTMLElement;
+    const b = target.closest<HTMLElement>("[data-add]");
+    if (!b) {
+      // Anywhere else on the card opens the details, so a course can be read before it is added.
+      const info = courseById(target.closest<HTMLElement>("li[data-id]")?.dataset.id);
+      if (info) openDetail(info);
+      return;
+    }
+    const c = courseById(b.dataset.add);
     if (!c) return;
     if (planIds().includes(c.id)) removeCourse(c);
     else addCourse(c);
@@ -596,15 +643,23 @@ function wire() {
     if (c) openDetail(c);
   });
   const dlg = $<HTMLDialogElement>("tt-detail");
-  $("tt-detail-close").addEventListener("click", () => dlg.close());
+  $("tt-detail-close").addEventListener("click", () => closeDialog(dlg));
   $("tt-detail-remove").addEventListener("click", () => {
     const c = courseById(dlg.dataset.id);
-    dlg.close();
-    if (c) removeCourse(c);
+    closeDialog(dlg);
+    if (!c) return;
+    if (planIds().includes(c.id)) removeCourse(c);
+    else addCourse(c);
   });
   dlg.addEventListener("click", (e) => {
-    if (e.target === dlg) dlg.close(); // a tap on the backdrop
+    if (e.target === dlg) closeDialog(dlg); // a tap on the backdrop
   });
+  for (const d of [dlg, $<HTMLDialogElement>("tt-menu")]) {
+    d.addEventListener("cancel", (e) => {
+      e.preventDefault(); // Esc fades out too
+      closeDialog(d);
+    });
+  }
   $("tt-slotchip").addEventListener("click", () => {
     state.slot = null;
     state.shown = PAGE;

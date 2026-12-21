@@ -8,10 +8,7 @@ type Tab = "home" | "timetable" | "role" | "account";
 
 const navLink = (active: boolean) => `nav-link${active ? " nav-link-on" : ""}`;
 
-const tabLink = (active: boolean) =>
-  `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium ${
-    active ? "text-amber-deep" : "text-ink-soft"
-  }`;
+const tabLink = (active: boolean) => `tab${active ? " tab-on" : ""}`;
 
 export const Layout = ({
   title,
@@ -56,7 +53,7 @@ export const Layout = ({
         </head>
         <body
           class={`flex flex-col bg-paper text-ink antialiased ${
-            fixed ? "h-dvh overflow-hidden pb-14" : "min-h-screen pb-20 md:pb-0"
+            fixed ? "h-dvh overflow-hidden pb-[4.5rem]" : "min-h-screen pb-24 md:pb-0"
           } ${fixed ? "md:pb-0" : ""}`}
         >
           <header class="sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur">
@@ -122,22 +119,24 @@ export const Layout = ({
             {children}
           </main>
           {!fixed && (
-            <footer class="mx-auto w-full max-w-6xl px-4 pb-8 text-sm text-ink-soft md:px-6">
-              <a class="underline underline-offset-4" href="/privacy">
-                Privacy
-              </a>
+            <footer class="site-footer mt-8">
+              <div class="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-5 text-sm text-ink-soft md:px-6">
+                <span>ICU Course Registration</span>
+                <a class="underline underline-offset-4" href="/privacy">
+                  Privacy
+                </a>
+              </div>
             </footer>
           )}
-          <nav
-            class="fixed inset-x-0 bottom-0 z-10 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
-            aria-label="Main"
-          >
+          <nav class="tabbar md:hidden" aria-label="Main">
             <a
               href="/"
               class={tabLink(tab === "home")}
               aria-current={tab === "home" ? "page" : undefined}
             >
-              <HomeIcon />
+              <span class="tab-ico">
+                <HomeIcon />
+              </span>
               Home
             </a>
             <a
@@ -145,17 +144,21 @@ export const Layout = ({
               class={tabLink(tab === "timetable")}
               aria-current={tab === "timetable" ? "page" : undefined}
             >
-              <CalendarIcon />
+              <span class="tab-ico">
+                <CalendarIcon />
+              </span>
               Timetable
             </a>
             {user && user.role !== "professor" && (
               <a href={roleHref} class={tabLink(tab === "role")}>
-                {user.role === "admin" ? <ShieldIcon /> : <CapIcon />}
+                <span class="tab-ico">{user.role === "admin" ? <ShieldIcon /> : <CapIcon />}</span>
                 {roleLabel}
               </a>
             )}
             <a href={user ? "/account" : "/auth/login"} class={tabLink(tab === "account")}>
-              <UserIcon />
+              <span class="tab-ico">
+                <UserIcon />
+              </span>
               {user ? "Account" : "Sign in"}
             </a>
           </nav>

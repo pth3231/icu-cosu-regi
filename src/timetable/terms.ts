@@ -29,13 +29,17 @@ export function currentTerm(date: string): string {
   return `${year - 1}W`;
 }
 
+/** A slot as ICUMap writes it, such as "3/M" or "*4/W" (a star marks a super period). */
 export function formatSlot(text: string): string {
-  const s = parseSlot(text);
-  return s ? `${DAY_NAME[s.day]} ${s.period}${s.super ? " super" : ""}` : text;
+  return parseSlot(text) ? text.trim() : text;
 }
 
+/** All slots of a course, joined the way ICUMap prints them: "3/M,5/TU,3/W". */
 export const formatSlots = (slots: string[]) =>
-  slots.length ? slots.map(formatSlot).join(", ") : "No set time";
+  slots.length ? slots.map(formatSlot).join(",") : "No set time";
+
+/** One grid cell in ICUMap's style: period, a slash and the day letters, such as "2/F". */
+export const slotCode = (day: Day, period: number) => `${period}/${day}`;
 
 const ORDINAL = ["th", "st", "nd", "rd"];
 /** "Mon 3rd period", for a grid cell. */
