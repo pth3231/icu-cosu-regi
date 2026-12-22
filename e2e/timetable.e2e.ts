@@ -1400,3 +1400,29 @@ test("on a phone the page footer reaches the tab bar with no stray strip", async
   );
   expect(gap).toBeLessThanOrEqual(1);
 });
+
+test("on a short screen no period row is taller than its time, so blocks stay in place", async ({
+  page,
+}, info) => {
+  await page.setViewportSize(
+    info.project.name === "phone" ? { width: 360, height: 640 } : { width: 1280, height: 620 },
+  );
+  await page.goto("/timetable");
+  await expect(page.locator("#tt-list li").first()).toBeVisible();
+  if (info.project.name === "phone") await page.locator('[data-view-button="plan"]').click();
+  await expect(page.locator(".tt-grid tbody tr").first()).toBeVisible();
+  const tall = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".tt-grid tbody tr")]
+        .filter((r) => r.getBoundingClientRect().height > Number.parseFloat(r.style.height) + 0.6)
+        .map((r) => r.cells[0]?.textContent),
+    );
+  await expect.poll(tall).toEqual([]);
+  if (info.project.name === "phone") {
+    const size = await page
+      .locator(".tt-period b")
+      .first()
+      .evaluate((e) => Number.parseFloat(getComputedStyle(e).fontSize));
+    expect(size).toBeLessThanOrEqual(13);
+  }
+});
