@@ -147,3 +147,35 @@ describe("the sample catalog", () => {
     expect(cs.some((c) => c.slots.length === 3)).toBe(true);
   });
 });
+
+describe("practice slots", () => {
+  const base = {
+    id: "1",
+    code: "ABC100",
+    section: "",
+    title: "T",
+    titleJa: "",
+    lang: "E",
+    credits: 3,
+    creditsCounted: true,
+    creditsText: "3",
+    instructors: [],
+    slots: ["4/M", "5/M"],
+    room: "",
+    mode: "",
+    note: "",
+  };
+  const check = (practice: unknown) =>
+    validateCatalog({
+      term: "2026A",
+      season: "Autumn",
+      updated: "2026-01-01",
+      courses: [{ ...base, practice }],
+    }).ok;
+
+  it("are optional and must be some of the course's slots", () => {
+    expect(check(["5/M"])).toBe(true);
+    expect(check(["6/M"])).toBe(false);
+    expect(check("5/M")).toBe(false);
+  });
+});

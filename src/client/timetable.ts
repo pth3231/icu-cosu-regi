@@ -87,7 +87,7 @@ function card(c: Course): HTMLLIElement {
   li.appendChild(title);
   const sub = [c.titleJa, c.instructors.join(", ")].filter(Boolean).join(" · ");
   if (sub) li.appendChild(el("p", "tt-sub", sub));
-  li.appendChild(el("p", "tt-slots", formatSlots(c.slots)));
+  li.appendChild(el("p", "tt-slots", formatSlots(c.slots, c.practice)));
   const b = el("button", "btn tt-add") as HTMLButtonElement;
   b.type = "button";
   b.dataset.add = c.id;
@@ -307,7 +307,12 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
     const shownText = b.super
       ? `${course.code} Super ${clock(b.start)} to ${clock(b.end)}`
       : course.code;
-    btn.setAttribute("aria-label", `${shownText} ${course.title}, ${DAY_LABEL[b.day]}. Details`);
+    if (b.practice) btn.classList.add("tt-practice");
+    const kind = b.practice ? " practice," : "";
+    btn.setAttribute(
+      "aria-label",
+      `${shownText}${kind} ${course.title}, ${DAY_LABEL[b.day]}. Details`,
+    );
     btn.title = `${clock(b.start)} to ${clock(b.end)}`;
     btn.appendChild(el("span", "tt-block-code", course.code));
     // The space keeps the text "CODE Super" for the accessible-name check; flex layout ignores it.
@@ -440,7 +445,7 @@ function openDetail(c: Course) {
   const rows: [string, string][] = [
     ["Japanese title", c.titleJa],
     ["Instructors", c.instructors.join(", ")],
-    ["Times", formatSlots(c.slots)],
+    ["Times", formatSlots(c.slots, c.practice)],
     [
       "Hours",
       blocksOf([c])

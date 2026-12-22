@@ -25,8 +25,8 @@ describe("blocksOf", () => {
   it("makes one block per slot with real times, in minutes", () => {
     const bs = blocksOf([c("1", ["3/M", "5/TU"])]);
     expect(bs).toEqual([
-      { id: "1", code: "ABC1", day: "M", start: 695, end: 770, super: false },
-      { id: "1", code: "ABC1", day: "TU", start: 925, end: 1000, super: false },
+      { id: "1", code: "ABC1", day: "M", start: 695, end: 770, super: false, practice: false },
+      { id: "1", code: "ABC1", day: "TU", start: 925, end: 1000, super: false, practice: false },
     ]);
   });
 

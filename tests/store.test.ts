@@ -7,6 +7,7 @@ import {
   getPlan,
   keepMine,
   markSaved,
+  markSent,
   parseStore,
   pending,
   planKey,
@@ -215,5 +216,30 @@ describe("the active plan", () => {
     const s = setActive(emptyStore(), "2026W", 3);
     expect(s.active).toEqual({ term: "2026W", slot: 3 });
     expect(pending(s)).toEqual([]);
+  });
+});
+
+describe("a sent but unanswered save", () => {
+  const server = (courseIds: string[]): ServerPlan => ({
+    term: "2026A",
+    slot: 1,
+    name: "",
+    updatedAt: "2026-04-02T00:00:00.000Z",
+    courseIds,
+  });
+
+  it("is recognised as our own write, so it is uploaded over and not a conflict", () => {
+    let s = edit(emptyStore(), "2026A", 1, { courseIds: ["1"] });
+    s = markSent(s, "2026A", 1);
+    s = edit(s, "2026A", 1, { courseIds: ["1", "2"] });
+    const r = reconcile(parseStore(JSON.stringify(s)), [server(["1"])]);
+    expect(r.conflicts).toEqual([]);
+    expect(r.upload).toEqual([{ term: "2026A", slot: 1 }]);
+  });
+
+  it("still asks when the account holds something else", () => {
+    const s = markSent(edit(emptyStore(), "2026A", 1, { courseIds: ["1"] }), "2026A", 1);
+    const r = reconcile(edit(s, "2026A", 1, { courseIds: ["2"] }), [server(["9"])]);
+    expect(r.conflicts).toHaveLength(1);
   });
 });

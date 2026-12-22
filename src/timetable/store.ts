@@ -1,7 +1,14 @@
 // The browser's copy of the plans (localStorage) and the rules for merging it with the account's
 // saved plans. Pure: storage and network live in src/client. No imports from the browser or Worker.
 
-export type Draft = { name: string; courseIds: string[]; savedAt: string | null; dirty: boolean };
+export type Draft = {
+  name: string;
+  courseIds: string[];
+  savedAt: string | null;
+  dirty: boolean;
+  /** What was last sent to the account without an answer yet (see markSent). */
+  sent?: string;
+};
 export type Store = {
   v: 1;
   active: { term: string; slot: number } | null;
@@ -63,6 +70,18 @@ export function pending(s: Store): PlanRef[] {
     .map(([k]) => ({ term: k.slice(0, 5), slot: Number(k.slice(6)) }));
 }
 
+const signature = (d: { name: string; courseIds: string[] }) =>
+  JSON.stringify([d.name, d.courseIds]);
+
+/**
+ * Noted before a save leaves. If the page is gone before the answer, the account's newer copy is then
+ * recognised as this device's own write, not as someone else's.
+ */
+export const markSent = (s: Store, term: string, slot: number): Store => {
+  const d = getPlan(s, term, slot);
+  return put(s, term, slot, { ...d, sent: signature(d) });
+};
+
 /** The account accepted `sent`. The plan is clean only if the student did not change it meanwhile. */
 export function markSaved(
   s: Store,
@@ -72,8 +91,9 @@ export function markSaved(
   sent: Draft,
 ): Store {
   const cur = getPlan(s, term, slot);
+  const { sent: _answered, ...rest } = cur;
   return put(s, term, slot, {
-    ...cur,
+    ...rest,
     savedAt: saved.updatedAt,
     dirty: cur.dirty && !same(cur, sent),
   });
@@ -113,7 +133,8 @@ export function reconcile(
     else if (same(local, sp)) plans[key] = { ...local, savedAt: sp.updatedAt, dirty: false };
     else if (!local.dirty) {
       if (!local.savedAt || sp.updatedAt > local.savedAt) plans[key] = fromServer(sp);
-    } else if (local.savedAt !== null && sp.updatedAt <= local.savedAt) upload.push(ref);
+    } else if (local.sent === signature(sp)) upload.push(ref);
+    else if (local.savedAt !== null && sp.updatedAt <= local.savedAt) upload.push(ref);
     else conflicts.push({ ...ref, server: sp });
   }
 
@@ -163,7 +184,13 @@ export function parseStore(text: string | null): Store {
       typeof d.dirty !== "boolean"
     )
       continue;
-    plans[key] = { name: d.name, courseIds: ids, savedAt: d.savedAt, dirty: d.dirty };
+    plans[key] = {
+      name: d.name,
+      courseIds: ids,
+      savedAt: d.savedAt,
+      dirty: d.dirty,
+      ...(typeof d.sent === "string" ? { sent: d.sent } : {}),
+    };
   }
   const a = o.active;
   const active =

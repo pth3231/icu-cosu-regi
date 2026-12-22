@@ -860,6 +860,12 @@
     --chroma: 0.1;
     --light: 0.85;
   }
+  /* Practice classes (written in parentheses by ICUMap): a dashed edge inside the colour. */
+  .tt-blocks .tt-practice {
+    outline: 1.5px dashed var(--color-ink);
+    outline-offset: -8px;
+    border-radius: 0.9rem;
+  }
   .tt-block-tag {
     border-radius: 999px;
     background: var(--color-ink);
