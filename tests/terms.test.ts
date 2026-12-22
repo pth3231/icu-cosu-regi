@@ -69,3 +69,10 @@ describe("slotCode", () => {
     expect(slotCode("TH", 1)).toBe("1/TH");
   });
 });
+
+describe("formatSlots with practice slots", () => {
+  it("puts them in parentheses, as ICUMap does", () => {
+    expect(formatSlots(["4/M", "5/M", "6/M"], ["5/M", "6/M"])).toBe("4/M,(5/M,6/M)");
+    expect(formatSlots(["1/M", "2/M", "3/W"], ["1/M", "3/W"])).toBe("(1/M),2/M,(3/W)");
+  });
+});

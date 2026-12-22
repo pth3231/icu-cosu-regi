@@ -15,6 +15,8 @@ export type Course = {
   creditsText: string;
   instructors: string[];
   slots: string[];
+  /** The slots ICUMap writes in parentheses (practice or lab classes). Absent when there are none. */
+  practice?: string[];
   room: string;
   mode: string;
   note: string;
@@ -38,6 +40,7 @@ const COURSE = [
   "creditsText",
   "instructors",
   "slots",
+  "practice",
   "room",
   "mode",
   "note",
@@ -89,6 +92,11 @@ export function validateCatalog(input: unknown): Validation {
     if (!isStrings(c.instructors)) bad("instructors must be a list of text");
     if (!isStrings(c.slots)) bad("slots must be a list of text");
     else for (const s of c.slots) if (!parseSlot(s)) bad(`slots has an unknown slot "${s}"`);
+    const slots = c.slots as unknown[];
+    if (c.practice !== undefined) {
+      if (!isStrings(c.practice) || !c.practice.every((s) => slots?.includes?.(s)))
+        bad("practice must list some of the slots");
+    }
   }
 
   return errors.length ? { ok: false, errors } : { ok: true, catalog: input as unknown as Catalog };

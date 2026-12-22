@@ -69,6 +69,12 @@ describe("parseOfferings on the real-shaped fixture", () => {
     expect(byId("11208").slots).toEqual(["5/F", "6/F", "7/F"]);
   });
 
+  it("keeps which slots were written in parentheses (practice)", () => {
+    expect(byId("10616").practice).toEqual(["5/SA", "6/SA"]);
+    expect(byId("11135").practice).toEqual(["5/M", "6/M", "7/M"]);
+    expect(byId("12118")).not.toHaveProperty("practice");
+  });
+
   it("reads period 8, no schedule and no language", () => {
     expect(byId("12118")).toMatchObject({ slots: ["8/TU", "8/W"], lang: "" });
     expect(byId("12001")).toMatchObject({ slots: [], lang: "", credits: 0, creditsCounted: true });

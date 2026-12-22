@@ -1505,3 +1505,34 @@ test.describe("timetable page: a refresh loses nothing (#136)", () => {
     await expect.poll(() => saved(page)).toEqual([a.id, free.id]);
   });
 });
+
+test("practice slots are dashed and named, lectures are not", async ({ page }, info) => {
+  // The committed catalog gets `practice` with its next update, so one course is given it here.
+  let id = "";
+  let code = "";
+  await page.route("**/catalog/2026A.json", async (route) => {
+    const res = await route.fetch();
+    const catalog = await res.json();
+    const c = catalog.courses.find((x: Course) => x.slots.length === 3);
+    c.practice = [c.slots[2]];
+    id = c.id;
+    code = c.code;
+    await route.fulfill({ response: res, json: catalog });
+  });
+  await page.goto("/timetable");
+  await expect(page.locator("#tt-list li").first()).toBeVisible();
+  await page.getByRole("button", { name: "2026 Autumn" }).click();
+  await page.getByLabel("Search courses").fill(code);
+  const card = page.locator(`li[data-id="${id}"]`);
+  await expect(card.locator(".tt-slots")).toContainText(/\(\*?\d\//);
+  await card.getByRole("button", { name: `Add ${code}` }).click();
+  if (info.project.name === "phone") await page.locator('[data-view-button="plan"]').click();
+  const blocks = page.locator(`[data-block="${id}"]`);
+  await expect(blocks).toHaveCount(3);
+  await expect(page.locator(`[data-block="${id}"].tt-practice`)).toHaveCount(1);
+  const practice = page.locator(`[data-block="${id}"].tt-practice`);
+  await expect(practice).toHaveAttribute("aria-label", /practice/);
+  await expect
+    .poll(() => practice.evaluate((e) => getComputedStyle(e).outlineStyle))
+    .toBe("dashed");
+});

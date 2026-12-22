@@ -10,6 +10,7 @@ export type Block = {
   start: number;
   end: number;
   super: boolean;
+  practice: boolean;
 };
 
 /** One block per readable slot of each course, with its real time in minutes. */
@@ -20,7 +21,15 @@ export function blocksOf(plan: Course[]): Block[] {
       if (!slot) return [];
       const r = slotRange(slot);
       return [
-        { id: c.id, code: c.code, day: r.day, start: r.start, end: r.end, super: slot.super },
+        {
+          id: c.id,
+          code: c.code,
+          day: r.day,
+          start: r.start,
+          end: r.end,
+          super: slot.super,
+          practice: !!c.practice?.includes(text),
+        },
       ];
     }),
   );
