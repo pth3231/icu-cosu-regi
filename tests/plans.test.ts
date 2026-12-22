@@ -36,7 +36,14 @@ const put = (cookie: string, term: string, slot: string | number, body: unknown)
   call(`/api/plans/${term}/${slot}`, json("PUT", cookie, body));
 const list = async (cookie: string) =>
   ((await (await call("/api/plans", get(cookie))).json()) as { plans: Plan[] }).plans;
-type Plan = { term: string; slot: number; name: string; updatedAt: string; courseIds: string[] };
+type Plan = {
+  term: string;
+  slot: number;
+  name: string;
+  updatedAt: string;
+  courseIds: string[];
+  position?: number;
+};
 const count = async (table: string) =>
   (await db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>())?.n;
 
@@ -126,6 +133,30 @@ describe("save and load", () => {
       expect((await put(c, "2026A", slot, { name: "", courseIds: [] })).status).toBe(400);
     }
     expect(await list(c)).toHaveLength(3);
+  });
+
+  it("refuses a fourth plan slot and stores nothing", async () => {
+    const c = await signInAs("bo@icu.ac.jp", "student");
+    expect((await put(c, "2026A", 4, { name: "Extra", courseIds: [] })).status).toBe(400);
+    expect(await list(c)).toEqual([]);
+  });
+
+  it("keeps the bar position through a save, and an absent one keeps the stored position", async () => {
+    const c = await signInAs("cy@icu.ac.jp", "student");
+    const saved = await put(c, "2026A", 2, { name: "Two", courseIds: [], position: 1 });
+    expect(await saved.json()).toMatchObject({ position: 1 });
+    expect((await put(c, "2026A", 2, { name: "Two", courseIds: GOOD })).status).toBe(200);
+    expect(await list(c)).toMatchObject([{ slot: 2, position: 1 }]);
+    const moved = await put(c, "2026A", 2, { name: "Two", courseIds: GOOD, position: 0 });
+    expect(await moved.json()).not.toHaveProperty("position");
+  });
+
+  it("refuses a position outside 0 to 3 or not an integer, and stores nothing", async () => {
+    const c = await signInAs("dee@icu.ac.jp", "student");
+    for (const position of [4, -1, 1.5, "1", null]) {
+      expect((await put(c, "2026A", 1, { name: "A", courseIds: [], position })).status).toBe(400);
+    }
+    expect(await list(c)).toEqual([]);
   });
 
   it("refuses a term id that is not a term, and a term with no catalog", async () => {

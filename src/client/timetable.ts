@@ -3,7 +3,17 @@ import { searchCourses } from "../timetable/filter";
 import { blocksOf, clock, gridShape, periodRows, refusalMessage } from "../timetable/grid";
 import { canAdd, clashes, formatCredits, totalCredits } from "../timetable/plan";
 import { type Day, type Range, slotRange } from "../timetable/schedule";
-import { type Conflict, displayName, edit, getPlan, setActive } from "../timetable/store";
+import {
+  addPlan,
+  type Conflict,
+  displayName,
+  edit,
+  getPlan,
+  movePlan,
+  removePlan,
+  setActive,
+  slotsOf,
+} from "../timetable/store";
 import { currentTerm, formatPeriod, formatSlots, sortTerms, termLabel } from "../timetable/terms";
 import { makeDraggable } from "./drag";
 import * as plans from "./plans";
@@ -100,7 +110,11 @@ function card(c: Course): HTMLLIElement {
   return li;
 }
 
-const slotNo = () => plans.current().active?.slot ?? 1;
+const slotNo = () => {
+  const listed = slotsOf(plans.current(), state.term);
+  const active = plans.current().active?.slot;
+  return active !== undefined && listed.includes(active) ? active : (listed[0] as number);
+};
 const draft = () => getPlan(plans.current(), state.term, slotNo());
 const planIds = () => draft().courseIds;
 
@@ -506,9 +520,14 @@ function openDetail(c: Course) {
 
 function renderPlanBar() {
   const ref = { term: state.term, slot: slotNo() };
+  // The bar is rebuilt (also after every save): the focused button stays focused.
+  const held = $("tt-plans").contains(document.activeElement)
+    ? (document.activeElement as HTMLElement)
+    : null;
+  const again = held?.dataset.slot ? `[data-slot="${held.dataset.slot}"]` : held && `#${held.id}`;
   $("tt-plans").replaceChildren(
     $("tt-plans").querySelector("legend") as HTMLElement,
-    ...[1, 2, 3].map((n) => {
+    ...slotsOf(plans.current(), state.term).map((n) => {
       const b = el(
         "button",
         "",
@@ -520,6 +539,24 @@ function renderPlanBar() {
       return b;
     }),
     (() => {
+      const full = slotsOf(plans.current(), state.term).length === 3;
+      const b = el("button", "tt-more-btn") as HTMLButtonElement;
+      b.type = "button";
+      b.id = "tt-new-plan";
+      b.disabled = full;
+      if (full) {
+        b.textContent = "Max 3";
+        b.setAttribute("aria-label", "New plan: at most 3 plans a term");
+      } else {
+        const short = el("span", "tt-short", "+");
+        short.setAttribute("aria-hidden", "true");
+        b.appendChild(el("span", "tt-long", "New plan"));
+        b.appendChild(short);
+        b.setAttribute("aria-label", "New plan");
+      }
+      return b;
+    })(),
+    (() => {
       const b = el("button", "tt-more-btn", "Options") as HTMLButtonElement;
       b.type = "button";
       b.id = "tt-open-menu";
@@ -527,6 +564,7 @@ function renderPlanBar() {
       return b;
     })(),
   );
+  if (again) $("tt-plans").querySelector<HTMLButtonElement>(again)?.focus();
   const s = plans.status(ref);
   const line = $("tt-save");
   line.textContent = s.text;
@@ -548,11 +586,38 @@ function switchSlot(n: number) {
   refreshAll();
 }
 
+/** What the Options dialog was opened for: its plan and the plan's content at that time. */
+let menuFor: { slot: number; content: string } | null = null;
+const contentOf = (n: number) => {
+  const d = getPlan(plans.current(), state.term, n);
+  return JSON.stringify([d.name, d.courseIds]);
+};
+
+/** The plan the open dialog acts on, or null after closing it when that plan has changed since. */
+function menuPlan(): number | null {
+  // A second tap while the dialog is closing is not a second request.
+  if ($("tt-menu").classList.contains("tt-closing")) return null;
+  const t = menuFor;
+  if (t && slotsOf(plans.current(), state.term).includes(t.slot) && contentOf(t.slot) === t.content)
+    return t.slot;
+  menuFor = null;
+  closeDialog($<HTMLDialogElement>("tt-menu"));
+  say("This plan changed. Open Options again.");
+  return null;
+}
+
 function openMenu() {
   const dlg = $<HTMLDialogElement>("tt-menu");
+  menuFor = { slot: slotNo(), content: contentOf(slotNo()) };
   $<HTMLInputElement>("tt-name").value = draft().name;
   $<HTMLInputElement>("tt-name").placeholder = displayName(slotNo(), "");
   $("tt-clear").textContent = "Clear this plan";
+  $("tt-delete").textContent = "Delete this plan";
+  const order = slotsOf(plans.current(), state.term);
+  const i = order.indexOf(slotNo());
+  $<HTMLButtonElement>("tt-earlier").disabled = i <= 0;
+  $<HTMLButtonElement>("tt-later").disabled = i < 0 || i >= order.length - 1;
+  $<HTMLButtonElement>("tt-delete").disabled = order.length === 1;
   dlg.showModal();
 }
 
@@ -697,31 +762,80 @@ function wireDrag() {
   });
 }
 
+function newPlan() {
+  const added = addPlan(plans.current(), state.term);
+  if (!added) return;
+  plans.change(() => setActive(added.store, state.term, added.slot));
+  state.slot = null;
+  say("Plan added.");
+  refreshAll();
+  document.querySelector<HTMLButtonElement>(`#tt-plans [data-slot="${added.slot}"]`)?.focus();
+}
+
+/** Closes the Options dialog and puts focus on the Options button, which the bar re-rendered. */
+function closeMenuToOptions() {
+  closeDialog($<HTMLDialogElement>("tt-menu"), () => $("tt-open-menu").focus());
+}
+
+/** Swaps the plan the dialog was opened for with its neighbour and keeps it open. */
+function movePlanBy(by: -1 | 1) {
+  const from = menuPlan();
+  if (from === null) return;
+  plans.change((s) => setActive(movePlan(s, state.term, from, by), state.term, from));
+  refreshAll();
+  closeMenuToOptions();
+  say("Plan moved.");
+}
+
 function wireDraft() {
   $("tt-plans").addEventListener("click", (e) => {
     const t = e.target as HTMLElement;
     const b = t.closest<HTMLButtonElement>("[data-slot]");
     if (b?.dataset.slot) switchSlot(Number(b.dataset.slot));
+    else if (t.closest("#tt-new-plan")) newPlan();
     else if (t.closest("#tt-open-menu")) openMenu();
   });
   const menu = $<HTMLDialogElement>("tt-menu");
   $("tt-menu-close").addEventListener("click", () => closeDialog(menu));
   $("tt-name-save").addEventListener("click", () => {
+    const slot = menuPlan();
+    if (slot === null) return;
     const name = $<HTMLInputElement>("tt-name").value.trim();
-    plans.change((s) => edit(s, state.term, slotNo(), { name }));
+    plans.change((s) => edit(s, state.term, slot, { name }));
     closeDialog(menu);
     refreshAll();
   });
   $("tt-clear").addEventListener("click", () => {
+    const slot = menuPlan();
+    if (slot === null) return;
     const b = $("tt-clear");
     if (b.textContent !== "Tap again to clear") {
       b.textContent = "Tap again to clear";
       return;
     }
-    plans.change((s) => edit(s, state.term, slotNo(), { name: "", courseIds: [] }));
+    plans.change((s) => edit(s, state.term, slot, { name: "", courseIds: [] }));
     closeDialog(menu);
     say("Plan cleared.");
     refreshAll();
+  });
+  $("tt-earlier").addEventListener("click", () => movePlanBy(-1));
+  $("tt-later").addEventListener("click", () => movePlanBy(1));
+  $("tt-delete").addEventListener("click", () => {
+    const slot = menuPlan();
+    if (slot === null) return;
+    const b = $("tt-delete");
+    if (b.textContent !== "Tap again to delete") {
+      b.textContent = "Tap again to delete";
+      return;
+    }
+    // The plan that now sits where the deleted one was, or the last one.
+    const at = slotsOf(plans.current(), state.term).indexOf(slot);
+    const next = removePlan(plans.current(), state.term, slot);
+    const left = slotsOf(next, state.term);
+    plans.change(() => setActive(next, state.term, left[Math.min(at, left.length - 1)] as number));
+    refreshAll();
+    closeMenuToOptions();
+    say("Plan deleted.");
   });
   $("tt-save-now").addEventListener("click", () => void plans.flush());
 }

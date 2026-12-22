@@ -12,7 +12,7 @@ A student builds a weekly plan for a term in minutes, on a phone or a laptop, wi
 
 - Two ways in: pick courses from a list and they appear on the grid, or pick a grid slot and see the courses that fit it.
 - A course that clashes with the plan is refused automatically, and the student is told what it clashes with.
-- Up to 3 plans per term (Autumn, Winter or Spring plus the year, such as 2026 Autumn), to compare options. Tabs switch between terms and a small selector switches between Plan 1, 2 and 3. A signed-in student's plans are saved to the account.
+- Up to 3 plans per term (Autumn, Winter or Spring plus the year, such as 2026 Autumn), to compare options. Tabs switch between terms. A plan keeps its slot (Plan 1, 2 or 3); its place in the plan bar is a separate order that moves change. A student adds a plan with "New plan" (shown as "+" on a phone, and "Max 3" when there are three), and moves, renames, clears or deletes the open plan from the options menu. Deleting empties only that plan's slot. A signed-in student's plans are saved to the account.
 - Anyone signed in can save plans, whatever the role. An admin is also a student (the owner's rule), so an admin builds and saves timetables exactly like a student. Saving is checked by the signed-in account only, never by a student role, so the admin and professor roles are not locked out.
 - Usable without signing in. A guest's plan stays on their device. Signing in adds saving across devices.
 - A draft survives a refresh, a closed tab and a bad connection.
@@ -129,7 +129,7 @@ Lives in `src/timetable/` with no browser or Worker imports, so one set of unit 
 
 ## Screens
 
-**Laptop (two columns).** Left: course search with filters (term is the tab, language, code or major, instructor text). Right: term tabs (for example 2026 Autumn, 2026 Winter, 2026 Spring), plan chips (Plan 1, Plan 2, Plan 3, rename and clear in a small menu), the weekly grid, total credits, Save. Matches the ICUrriculum layout the owner likes.
+**Laptop (two columns).** Left: course search with filters (term is the tab, language, code or major, instructor text). Right: term tabs (for example 2026 Autumn, 2026 Winter, 2026 Spring), plan chips (one per plan, then New plan; rename, move, clear and delete in a small menu), the weekly grid, total credits, Save. Matches the ICUrriculum layout the owner likes.
 
 **Phone (one view at a time).** A two-way switch at the top: **Courses** and **Timetable**. Tapping a course card adds it and shows a short confirmation; the Timetable view shows the grid with course blocks. Term tabs scroll sideways, and the plan chips sit under them. The grid shows period numbers and day letters, a block shows the code (full title in a detail sheet on tap).
 
@@ -145,7 +145,7 @@ Lives in `src/timetable/` with no browser or Worker imports, so one set of unit 
 
 ## State and saving
 
-Up to 3 plans per term, numbered 1 to 3, each with an optional name (at most 24 characters, default "Plan 1"). The term id is the year plus a letter: `2026A` Autumn, `2026W` Winter, `2026S` Spring.
+Up to 3 plans per term, numbered 1 to 3 (the slot is the plan's identity; its place in the bar is a separate `position`), each with an optional name (at most 24 characters, default "Plan 1"). The term id is the year plus a letter: `2026A` Autumn, `2026W` Winter, `2026S` Spring.
 
 - **Who can use it:** everyone. The timetable page, the catalog and all the rules work without signing in. Only saving to an account needs sign-in. A guest sees a quiet note: "Sign in to keep this plan on all your devices."
 - **Browser:** one key `icu:timetable:v1` in `localStorage` holds, per term and plan number, `{ name, courseIds, savedAt, dirty }`, plus the active term and plan. The page reads it on load and writes on every change. A guest's plan lives only here, so it is lost if they clear the site data, and the page says so.
@@ -157,7 +157,7 @@ Up to 3 plans per term, numbered 1 to 3, each with an optional name (at most 24 
 - **Merge rule (signed in):** the newest `updated_at` wins. A `dirty` local copy is sent first. If the server copy is newer than a dirty local copy, the student chooses.
 - **Offline or limit hit:** Save fails quietly, the plan stays `dirty`, a badge says "Not saved yet", and it retries when the connection returns and on the next visit.
 - **Limits:** plan number 1 to 3 only (a fourth is refused with 422), at most 20 courses per plan, a name of at most 24 characters. Terms must exist in the catalog list. The Worker enforces them and answers 422 with a reason.
-- **Delete:** `DELETE /api/plans/:term/:slot` clears that saved plan.
+- **Delete:** `DELETE /api/plans/:term/:slot` clears that saved plan. The browser deletes a plan by emptying its own slot; the other plans keep their slots and contents, and only their order changes. The order is saved as `position` (1 to 3, absent or 0 means by slot) on `PUT /api/plans/:term/:slot`.
 - **Security:** `/api/plans` routes need `requireUser` (reads the database). A user only ever touches their own rows, because the user id comes from the session, never the request. CSRF stays on. JSON bodies are size-limited.
 - **Ratings and feedback** (milestone 6) always require sign-in. A guest who tries is sent to sign in.
 
@@ -190,7 +190,7 @@ Guests cost nothing after the page and catalog load. A signed-in student: about 
 
 - Period times for normal periods: correct.
 - `*` means a super period, about 1.5 times a normal period.
-- Up to 3 plans per term (changed from one), chosen with term tabs and plan chips.
+- Up to 3 plans per term (Autumn, Winter or Spring plus the year, such as 2026 Autumn), to compare options. Tabs switch between terms. A plan keeps its slot (Plan 1, 2 or 3); its place in the plan bar is a separate order that moves change. A student adds a plan with "New plan" (shown as "+" on a phone, and "Max 3" when there are three), and moves, renames, clears or deletes the open plan from the options menu. Deleting empties only that plan's slot. A signed-in student's plans are saved to the account.
 - Super period times and days: from ICU's official table (above).
 - Most features work without sign-in. Ratings and feedback need it.
 

@@ -4,6 +4,8 @@ export type SavedPlan = {
   name: string;
   updatedAt: string;
   courseIds: string[];
+  /** 1 to 3 when the student ordered the plans; absent means by slot. */
+  position?: number;
 };
 
 /** Every plan of one user: 2 reads. */
@@ -11,7 +13,7 @@ export async function listPlans(db: D1Database, userId: number): Promise<SavedPl
   const [plans, courses] = await db.batch<Record<string, string | number>>([
     db
       .prepare(
-        "SELECT term, slot, name, updated_at FROM plans WHERE user_id = ? ORDER BY term, slot",
+        "SELECT term, slot, name, position, updated_at FROM plans WHERE user_id = ? ORDER BY term, slot",
       )
       .bind(userId),
     db
@@ -29,6 +31,7 @@ export async function listPlans(db: D1Database, userId: number): Promise<SavedPl
     name: String(p.name),
     updatedAt: String(p.updated_at),
     courseIds: byPlan.get(`${p.term}/${p.slot}`) ?? [],
+    ...(Number(p.position) ? { position: Number(p.position) } : {}),
   }));
 }
 
@@ -54,15 +57,16 @@ export async function savePlan(
   slot: number,
   name: string,
   courseIds: string[],
+  position: number | null,
 ): Promise<SavedPlan> {
   const updatedAt = new Date().toISOString();
   await db.batch([
     db
       .prepare(
-        `INSERT INTO plans (user_id, term, slot, name, updated_at) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT (user_id, term, slot) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at`,
+        `INSERT INTO plans (user_id, term, slot, name, position, updated_at) VALUES (?, ?, ?, ?, COALESCE(?, 0), ?)
+         ON CONFLICT (user_id, term, slot) DO UPDATE SET name = excluded.name, position = COALESCE(?, plans.position), updated_at = excluded.updated_at`,
       )
-      .bind(userId, term, slot, name, updatedAt),
+      .bind(userId, term, slot, name, position, updatedAt, position),
     db
       .prepare("DELETE FROM plan_courses WHERE user_id = ? AND term = ? AND slot = ?")
       .bind(userId, term, slot),
@@ -72,7 +76,13 @@ export async function savePlan(
         .bind(userId, term, slot, id),
     ),
   ]);
-  return { term, slot, name, updatedAt, courseIds };
+  // null keeps the stored position, so read it back for the answer.
+  const stored = await db
+    .prepare("SELECT position FROM plans WHERE user_id = ? AND term = ? AND slot = ?")
+    .bind(userId, term, slot)
+    .first<{ position: number }>();
+  const kept = Number(stored?.position ?? 0);
+  return { term, slot, name, updatedAt, courseIds, ...(kept ? { position: kept } : {}) };
 }
 
 export async function deletePlan(db: D1Database, userId: number, term: string, slot: number) {

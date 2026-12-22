@@ -105,8 +105,17 @@ timetable.get("/", (c) => {
               Close
             </button>
           </div>
+          <button type="button" id="tt-earlier" class="btn btn-quiet mt-3 w-full">
+            Move earlier
+          </button>
+          <button type="button" id="tt-later" class="btn btn-quiet mt-3 w-full">
+            Move later
+          </button>
           <button type="button" id="tt-clear" class="btn btn-quiet mt-3 w-full">
             Clear this plan
+          </button>
+          <button type="button" id="tt-delete" class="btn btn-quiet mt-3 w-full">
+            Delete this plan
           </button>
         </dialog>
         <dialog id="tt-conflict" class="tt-dialog" aria-labelledby="tt-conflict-title">

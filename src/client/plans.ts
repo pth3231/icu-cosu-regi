@@ -42,7 +42,7 @@ const waiting = new Set<string>(); // plan keys whose conflict the student has n
 
 export const current = () => store;
 export const storageWorks = () => canStore;
-const sig = (d: Draft) => JSON.stringify([d.name, d.courseIds]);
+const sig = (d: Draft) => JSON.stringify([d.name, d.courseIds, d.position ?? 0]);
 
 function persist() {
   try {
@@ -145,7 +145,12 @@ async function push(ref: PlanRef): Promise<"ok" | "retry" | "rejected"> {
             method: "PUT",
             keepalive: true,
             headers: { ...who, "content-type": "application/json" },
-            body: JSON.stringify({ name: sent.name, courseIds: sent.courseIds, base }),
+            body: JSON.stringify({
+              name: sent.name,
+              courseIds: sent.courseIds,
+              position: sent.position ?? 0,
+              base,
+            }),
           },
     );
   } catch {

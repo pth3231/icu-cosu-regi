@@ -660,7 +660,7 @@ async function signIn(page: Page, role: "student" | "professor" | "admin", email
 const saved = async (page: Page) =>
   (
     (await (await page.request.get("/api/plans")).json()) as {
-      plans: { term: string; slot: number; name: string; courseIds: string[] }[];
+      plans: { term: string; slot: number; name: string; courseIds: string[]; position?: number }[];
     }
   ).plans;
 const status = (page: Page) => page.locator("#tt-save");
@@ -670,19 +670,13 @@ const openPlanPage = async (page: Page) => {
 };
 
 test.describe("timetable page: plans, draft and account", () => {
-  test("three plans per term, each with its own courses, a name and a clear", async ({
-    page,
-  }, info) => {
+  test("plans per term, each with its own courses, a name and a clear", async ({ page }, info) => {
     await openPlanPage(page);
     const { a, free } = await pickPair(page);
-    await expect(page.locator("#tt-plans button[data-slot]")).toHaveText([
-      "Plan 1",
-      "Plan 2",
-      "Plan 3",
-    ]);
+    await expect(page.locator("#tt-plans button[data-slot]")).toHaveText(["Plan 1"]);
     await add(page, a);
     await showPlan(page, info);
-    await page.locator('#tt-plans [data-slot="2"]').click();
+    await page.locator("#tt-new-plan").click();
     await expect(page.locator("#tt-summary")).toContainText("No courses yet");
     await showCourses(page, info);
     await add(page, free as Course);
@@ -710,11 +704,170 @@ test.describe("timetable page: plans, draft and account", () => {
     await expect(page.locator('#tt-plans [data-slot="1"]')).toHaveText("Plan 1");
   });
 
+  test("a plan that cannot be added: New plan reads Max 3 plans and is disabled", async ({
+    page,
+  }, info) => {
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await page.locator("#tt-new-plan").click();
+    await page.locator("#tt-new-plan").click();
+    await expect(page.locator("#tt-plans button[data-slot]")).toHaveText([
+      "Plan 1",
+      "Plan 2",
+      "Plan 3",
+    ]);
+    await expect(page.locator("#tt-new-plan")).toBeDisabled();
+    await expect(page.locator("#tt-new-plan")).toHaveText("Max 3");
+    await expect(page.locator("#tt-new-plan")).toHaveAttribute(
+      "aria-label",
+      "New plan: at most 3 plans a term",
+    );
+  });
+
+  test("moving an empty new plan keeps both plans", async ({ page }, info) => {
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await page.locator("#tt-new-plan").click();
+    await expect(page.locator("#tt-plans button[data-slot]")).toHaveText(["Plan 1", "Plan 2"]);
+    await page.locator("#tt-open-menu").click();
+    await page.getByRole("button", { name: "Move earlier" }).click();
+    await expect(page.locator("#tt-plans button[data-slot]")).toHaveText(["Plan 2", "Plan 1"]);
+  });
+
+  test("delete armed in one tab does nothing once the other tab has removed that plan", async ({
+    page,
+    context,
+  }, info) => {
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await page.locator("#tt-new-plan").click();
+    await page.locator("#tt-open-menu").click();
+    await page.getByRole("button", { name: "Delete this plan" }).click();
+    await expect(page.getByRole("button", { name: "Tap again to delete" })).toBeVisible();
+
+    const other = await context.newPage();
+    await openPlanPage(other);
+    await showPlan(other, info);
+    await other.locator('#tt-plans [data-slot="2"]').click();
+    await other.locator("#tt-open-menu").click();
+    await other.getByRole("button", { name: "Delete this plan" }).click();
+    await other.getByRole("button", { name: "Tap again to delete" }).click();
+    await expect(other.locator("#tt-plans button[data-slot]")).toHaveText(["Plan 1"]);
+    await expect(page.locator("#tt-plans button[data-slot]")).toHaveText(["Plan 1"]);
+
+    await page.getByRole("button", { name: "Tap again to delete" }).click();
+    await expect(page.locator("#tt-toast")).toContainText("This plan changed. Open Options again.");
+    await expect(page.locator("#tt-plans button[data-slot]")).toHaveText(["Plan 1"]);
+    await other.close();
+  });
+
+  test("at phone width with three plans, Options stays on screen and the bar does not scroll", async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info), "phone width only");
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await page.locator("#tt-new-plan").click();
+    await page.locator("#tt-new-plan").click();
+    await expect(page.locator("#tt-plans button[data-slot]")).toHaveCount(3);
+    const box = await page.locator("#tt-open-menu").boundingBox();
+    const width = page.viewportSize()?.width ?? 0;
+    expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
+    const fits = page.locator("#tt-plans").evaluate((el) => el.scrollWidth <= el.clientWidth);
+    expect(await fits).toBe(true);
+  });
+
+  test("focus: a new plan's chip takes focus; Move and Delete return it to Options", async ({
+    page,
+  }, info) => {
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await page.locator("#tt-new-plan").click();
+    await expect(page.locator('#tt-plans [data-slot="2"]')).toBeFocused();
+    await page.locator("#tt-open-menu").click();
+    await page.getByRole("button", { name: "Move earlier" }).click();
+    await expect(page.locator("#tt-open-menu")).toBeFocused();
+    await page.locator("#tt-open-menu").click();
+    await page.getByRole("button", { name: "Delete this plan" }).click();
+    await page.getByRole("button", { name: "Tap again to delete" }).click();
+    await expect(page.locator("#tt-open-menu")).toBeFocused();
+  });
+
+  test("delete a middle plan: the later plan moves into its slot", async ({ page }, info) => {
+    await openPlanPage(page);
+    const { a, free } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await page.locator("#tt-new-plan").click();
+    await showCourses(page, info);
+    await add(page, free as Course);
+    await showPlan(page, info);
+    await page.locator("#tt-new-plan").click();
+    await page.locator('#tt-plans [data-slot="2"]').click();
+    await page.locator("#tt-open-menu").click();
+    await page.getByRole("button", { name: "Delete this plan" }).click();
+    await page.getByRole("button", { name: "Tap again to delete" }).click();
+    await expect(page.locator("#tt-plans button[data-slot]")).toHaveText(["Plan 1", "Plan 3"]);
+    await expect(page.locator("#tt-summary")).toContainText("No courses yet");
+  });
+
+  test("delete is disabled with one plan, and so are the moves at the ends", async ({
+    page,
+  }, info) => {
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await page.locator("#tt-open-menu").click();
+    await expect(page.getByRole("button", { name: "Delete this plan" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Move earlier" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Move later" })).toBeDisabled();
+  });
+
+  // Two plans: the second one (with `free`) is moved to the first slot.
+  async function movedPlanSetup(page: Page, info: TestInfo) {
+    await openPlanPage(page);
+    const { a, free } = await pickPair(page);
+    await showCourses(page, info);
+    await add(page, a);
+    await showPlan(page, info);
+    await page.locator("#tt-new-plan").click();
+    await showCourses(page, info);
+    await add(page, free as Course);
+    await showPlan(page, info);
+    await page.locator("#tt-open-menu").click();
+    await page.getByRole("button", { name: "Move earlier" }).click();
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+    return free as Course;
+  }
+
+  test("a moved plan keeps its place after a reload (guest)", async ({ page }, info) => {
+    const free = await movedPlanSetup(page, info);
+    await page.reload();
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+    await expect(page.locator(`[data-block="${free.id}"]`).first()).toBeVisible();
+  });
+
+  test("a moved plan keeps its place after a reload once Saved (signed in)", async ({
+    page,
+  }, info) => {
+    await signIn(page, "student");
+    const free = await movedPlanSetup(page, info);
+    await page.getByRole("button", { name: "Save now" }).click();
+    await expect(status(page)).toHaveText("Saved");
+    await page.reload();
+    await showPlan(page, info);
+    await expect(page.locator(`[data-block="${free.id}"]`).first()).toBeVisible();
+    const plans = await saved(page);
+    expect(plans.find((p) => p.slot === 2)).toMatchObject({ courseIds: [free.id], position: 1 });
+    expect(plans.find((p) => p.slot === 1)?.position).toBe(2);
+  });
+
   test("a guest's plan survives a refresh and says where it lives", async ({ page }, info) => {
     await openPlanPage(page);
     const { a } = await pickPair(page);
     await showPlan(page, info);
-    await page.locator('#tt-plans [data-slot="3"]').click();
+    await page.locator("#tt-new-plan").click();
+    await page.locator("#tt-new-plan").click();
     await showCourses(page, info);
     await add(page, a);
     await showPlan(page, info);
@@ -867,7 +1020,7 @@ test.describe("timetable page: plans, draft and account", () => {
     await showCourses(page, info);
     await add(page, a);
     await showPlan(page, info);
-    await page.locator('#tt-plans [data-slot="2"]').click();
+    await page.locator("#tt-new-plan").click();
     await showCourses(page, info);
     await add(page, free as Course);
     await showPlan(page, info);
@@ -884,7 +1037,7 @@ test.describe("timetable page: plans, draft and account", () => {
     await showCourses(other, info);
     await add(other, free as Course);
     await showPlan(other, info);
-    await other.locator('#tt-plans [data-slot="2"]').click();
+    await other.locator("#tt-new-plan").click();
     await showCourses(other, info);
     await add(other, a);
     await signIn(other, "student", mail);
@@ -1836,4 +1989,32 @@ test("the message at the top does not block clicks", async ({ page }) => {
     return t && getComputedStyle(t).pointerEvents;
   });
   expect(through).toBe("none");
+});
+
+test("three plan names are readable and the plan buttons are big enough", async ({
+  page,
+}, info) => {
+  await page.goto("/timetable");
+  await expect(page.locator("#tt-list li").first()).toBeVisible();
+  if (info.project.name === "phone") await page.locator('[data-view-button="plan"]').click();
+  await expect(page.locator("#tt-new-plan")).toBeVisible();
+  const narrow = await page.locator("#tt-new-plan").boundingBox();
+  expect(narrow?.width ?? 0).toBeGreaterThanOrEqual(44);
+  await page.locator("#tt-new-plan").click();
+  await expect(page.locator('#tt-plans [data-slot="2"]')).toBeFocused();
+  await page.locator("#tt-new-plan").click();
+  const cut = await page
+    .locator("#tt-plans button[data-slot]")
+    .evaluateAll((all) => all.filter((b) => b.scrollWidth > b.clientWidth).length);
+  expect(cut).toBe(0);
+});
+
+test("a plan added while signed in keeps the focus after it is saved", async ({ page }, info) => {
+  await signIn(page, "student");
+  await page.goto("/timetable");
+  await expect(page.locator("#tt-list li").first()).toBeVisible();
+  if (info.project.name === "phone") await page.locator('[data-view-button="plan"]').click();
+  await page.locator("#tt-new-plan").click();
+  await expect(page.locator("#tt-save")).toHaveText("Saved");
+  await expect(page.locator('#tt-plans button[aria-pressed="true"]')).toBeFocused();
 });
