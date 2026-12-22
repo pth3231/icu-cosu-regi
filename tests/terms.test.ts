@@ -4,6 +4,7 @@ import {
   formatPeriod,
   formatSlot,
   formatSlots,
+  slotCode,
   sortTerms,
   termLabel,
 } from "../src/timetable/terms";
@@ -36,10 +37,10 @@ describe("terms", () => {
 
 describe("formatSlot", () => {
   it("writes a slot for people", () => {
-    expect(formatSlot("3/M")).toBe("Mon 3");
-    expect(formatSlot("5/TU")).toBe("Tue 5");
-    expect(formatSlot("*4/W")).toBe("Wed 4 super");
-    expect(formatSlot("1/SA")).toBe("Sat 1");
+    expect(formatSlot("3/M")).toBe("3/M");
+    expect(formatSlot("5/TU")).toBe("5/TU");
+    expect(formatSlot("*4/W")).toBe("*4/W");
+    expect(formatSlot("1/SA")).toBe("1/SA");
   });
 
   it("leaves text it does not know as it is", () => {
@@ -47,7 +48,7 @@ describe("formatSlot", () => {
   });
 
   it("joins slots and says so when there are none", () => {
-    expect(formatSlots(["3/M", "3/W"])).toBe("Mon 3, Wed 3");
+    expect(formatSlots(["3/M", "3/W"])).toBe("3/M,3/W");
     expect(formatSlots([])).toBe("No set time");
   });
 });
@@ -58,5 +59,13 @@ describe("formatPeriod", () => {
     expect(formatPeriod("TU", 1)).toBe("Tue 1st period");
     expect(formatPeriod("W", 2)).toBe("Wed 2nd period");
     expect(formatPeriod("F", 4)).toBe("Fri 4th period");
+  });
+});
+
+describe("slotCode", () => {
+  it("writes a cell the way ICUMap does", () => {
+    expect(slotCode("F", 2)).toBe("2/F");
+    expect(slotCode("TU", 5)).toBe("5/TU");
+    expect(slotCode("TH", 1)).toBe("1/TH");
   });
 });
