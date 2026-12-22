@@ -101,8 +101,10 @@ export function checkRun(
   if (next.length === 0)
     results.push({ gate: "not-empty", term: "all", level: "fail", detail: "no terms at all" });
   const have = new Set(next.map((c) => c.term));
+  // The run only fetches the current and next academic year, so an older term is kept on disk, not required.
+  const oldest = Math.min(...next.map((c) => Number(c.term.slice(0, 4))));
   for (const p of prev) {
-    if (!have.has(p.term))
+    if (!have.has(p.term) && Number(p.term.slice(0, 4)) >= oldest)
       results.push({
         gate: "terms-kept",
         term: p.term,
@@ -117,7 +119,6 @@ export function checkRun(
   if (results.some((x) => x.level === "fail")) verdict = "reject";
   else if (results.some((x) => x.level === "review")) verdict = "review";
   else if (
-    prev.length === next.length &&
     next.every((c) => {
       const d = diffCatalogs(before.get(c.term) ?? null, c);
       return d.added.length + d.removed.length + d.changed.length === 0;
