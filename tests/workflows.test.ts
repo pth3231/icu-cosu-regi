@@ -51,7 +51,7 @@ describe("the catalog update workflow", () => {
   });
 
   it("runs on a schedule only once the owner switches it on", () => {
-    expect(text).toMatch(/schedule:/);
+    expect(text).toMatch(/cron:\s*"30 20 \* \* 1"/);
     expect(text).toMatch(
       /if:\s*github\.event_name == 'workflow_dispatch' \|\| vars\.CATALOG_ENABLED == 'true'/,
     );
@@ -63,8 +63,14 @@ describe("the catalog update workflow", () => {
     );
   });
 
-  it("opens pull requests into develop unless the owner sets another branch", () => {
-    expect(text).toMatch(/TARGET:\s*\$\{\{\s*vars\.CATALOG_TARGET_BRANCH \|\| 'develop'\s*\}\}/);
+  it("opens pull requests into main unless the owner sets another branch", () => {
+    expect(text).toMatch(/TARGET:\s*\$\{\{\s*vars\.CATALOG_TARGET_BRANCH \|\| 'main'\s*\}\}/);
+  });
+
+  it("auto-merges only a publish run into main, through the required checks", () => {
+    expect(prScript).toMatch(/\[ "\$VERDICT" = "publish" \] && \[ "\$TARGET" = "main" \]/);
+    expect(prScript).toMatch(/gh pr merge[^\n]*--auto --merge/);
+    expect(prScript).not.toMatch(/--admin/);
   });
 
   it("does not leave the workflow token in git, and uses the repository token only to open the pull request", () => {
