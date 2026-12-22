@@ -85,6 +85,24 @@ describe("buildUpdate", () => {
     ]);
   });
 
+  it("keeps the past year's terms after April, and reports no change as unchanged", () => {
+    const courses = base()[0]?.courses ?? [];
+    const past: Catalog[] = base();
+    const next: Catalog[] = buildUpdate({
+      prev: [],
+      pages: [page({ year: 2027 })],
+      date: "2027-04-06",
+    }).files.flatMap((f) => (f.path.endsWith("index.json") ? [] : [JSON.parse(f.content)]));
+    expect(courses.length).toBeGreaterThan(0);
+    const r = buildUpdate({
+      prev: [...past, ...next],
+      pages: [page({ year: 2027 })],
+      date: "2027-04-06",
+    });
+    expect(r.verdict).toBe("unchanged");
+    expect(r.files).toEqual([]);
+  });
+
   it("rejects, and writes nothing, when the new page has far fewer courses", () => {
     const prev = base();
     const spring = prev.find((c) => c.term === "2026S") as Catalog;
