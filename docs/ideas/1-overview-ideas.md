@@ -44,18 +44,20 @@ ICUrriculum is used almost only for choosing and arranging courses on an interac
 
 Each item ships before the next starts.
 
-1. **Auth and verification:** ICU Google sign-in, professor role request, one account per email.
-2. **Interactive timetable:**
+1. **Auth and verification** (done): ICU Google sign-in, professor role request and approval, one account per email.
+2. **Catalog and interactive timetable** (done):
    - Two ways to input: pick courses in the left panel and they fill the calendar on the right, or pick a time slot on the right and see the courses available for it.
    - Collisions are rejected automatically. Drag and drop is smooth.
-3. **Admin:** professor approvals and moderation. One admin.
-4. **Graduation check and records of previous terms:**
+   - The catalog is updated weekly from ICUMap.
+3. **Timetable depth:** safer saving, managing terms and plans, and catalog updates that keep working when the academic year changes.
+4. **Calendar export:** a plan on the student's calendar, a notice when a planned course changes, and a registration-day sheet.
+5. **Past-term records:** completed courses and credits, with a clear new-term flow. The graduation check needs them.
+6. **Graduation check:**
    - Major, Major-Minor and Double Major.
-   - Rules are stored as data (requirement groups, credit counts, course lists) with an admin editor, not per-major code.
+   - Rules are stored as data (requirement groups, credit counts, course lists) with an admin editor, not per-major code. They depend on the entry year.
    - Rule sources: the official ICU websites, plus manual admin input.
-   - Records of previous terms are rebuilt here, with a clear new-term flow, because the check needs completed courses and credits.
-5. **Course and class changes:** user reports combined with automatic scraping of ICUMap course offerings.
-6. **Ratings and professor replies.**
+   - Needs each course's majors, so the filter by major comes first.
+7. **Ratings and professor replies,** with moderation by the admin.
 
 ## Rating system
 
@@ -84,7 +86,7 @@ Each item ships before the next starts.
 
 ## Data sources
 
-- **Course and class data:** scraped from the ICUMap course offerings management page by a scheduled GitHub Actions job (using the owner's account, kept in GitHub secrets), with user reports of changes on top. The job posts the result to a protected endpoint and publishes the catalog as static files.
+- **Course and class data:** scraped from the ICUMap course offerings management page by a scheduled GitHub Actions job (using the owner's account, kept in GitHub secrets). The job checks the result and opens a pull request that updates the static catalog files. User reports of changes may come later.
 - **Graduation rules:** the official ICU websites, plus manual admin entry.
 
 ## Constraints

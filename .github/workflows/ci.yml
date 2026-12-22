@@ -2,7 +2,8 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, develop]
+    # Not develop: the ruleset requires an up-to-date branch, so the pull request already tested this code.
+    branches: [main]
 permissions:
   contents: read
 jobs:

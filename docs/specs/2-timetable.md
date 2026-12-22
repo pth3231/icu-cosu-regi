@@ -12,7 +12,7 @@ A student builds a weekly plan for a term in minutes, on a phone or a laptop, wi
 
 - Two ways in: pick courses from a list and they appear on the grid, or pick a grid slot and see the courses that fit it.
 - A course that clashes with the plan is refused automatically, and the student is told what it clashes with.
-- Up to 3 plans per term (Autumn, Winter or Spring plus the year, such as 2026 Autumn), to compare options. Tabs switch between terms and a small selector switches between Plan 1, 2 and 3. A signed-in student's plans are saved to the account.
+- Up to 3 plans per term (Spring, Autumn or Winter plus the year, shown as 2026S, 2026A or 2026W), to compare options. Tabs switch between terms. A plan keeps its slot (Plan 1, 2 or 3); its place in the plan bar is a separate order that moves change. A student adds a plan with "New plan" (shown as "+" on a phone, and "Max 3" when there are three), and moves, renames, clears or deletes the open plan from the options menu. Deleting empties only that plan's slot. A signed-in student's plans are saved to the account. The Terms button adds a term (a year from 2000 to 2100 and a season), removes the open term with its plans after a two-tap confirm, or sets the term the student enrolled in (April or September), which hides earlier terms that hold no plan.
 - Anyone signed in can save plans, whatever the role. An admin is also a student (the owner's rule), so an admin builds and saves timetables exactly like a student. Saving is checked by the signed-in account only, never by a student role, so the admin and professor roles are not locked out.
 - Usable without signing in. A guest's plan stays on their device. Signing in adds saving across devices.
 - A draft survives a refresh, a closed tab and a bad connection.
@@ -73,7 +73,7 @@ Super periods, only on **Monday, Wednesday, Thursday and Friday** (none on Tuesd
 
 They are written `*4/M`, `*5/W`, `*7/F` in ICUMap. All times live in one table (`src/timetable/schedule.ts`), so a change is one edit. The validator rejects a super period on Tuesday or Saturday. The tests include the clashes this causes, for example a Super 5 course on Monday clashes with a period 5 or period 6 course on Monday, but not with period 4.
 
-**Grid drawing.** Because slots are time ranges, the grid places each block by its start and end time (rows are 5 minute units), so a super block is drawn taller and sits across the rows it overlaps. Lunch is shown as a shaded band.
+**Grid drawing.** Because slots are time ranges, the grid places each block by its start and end time (rows are 5 minute units), so a super block is drawn taller and sits across the rows it overlaps. Rows turn over in the middle of each break, so a class sits centred in its row. Dashes inside a super class's own day cell mark its start and end, with the times printed beside the table. Saturday is always shown. Lunch is shown as a shaded band.
 
 ## Catalog format
 
@@ -110,6 +110,7 @@ Term ids are the academic year plus a letter: `S` Spring, `A` Autumn, `W` Winter
 - `id` is the ICUMap registration number (`Reg.No.`), unique inside a term. Ratings in milestone 6 attach to course code plus instructor.
 - `lang` is `J`, `E`, `O` or `""` (as ICUMap shows).
 - `slots` use the ICUMap style `period/day`, periods 1 to 8. A leading `*` (as in `*4/W`) means a super period. The catalog keeps that text as is; the code turns it into a time range through the schedule table. Notations the code does not know fail validation. Slots written in parentheses on real pages, such as `4/M,(5/M,6/M,7/M)` on laboratory courses, are regular slots (the owner confirmed). Period 8 (graduate evening courses) is not in the official table; its time is inferred (see the time model).
+- `practice` (optional) lists the slots written in parentheses. They clash like any slot; the grid draws them with a dashed edge.
 - `credits` is the number and `creditsText` is the text exactly as ICUMap writes it. `creditsCounted: false` marks credits shown fully in parentheses, such as `(9)` on English for Liberal Arts courses. They do not add to the total, as in ICUrriculum. Other shapes seen in real data, all confirmed by the owner: `0` (thesis, research guidance), `1/3` (physical education: a third of a credit, so `credits` is 0.333 and totals are shown rounded to 2 decimals) and `3/(9)` (senior thesis: 3 credits a term, usually over 3 terms for 9 in total; `credits` is 3 and the text keeps the 9).
 - A course with no slots (intensive, TBA, about 5 percent) is listed but cannot be placed. It shows "no fixed time".
 - Validation: one validator checks the sample now and the update job's output later. Personal data never appears here.
@@ -123,16 +124,16 @@ Lives in `src/timetable/` with no browser or Worker imports, so one set of unit 
 - `parseSlot("3/M")` or `parseSlot("*4/M")` returns `{ day, start, end, super }` in minutes, or an error.
 - `clashes(plan, course)` returns the plan courses with a slot whose time range overlaps one of `course`'s slots on the same day.
 - `canAdd(plan, course)` fails with `duplicate` (the same course code, whatever its section, language or time: the owner confirmed a student cannot take the same course twice in a term; different codes with the same title, such as cross-listed undergraduate and graduate versions, are different courses and are not blocked), `no_time`, `full` (20 courses) or `clash`, in that order, and names the courses involved.
-- `totalCredits(plan)` adds only counted credits and rounds to 2 decimals (three PE courses of a third make 1).
+- `totalCredits(plan)` adds only counted credits and rounds to 2 decimals (three PE courses of a third make 1). `formatCredits` shows thirds as fractions: `1/3`, `3 1/3`.
 - `validatePlan(courseIds, catalog)` is what the Worker runs on Save: unknown id, duplicate, clash, no time, more than 20 courses.
 
 ## Screens
 
-**Laptop (two columns).** Left: course search with filters (term is the tab, language, code or major, instructor text). Right: term tabs (for example 2026 Autumn, 2026 Winter, 2026 Spring), plan chips (Plan 1, Plan 2, Plan 3, rename and clear in a small menu), the weekly grid, total credits, Save. Matches the ICUrriculum layout the owner likes.
+**Laptop (two columns).** Left: course search with filters (term is the tab, language, code or major, instructor text). Right: term tabs (shown as 2026A, 2026W and 2026S, with a Terms button after them), plan chips (one per plan, then New plan; rename, move, clear and delete in a small menu), the weekly grid, total credits, Save. Matches the ICUrriculum layout the owner likes.
 
-**Phone (one view at a time).** A two-way switch at the top: **Courses** and **Timetable**. Tapping a course card adds it and shows a short confirmation; the Timetable view shows the grid with course blocks. Term tabs scroll sideways, and the plan chips sit under them. The grid shows period numbers and day letters, a block shows the code (full title in a detail sheet on tap).
+**Phone (one view at a time).** A two-way switch at the top: **Courses** and **Timetable**. Tapping a course card adds it and shows a short confirmation; the Timetable view shows the grid with course blocks. Term chips scroll sideways, with a fade on an edge only when more lies past it. The plan chips sit under them. The grid shows period numbers and day letters, a block shows the code (full title in a detail sheet on tap).
 
-**Slot-first mode.** Tapping an empty cell sets a "slot filter": the list shows only courses that meet that slot and do not clash. A chip "Mon 3rd period ×" clears it. On a phone the tap switches to the Courses view with the chip set.
+**Slot-first mode.** Tapping an empty cell picks that slot (the cell is `aria-pressed="true"`, darker with an amber ring): the list shows only courses that meet that slot and do not clash, and the count says so. Tapping the picked cell again clears it. Cells that have a super time (periods 4, 5 and 7 on Monday, Wednesday, Thursday and Friday) also carry a small "Super" strip, hidden once a placed course overlaps that time: picking it lists only the super classes of that time. On a phone the tap switches to the Courses view with the slot picked. While a slot is picked, hovering or focusing a course card that is not in the plan draws its blocks on the grid with a dashed edge, without adding it. A plan change that covers the picked cell clears the pick.
 
 **Course detail.** Tapping a placed block opens a sheet: title, instructors, slots, credits, Remove.
 
@@ -144,19 +145,20 @@ Lives in `src/timetable/` with no browser or Worker imports, so one set of unit 
 
 ## State and saving
 
-Up to 3 plans per term, numbered 1 to 3, each with an optional name (at most 24 characters, default "Plan 1"). The term id is the year plus a letter: `2026A` Autumn, `2026W` Winter, `2026S` Spring.
+Up to 3 plans per term, numbered 1 to 3 (the slot is the plan's identity; its place in the bar is a separate `position`), each with an optional name (at most 24 characters, default "Plan 1"). The term id is the year plus a letter: `2026A` Autumn, `2026W` Winter, `2026S` Spring.
 
 - **Who can use it:** everyone. The timetable page, the catalog and all the rules work without signing in. Only saving to an account needs sign-in. A guest sees a quiet note: "Sign in to keep this plan on all your devices."
 - **Browser:** one key `icu:timetable:v1` in `localStorage` holds, per term and plan number, `{ name, courseIds, savedAt, dirty }`, plus the active term and plan. The page reads it on load and writes on every change. A guest's plan lives only here, so it is lost if they clear the site data, and the page says so.
 - **Server:** tables `plans(user_id, term, slot, name, updated_at, PRIMARY KEY (user_id, term, slot))` with `slot` 1 to 3, and `plan_courses(user_id, term, slot, course_id)`.
-- **Save** (signed-in only; button, or automatically 5 seconds after the last change while online): `PUT /api/plans/:term/:slot` with `{ name, courseIds }`. The Worker loads the catalog from its static assets binding (free, no extra request), runs `validatePlan`, and replaces that plan's rows in one D1 batch.
+- **Save** (signed-in only; button, or automatically 1 second after the last change while online, and at once when the page is hidden or closed): `PUT /api/plans/:term/:slot` with `{ name, courseIds }`. The Worker loads the catalog from its static assets binding (free, no extra request), runs `validatePlan`, and replaces that plan's rows in one D1 batch.
 - **Load:** `GET /api/plans` once per page visit for a signed-in student, returning every term and plan.
 - **API details** (all need a signed-in account of any role; plans belong to the account): `GET /api/plans` gives `{ plans: [{ term, slot, name, updatedAt, courseIds }] }`. `PUT /api/plans/:term/:slot` takes exactly `{ name, courseIds }` (name at most 24 characters with no control characters, at most 20 ids, body at most 4 KB) and answers 200 with the saved plan, 400 for a bad shape, term or slot, 404 for a term with no catalog file, 413 for a large body, 422 `{ error: "invalid_plan", errors: [{ id, reason, with }] }` for unknown id, duplicate, clash, no time or too many. A refused save changes nothing. `DELETE` answers 204 and can be repeated. The Worker reads the term's catalog file through the assets binding once per save. A save writes the plan row, clears its courses and inserts them in one batch.
 - **Signing in with a guest draft:** for each term and plan number where the account has nothing saved, the draft is uploaded. Where it does, the student chooses (keep mine or use saved).
 - **Merge rule (signed in):** the newest `updated_at` wins. A `dirty` local copy is sent first. If the server copy is newer than a dirty local copy, the student chooses.
 - **Offline or limit hit:** Save fails quietly, the plan stays `dirty`, a badge says "Not saved yet", and it retries when the connection returns and on the next visit.
 - **Limits:** plan number 1 to 3 only (a fourth is refused with 422), at most 20 courses per plan, a name of at most 24 characters. Terms must exist in the catalog list. The Worker enforces them and answers 422 with a reason.
-- **Delete:** `DELETE /api/plans/:term/:slot` clears that saved plan.
+- **Retention:** schedules are kept for 7 academic years, the current one included. Older ones are obsolete: the device and the account delete them permanently, and they cannot be added or saved again. A term more than 7 years ahead is refused too, so one account holds a bounded number of plans.
+- **Delete:** `DELETE /api/plans/:term/:slot` clears that saved plan. The browser deletes a plan by emptying its own slot; the other plans keep their slots and contents, and only their order changes. The order is saved as `position` (1 to 3, absent or 0 means by slot) on `PUT /api/plans/:term/:slot`.
 - **Security:** `/api/plans` routes need `requireUser` (reads the database). A user only ever touches their own rows, because the user id comes from the session, never the request. CSRF stays on. JSON bodies are size-limited.
 - **Ratings and feedback** (milestone 6) always require sign-in. A guest who tries is sent to sign in.
 
@@ -164,7 +166,7 @@ Up to 3 plans per term, numbered 1 to 3, each with an optional name (at most 24 
 
 - `/timetable` is open to everyone and is in the main navigation for all roles. It reads `/catalog/index.json` (written by the catalog update) for the list of terms, then one catalog file per term, once per visit.
 - The page is `src/routes/timetable.tsx` (markup) and `src/client/timetable.ts` (behaviour); `src/client/plans.ts` does storage and saving, `src/client/drag.ts` does dragging. The rules stay in `src/timetable/` (`grid.ts`, `filter.ts`, `store.ts`, `terms.ts`), covered by unit tests.
-- Open questions 1 and 2 were taken at their defaults: only terms with a catalog file get a tab, and super blocks carry a "Super" tag.
+- Open questions 1 and 2 were answered as follows: terms with a catalog file, and those the student adds or enrolls in, get a chip (a term with no course list shows its empty plans but takes no courses), and super blocks carry a "Super" tag.
 - Saving: status shows Saved on this device only (guests), Not saved yet, Not saved yet (offline), Saving, or why the account refused a plan. Sign-in merges as described above; when both sides differ the student picks a version.
 - A phone cannot drag a card to the grid (only one view shows at a time), so Add is the phone path; long-press drag works for moving a block to the trash.
 
@@ -189,7 +191,7 @@ Guests cost nothing after the page and catalog load. A signed-in student: about 
 
 - Period times for normal periods: correct.
 - `*` means a super period, about 1.5 times a normal period.
-- Up to 3 plans per term (changed from one), chosen with term tabs and plan chips.
+- Up to 3 plans per term (Autumn, Winter or Spring plus the year, such as 2026 Autumn), to compare options. Tabs switch between terms. A plan keeps its slot (Plan 1, 2 or 3); its place in the plan bar is a separate order that moves change. A student adds a plan with "New plan" (shown as "+" on a phone, and "Max 3" when there are three), and moves, renames, clears or deletes the open plan from the options menu. Deleting empties only that plan's slot. A signed-in student's plans are saved to the account.
 - Super period times and days: from ICU's official table (above).
 - Most features work without sign-in. Ratings and feedback need it.
 

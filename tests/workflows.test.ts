@@ -89,3 +89,26 @@ describe("the catalog update workflow", () => {
     expect(prScript).not.toMatch(/git add (-A|\.)/);
   });
 });
+
+describe("CI", () => {
+  // CI does not run again on develop, so these rules are what guarantees merged code was tested.
+  it("tests every pull request before it can merge and does not repeat it on develop", () => {
+    const text = source("ci.yml");
+    const triggers = text.slice(text.indexOf("\non:"), text.indexOf("\njobs:"));
+    expect(triggers).toMatch(/^ {2}pull_request:$/m);
+    expect(triggers).toMatch(/^ {4}branches: \[main\]$/m);
+    for (const step of ["lint", "typecheck", "build", "test:e2e"])
+      expect(text).toContain(`- run: npm run ${step}\n`);
+    expect(text).toContain("- run: npm test\n");
+
+    const rules = JSON.parse(readFileSync(".github/rulesets/require-checks.json", "utf8"));
+    expect(rules.enforcement).toBe("active");
+    expect(rules.bypass_actors).toEqual([]);
+    expect(rules.conditions.ref_name.include).toEqual(["refs/heads/main", "refs/heads/develop"]);
+    const { parameters } = rules.rules[0];
+    expect(parameters.strict_required_status_checks_policy).toBe(true);
+    expect(parameters.required_status_checks.map((c: { context: string }) => c.context)).toContain(
+      "check",
+    );
+  });
+});

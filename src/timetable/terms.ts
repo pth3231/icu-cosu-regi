@@ -29,14 +29,38 @@ export function currentTerm(date: string): string {
   return `${year - 1}W`;
 }
 
+/** The date in Japan (YYYY-MM-DD) at a moment given in milliseconds. */
+export const jstDate = (ms: number): string =>
+  new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
+
+/** Schedules are kept for this many academic years (the current one included). */
+export const KEEP_YEARS = 7;
+
+export function termAge(term: string, today: string): "kept" | "obsolete" | "future" {
+  const year = Number(term.slice(0, 4));
+  const now = Number(currentTerm(today).slice(0, 4));
+  if (year <= now - KEEP_YEARS) return "obsolete";
+  return year > now + KEEP_YEARS ? "future" : "kept";
+}
+
 /** A slot as ICUMap writes it, such as "3/M" or "*4/W" (a star marks a super period). */
 export function formatSlot(text: string): string {
   return parseSlot(text) ? text.trim() : text;
 }
 
 /** All slots of a course, joined the way ICUMap prints them: "3/M,5/TU,3/W". */
-export const formatSlots = (slots: string[]) =>
-  slots.length ? slots.map(formatSlot).join(",") : "No set time";
+export function formatSlots(slots: string[], practice: string[] = []) {
+  if (!slots.length) return "No set time";
+  // A run of practice slots shares one pair of parentheses.
+  return slots
+    .map((s, i) => {
+      if (!practice.includes(s)) return formatSlot(s);
+      const open = practice.includes(slots[i - 1] ?? "") ? "" : "(";
+      const close = practice.includes(slots[i + 1] ?? "") ? "" : ")";
+      return `${open}${formatSlot(s)}${close}`;
+    })
+    .join(",");
+}
 
 /** One grid cell in ICUMap's style: period, a slash and the day letters, such as "2/F". */
 export const slotCode = (day: Day, period: number) => `${period}/${day}`;

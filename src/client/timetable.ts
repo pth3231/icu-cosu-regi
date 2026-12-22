@@ -1,15 +1,39 @@
 import { type Catalog, type Course, validateCatalog } from "../timetable/catalog";
 import { searchCourses } from "../timetable/filter";
-import { blocksOf, gridShape, periodRows, refusalMessage } from "../timetable/grid";
-import { canAdd, totalCredits } from "../timetable/plan";
-import { type Day, type Range, slotRange } from "../timetable/schedule";
-import { type Conflict, displayName, edit, getPlan, setActive } from "../timetable/store";
+import {
+  blocksOf,
+  clock,
+  gridShape,
+  HALF_BREAK,
+  periodRows,
+  refusalMessage,
+} from "../timetable/grid";
+import { canAdd, clashes, formatCredits, totalCredits } from "../timetable/plan";
+import { type Day, parseSlot, slotRange } from "../timetable/schedule";
+import {
+  addPlan,
+  addTerm,
+  type Conflict,
+  displayName,
+  edit,
+  getPlan,
+  movePlan,
+  removePlan,
+  removeTerm,
+  type Store,
+  setActive,
+  setEnrolled,
+  shownTerms,
+  slotsOf,
+} from "../timetable/store";
 import {
   currentTerm,
   formatPeriod,
   formatSlots,
-  slotCode,
+  jstDate,
+  KEEP_YEARS,
   sortTerms,
+  termAge,
   termLabel,
 } from "../timetable/terms";
 import { makeDraggable } from "./drag";
@@ -20,13 +44,14 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const root = $("timetable");
 
 const state = {
-  terms: [] as string[],
+  terms: [] as string[], // what the chips show: shownTerms of the plans store
+  catalogTerms: [] as string[], // the terms that have a course list file (the index)
   term: "",
   catalogs: new Map<string, Catalog>(),
   text: "",
   lang: "" as "" | "E" | "J",
   shown: PAGE,
-  slot: null as { day: Day; period: number } | null,
+  slot: null as { day: Day; period: number; super?: boolean } | null,
 };
 
 const PX_MIN = 0.6; // a 75 minute block stays 45px tall, the smallest comfortable tap target
@@ -34,9 +59,20 @@ const PX_MAX = 1.3;
 let lastGrid = { key: "", ids: new Set<string>() }; // what the grid showed last, to animate only what is new
 let px = 0.75; // pixels per minute on the grid, fitted to the space by renderPlan
 let dragging = false;
+let previewId = ""; // the course card hovered while a time is picked: its blocks show where it would go
 const HEAD = 36; // height of the day header row, px
-const cellRange = (s: { day: Day; period: number }): Range =>
-  slotRange({ day: s.day, period: s.period, super: false });
+const cellRange = (s: { day: Day; period: number; super?: boolean }) => ({
+  ...slotRange({ day: s.day, period: s.period, super: !!s.super }),
+  super: !!s.super,
+});
+/** True when a placed block overlaps the cell, so it cannot be picked. */
+const takenAt = (
+  blocks: { day: Day; start: number; end: number }[],
+  s: { day: Day; period: number; super?: boolean },
+) => {
+  const r = cellRange(s);
+  return blocks.some((b) => b.day === s.day && b.start < r.end && r.start < b.end);
+};
 const DAY_LABEL: Record<Day, string> = {
   M: "Mon",
   TU: "Tue",
@@ -76,7 +112,9 @@ function card(c: Course): HTMLLIElement {
   li.dataset.id = c.id;
   const head = el("p", "tt-card-head");
   head.appendChild(el("span", "tt-code", c.section ? `${c.code} ${c.section}` : c.code));
-  head.appendChild(el("span", "tt-meta", `${c.creditsCounted ? c.credits : 0} cr`));
+  head.appendChild(
+    el("span", "tt-meta", `${formatCredits((c.creditsCounted && c.credits) || 0)} cr`),
+  );
   if (c.lang) head.appendChild(el("span", "tt-meta", { E: "EN", J: "JP", O: "Other" }[c.lang]));
   li.appendChild(head);
   const title = el("p", "tt-title");
@@ -87,7 +125,7 @@ function card(c: Course): HTMLLIElement {
   li.appendChild(title);
   const sub = [c.titleJa, c.instructors.join(", ")].filter(Boolean).join(" · ");
   if (sub) li.appendChild(el("p", "tt-sub", sub));
-  li.appendChild(el("p", "tt-slots", formatSlots(c.slots)));
+  li.appendChild(el("p", "tt-slots", formatSlots(c.slots, c.practice)));
   const b = el("button", "btn tt-add") as HTMLButtonElement;
   b.type = "button";
   b.dataset.add = c.id;
@@ -96,7 +134,11 @@ function card(c: Course): HTMLLIElement {
   return li;
 }
 
-const slotNo = () => plans.current().active?.slot ?? 1;
+const slotNo = () => {
+  const listed = slotsOf(plans.current(), state.term);
+  const active = plans.current().active?.slot;
+  return active !== undefined && listed.includes(active) ? active : (listed[0] as number);
+};
 const draft = () => getPlan(plans.current(), state.term, slotNo());
 const planIds = () => draft().courseIds;
 
@@ -115,12 +157,14 @@ function paintButton(li: HTMLElement, c: Course) {
   b.classList.toggle("btn-primary", !inPlan);
 }
 
-function say(message: string) {
+/** `quiet`: read out by screen readers only, when the grid's own pop-up already shows it. */
+function say(message: string, quiet = false) {
   const t = $("tt-toast");
   clearTimeout(toastTimer);
   clearTimeout(toastHide);
   if (message) {
     t.classList.remove("tt-out");
+    t.classList.toggle("sr-only", quiet);
     t.textContent = message;
     t.hidden = false;
     toastTimer = window.setTimeout(() => say(""), 5000);
@@ -135,17 +179,31 @@ function say(message: string) {
 let toastTimer = 0;
 let toastHide = 0;
 
-/** Fades a dialog out before closing it. Reduced motion closes at once. */
-function closeDialog(d: HTMLDialogElement) {
-  if (!d.open || d.classList.contains("tt-closing")) return;
+const afterClose = new Map<HTMLDialogElement, (() => void)[]>();
+function runAfterClose(d: HTMLDialogElement) {
+  const fns = afterClose.get(d) ?? [];
+  afterClose.delete(d);
+  for (const fn of fns) fn();
+}
+
+/**
+ * Fades a dialog out before closing it. Reduced motion closes at once. `after` runs once the dialog
+ * is really closed, so the next dialog cannot be closed by this one's fade.
+ */
+function closeDialog(d: HTMLDialogElement, after?: () => void) {
+  if (after) afterClose.set(d, [...(afterClose.get(d) ?? []), after]);
+  if (!d.open) return runAfterClose(d);
+  if (d.classList.contains("tt-closing")) return;
   if (getComputedStyle(d).animationName === "none") {
     d.close();
-    return;
+    return runAfterClose(d);
   }
   d.classList.add("tt-closing");
   const done = () => {
+    if (!d.classList.contains("tt-closing")) return;
     d.classList.remove("tt-closing");
     d.close();
+    runAfterClose(d);
   };
   d.addEventListener("animationend", done, { once: true });
   window.setTimeout(() => d.classList.contains("tt-closing") && done(), 400);
@@ -153,7 +211,11 @@ function closeDialog(d: HTMLDialogElement) {
 
 function renderList() {
   const catalog = state.catalogs.get(state.term);
-  if (!catalog) return;
+  if (!catalog) {
+    // A term with no course list yet: nothing to add, and no fetch. A list still loading just waits.
+    if (!state.catalogTerms.includes(state.term)) noCourseList();
+    return;
+  }
   const slot = state.slot ? cellRange(state.slot) : null;
   const found = searchCourses(catalog.courses, {
     text: state.text,
@@ -161,21 +223,6 @@ function renderList() {
     slot,
     plan: planCourses(),
   });
-  const chip = $("tt-slotchip");
-  chip.hidden = !state.slot;
-  if (state.slot) {
-    const name = slotCode(state.slot.day, state.slot.period);
-    const x = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    x.setAttribute("viewBox", "0 0 12 12");
-    x.setAttribute("class", "tt-x");
-    x.setAttribute("aria-hidden", "true");
-    x.innerHTML =
-      '<path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
-    const dot = el("span", "tt-chip-x");
-    dot.appendChild(x);
-    chip.replaceChildren(el("span", "tt-chip-label", "Time"), el("b", "", name), dot);
-    chip.setAttribute("aria-label", `Clear the time filter: ${name}`);
-  }
   const list = $("tt-list");
   list.replaceChildren(...found.slice(0, state.shown).map(card));
   $("tt-more").hidden = found.length <= state.shown;
@@ -191,6 +238,20 @@ function renderList() {
         : what;
 }
 
+const COLOURS = 8;
+/** A colour per course: picked from its code, moved on if another course in the plan has it. */
+function courseColours(plan: Course[]) {
+  const used = new Set<number>();
+  return new Map(
+    plan.map((c) => {
+      let n = [...c.code].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 997, 0) % COLOURS;
+      for (let i = 0; i < COLOURS && used.has(n); i++) n = (n + 1) % COLOURS;
+      used.add(n);
+      return [c.id, n] as const;
+    }),
+  );
+}
+
 /** The grid. While a card is dragged, `ghost` also shows where it would land, in green or red. */
 function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const plan = planCourses();
@@ -198,26 +259,42 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const at = plans.current().active;
   const key = `${state.term}/${at?.slot ?? 1}`;
   const ghostBlocks = ghost ? blocksOf([ghost.course]) : [];
-  const shape = gridShape([...blocks, ...ghostBlocks]);
+  // A placed course that now covers the picked cell ends the filter: there is no other way to clear it.
+  if (state.slot && takenAt(blocks, state.slot)) {
+    state.slot = null;
+    renderList();
+  }
+  if (!state.slot) previewId = "";
+  const preview =
+    !ghost && state.slot && previewId && !plan.some((c) => c.id === previewId)
+      ? courseById(previewId)
+      : undefined;
+  const previewBlocks = preview ? blocksOf([preview]) : [];
+  const shape = gridShape([...blocks, ...ghostBlocks, ...previewBlocks]);
   const rows = periodRows(shape.end);
   // Fit the grid to the room it has, so the frame does not scroll. It scrolls inside only on tiny screens.
   const room = $("tt-gridwrap").clientHeight;
   px =
     room > 0
-      ? Math.min(PX_MAX, Math.max(PX_MIN, (room - HEAD - 4) / (shape.end - shape.start)))
+      ? Math.min(PX_MAX, Math.max(PX_MIN, (room - HEAD - 12) / (shape.end - shape.start)))
       : 0.75;
   const n = plan.length;
   const summary = $("tt-summary");
   if (n) {
     const credits = el("span", "tt-credits");
-    credits.appendChild(el("b", "", String(totalCredits(plan))));
+    credits.appendChild(el("b", "", formatCredits(totalCredits(plan))));
     credits.appendChild(document.createTextNode(" credits"));
     summary.replaceChildren(
       document.createTextNode(`${n} ${n === 1 ? "course" : "courses"} `),
       credits,
     );
   } else {
-    summary.textContent = "No courses yet. Add one from the list.";
+    const saved = planIds().length;
+    summary.textContent = state.catalogTerms.includes(state.term)
+      ? "No courses yet. Add one from the list."
+      : saved
+        ? `${saved} saved ${saved === 1 ? "course" : "courses"}, shown once this term has a course list.`
+        : "No courses yet.";
   }
 
   const table = el("table", "tt-grid") as HTMLTableElement;
@@ -225,6 +302,21 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const head = el("tr");
   head.style.height = `${HEAD}px`;
   head.appendChild(el("td", "tt-corner"));
+  // Super periods do not follow the rows. Their own start and end times get lines and a column.
+  const marks = new Map<number, { edge: "start" | "end"; days: Set<Day> }>();
+  for (const b of [...blocks, ...ghostBlocks]) {
+    if (!b.super) continue;
+    for (const [at, edge] of [
+      [b.start, "start"],
+      [b.end, "end"],
+    ] as const) {
+      const mark = marks.get(at) ?? { edge, days: new Set<Day>() };
+      mark.days.add(b.day);
+      marks.set(at, mark);
+    }
+  }
+  // A time that is already a row line (15:25, 18:15) needs no line of its own.
+  for (const row of rows) marks.delete(row.start + HALF_BREAK);
   for (const d of shape.days) {
     const th = el("th", "tt-day", DAY_LABEL[d]);
     th.setAttribute("scope", "col");
@@ -237,21 +329,49 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   for (const row of rows) {
     const tr = el("tr", row.label === "Lunch" ? "tt-lunch" : "");
     tr.style.height = `${(row.end - row.start) * px}px`;
-    const th = el("th", "tt-period", row.label === "Lunch" ? "Lunch" : row.label);
+    const th = el("th", "tt-period");
+    th.appendChild(el(row.label === "Lunch" ? "span" : "b", "", row.label));
+    if (row.label !== "Lunch") {
+      // The row also covers the break after the class, so print the class times, not the row's.
+      const at = slotRange({ day: "M", period: Number(row.label), super: false });
+      th.appendChild(el("span", "tt-time", clock(at.start)));
+      th.appendChild(el("span", "tt-time", clock(at.end)));
+    }
     th.setAttribute("scope", "row");
     tr.appendChild(th);
     for (const d of shape.days) {
       const td = el("td", "tt-cell");
       if (row.label !== "Lunch") {
         const period = Number(row.label);
-        const r = cellRange({ day: d, period });
-        const taken = blocks.some((b) => b.day === d && b.start < r.end && r.start < b.end);
-        if (!taken) {
+        if (!takenAt(blocks, { day: d, period })) {
           const b = el("button", "tt-cell-btn") as HTMLButtonElement;
           b.type = "button";
           b.dataset.day = d;
           b.dataset.period = String(period);
+          b.setAttribute(
+            "aria-pressed",
+            String(state.slot?.day === d && state.slot.period === period && !state.slot.super),
+          );
           b.setAttribute("aria-label", `${formatPeriod(d, period)}: show courses that fit`);
+          td.appendChild(b);
+        }
+        // A super class has its own times, so it gets its own strip in the cell.
+        if (parseSlot(`*${period}/${d}`) && !takenAt(blocks, { day: d, period, super: true })) {
+          const b = el("button", "tt-super-btn", "Super") as HTMLButtonElement;
+          b.type = "button";
+          b.dataset.day = d;
+          b.dataset.period = String(period);
+          b.dataset.super = "true";
+          const at = cellRange({ day: d, period, super: true });
+          b.setAttribute(
+            "aria-pressed",
+            String(state.slot?.day === d && state.slot.period === period && !!state.slot.super),
+          );
+          b.setAttribute(
+            "aria-label",
+            `Super ${clock(at.start)} to ${clock(at.end)}, ${formatPeriod(d, period)}: show super courses that fit`,
+          );
+          b.title = `${clock(at.start)} to ${clock(at.end)}`;
           td.appendChild(b);
         }
       }
@@ -263,33 +383,87 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
 
   const layer = el("div", "tt-blocks");
   layer.style.top = `${HEAD}px`;
+  const colours = courseColours(plan);
   for (const b of blocks) {
     const course = plan.find((c) => c.id === b.id) as Course;
-    const btn = el("button", `tt-block tt-block-${course.lang || "O"}`) as HTMLButtonElement;
+    const btn = el("button", `tt-block tt-c${colours.get(b.id)}`) as HTMLButtonElement;
     if (lastGrid.key === key && !lastGrid.ids.has(b.id)) btn.classList.add("tt-new");
     btn.type = "button";
     btn.dataset.block = b.id;
     place(btn, b, shape);
     // The name starts with the visible text (code, and "Super" when shown), as WCAG label-in-name asks.
-    const shownText = b.super ? `${course.code} Super` : course.code;
-    btn.setAttribute("aria-label", `${shownText} ${course.title}, ${DAY_LABEL[b.day]}. Details`);
+    const shownText = b.super
+      ? `${course.code} Super ${clock(b.start)} to ${clock(b.end)}`
+      : course.code;
+    if (b.practice) btn.classList.add("tt-practice");
+    const kind = b.practice ? " practice," : "";
+    btn.setAttribute(
+      "aria-label",
+      `${shownText}${kind} ${course.title}, ${DAY_LABEL[b.day]}. Details`,
+    );
+    btn.title = `${clock(b.start)} to ${clock(b.end)}`;
     btn.appendChild(el("span", "tt-block-code", course.code));
-    if (b.super) btn.appendChild(el("span", "tt-block-tag", "Super"));
+    // The space keeps the text "CODE Super" for the accessible-name check; flex layout ignores it.
+    if (b.super) {
+      btn.appendChild(document.createTextNode(" "));
+      btn.appendChild(el("span", "tt-block-tag", "Super"));
+    }
     layer.appendChild(btn);
   }
   for (const b of ghostBlocks) {
     const g = el(
       "div",
       `tt-ghost-slot ${ghost?.ok ? "tt-ghost-ok" : "tt-ghost-bad"}`,
-      ghost?.ok ? "Fits" : "Clash",
+      ghost?.ok ? "Fits" : "",
     );
     place(g, b, shape);
     layer.appendChild(g);
   }
+  if (preview) {
+    // Drawn as plain boxes, not buttons: the card is only previewed, and it is not added.
+    const colour = courseColours([...plan, preview]).get(preview.id);
+    for (const b of previewBlocks) {
+      const p = el("div", `tt-block tt-preview tt-c${colour}`, preview.code);
+      place(p, b, shape);
+      layer.appendChild(p);
+    }
+  }
+  // A clash: placed courses fade back, and a small pop-up says what is in the way.
+  const clash = ghost && !ghost.ok ? ghostBlocks[0] : undefined;
+  $("tt-gridwrap").classList.toggle("tt-clashing", !!clash);
+  if (clash && ghost) {
+    const codes = clashes(plan, ghost.course).map((c) => c.code);
+    const pop = el("div", "tt-pop", `Overlaps ${codes.join(", ")}`);
+    pop.setAttribute("aria-hidden", "true"); // the toast announces it
+    const col = shape.days.indexOf(clash.day);
+    pop.dataset.edge = col === 0 ? "start" : col === shape.days.length - 1 ? "end" : "";
+    pop.style.left = `${((col + 0.5) / shape.days.length) * 100}%`;
+    pop.style.top = `${Math.max((clash.start - shape.start) * px, 34)}px`;
+    layer.appendChild(pop);
+  }
   const inner = el("div", "tt-gridinner");
   if (lastGrid.key !== key) inner.classList.add("tt-swap");
   lastGrid = { key, ids: new Set(blocks.map((b) => b.id)) };
-  inner.appendChild(table);
+  inner.classList.toggle("tt-marked", marks.size > 0); // leaves room for the times beside the table
+  const sheet = el("div", "tt-sheet");
+  sheet.appendChild(table);
+  inner.appendChild(sheet);
+  // Lines sit over the table and under the blocks.
+  for (const [at, { edge, days }] of [...marks].sort((x, y) => x[0] - y[0])) {
+    const line = el("div", "tt-superline");
+    line.dataset.edge = edge;
+    line.style.top = `${HEAD + (at - shape.start) * px}px`;
+    line.appendChild(el("span", "", clock(at)));
+    // The dashes cover only the day cells that hold a super class.
+    for (const d of days) {
+      const dash = el("i", "tt-superdash");
+      const width = `(100% - var(--tt-mark)) / ${shape.days.length}`;
+      dash.style.left = `calc(${width} * ${shape.days.indexOf(d)})`;
+      dash.style.width = `calc(${width})`;
+      line.appendChild(dash);
+    }
+    inner.appendChild(line);
+  }
   inner.appendChild(layer);
   $("tt-gridwrap").replaceChildren(inner);
 }
@@ -326,11 +500,22 @@ function pulse(id: string) {
 const setCourses = (courseIds: string[]) =>
   plans.change((s) => edit(s, state.term, slotNo(), { courseIds }));
 
+let clashTimer = 0;
+
 function addCourse(c: Course) {
   const plan = planCourses();
   const result = canAdd(plan, c);
   if (!result.ok) {
-    say(refusalMessage(c, result, plan));
+    const shown = result.reason === "clash" && $("tt-plan").offsetParent !== null;
+    say(refusalMessage(c, result, plan), shown);
+    if (shown) {
+      renderPlan({ course: c, ok: false }); // show where it would have gone, briefly
+      clearTimeout(clashTimer);
+      clashTimer = window.setTimeout(() => {
+        clashTimer = 0;
+        if (!dragging) renderPlan();
+      }, 1800);
+    }
     for (const id of result.with) pulse(id);
     return;
   }
@@ -356,6 +541,16 @@ function afterChange(message: string) {
   syncButtons();
 }
 
+/** Shows where a card's course would go while a time is picked. Only a card change re-renders the grid. */
+function previewCard(li: HTMLElement | null) {
+  if (dragging) return; // the drag draws its own landing spot
+  const hit = li?.dataset.id;
+  const id = state.slot && hit && !planIds().includes(hit) ? hit : "";
+  if (id === previewId) return;
+  previewId = id;
+  renderPlan();
+}
+
 const courseById = (id: string | undefined) =>
   state.catalogs.get(state.term)?.courses.find((c) => c.id === id);
 
@@ -365,7 +560,13 @@ function openDetail(c: Course) {
   const rows: [string, string][] = [
     ["Japanese title", c.titleJa],
     ["Instructors", c.instructors.join(", ")],
-    ["Times", formatSlots(c.slots)],
+    ["Times", formatSlots(c.slots, c.practice)],
+    [
+      "Hours",
+      blocksOf([c])
+        .map((b) => `${DAY_LABEL[b.day]} ${clock(b.start)} to ${clock(b.end)}`)
+        .join(", "),
+    ],
     ["Credits", c.creditsText],
     ["Room", c.room],
     ["Mode", c.mode],
@@ -385,9 +586,14 @@ function openDetail(c: Course) {
 
 function renderPlanBar() {
   const ref = { term: state.term, slot: slotNo() };
+  // The bar is rebuilt (also after every save): the focused button stays focused.
+  const held = $("tt-plans").contains(document.activeElement)
+    ? (document.activeElement as HTMLElement)
+    : null;
+  const again = held?.dataset.slot ? `[data-slot="${held.dataset.slot}"]` : held && `#${held.id}`;
   $("tt-plans").replaceChildren(
     $("tt-plans").querySelector("legend") as HTMLElement,
-    ...[1, 2, 3].map((n) => {
+    ...slotsOf(plans.current(), state.term).map((n) => {
       const b = el(
         "button",
         "",
@@ -399,6 +605,24 @@ function renderPlanBar() {
       return b;
     }),
     (() => {
+      const full = slotsOf(plans.current(), state.term).length === 3;
+      const b = el("button", "tt-more-btn") as HTMLButtonElement;
+      b.type = "button";
+      b.id = "tt-new-plan";
+      b.disabled = full;
+      if (full) {
+        b.textContent = "Max 3";
+        b.setAttribute("aria-label", "New plan: at most 3 plans a term");
+      } else {
+        const short = el("span", "tt-short", "+");
+        short.setAttribute("aria-hidden", "true");
+        b.appendChild(el("span", "tt-long", "New plan"));
+        b.appendChild(short);
+        b.setAttribute("aria-label", "New plan");
+      }
+      return b;
+    })(),
+    (() => {
       const b = el("button", "tt-more-btn", "Options") as HTMLButtonElement;
       b.type = "button";
       b.id = "tt-open-menu";
@@ -406,6 +630,7 @@ function renderPlanBar() {
       return b;
     })(),
   );
+  if (again) $("tt-plans").querySelector<HTMLButtonElement>(again)?.focus();
   const s = plans.status(ref);
   const line = $("tt-save");
   line.textContent = s.text;
@@ -427,10 +652,38 @@ function switchSlot(n: number) {
   refreshAll();
 }
 
+/** What the Options dialog was opened for: its plan and the plan's content at that time. */
+let menuFor: { slot: number; content: string } | null = null;
+const contentOf = (n: number) => {
+  const d = getPlan(plans.current(), state.term, n);
+  return JSON.stringify([d.name, d.courseIds]);
+};
+
+/** The plan the open dialog acts on, or null after closing it when that plan has changed since. */
+function menuPlan(): number | null {
+  // A second tap while the dialog is closing is not a second request.
+  if ($("tt-menu").classList.contains("tt-closing")) return null;
+  const t = menuFor;
+  if (t && slotsOf(plans.current(), state.term).includes(t.slot) && contentOf(t.slot) === t.content)
+    return t.slot;
+  menuFor = null;
+  closeDialog($<HTMLDialogElement>("tt-menu"));
+  say("This plan changed. Open Options again.");
+  return null;
+}
+
 function openMenu() {
   const dlg = $<HTMLDialogElement>("tt-menu");
+  menuFor = { slot: slotNo(), content: contentOf(slotNo()) };
   $<HTMLInputElement>("tt-name").value = draft().name;
+  $<HTMLInputElement>("tt-name").placeholder = displayName(slotNo(), "");
   $("tt-clear").textContent = "Clear this plan";
+  $("tt-delete").textContent = "Delete this plan";
+  const order = slotsOf(plans.current(), state.term);
+  const i = order.indexOf(slotNo());
+  $<HTMLButtonElement>("tt-earlier").disabled = i <= 0;
+  $<HTMLButtonElement>("tt-later").disabled = i < 0 || i >= order.length - 1;
+  $<HTMLButtonElement>("tt-delete").disabled = order.length === 1;
   dlg.showModal();
 }
 
@@ -441,20 +694,26 @@ function ask(c: Conflict): Promise<"mine" | "saved"> {
   $("tt-conflict-text").textContent =
     `${termLabel(c.term)}, ${displayName(c.slot, c.server.name)}: this device has ${mine} ${mine === 1 ? "course" : "courses"} and your account has ${saved}. Which one should stay?`;
   return new Promise((resolve) => {
+    let answered = false;
     const done = (choice: "mine" | "saved") => {
-      closeDialog(dlg);
-      resolve(choice);
+      answered = true;
+      closeDialog(dlg, () => resolve(choice));
     };
     $("tt-keep-mine").addEventListener("click", () => done("mine"), { once: true });
     $("tt-use-saved").addEventListener("click", () => done("saved"), { once: true });
-    dlg.addEventListener("cancel", (e) => e.preventDefault(), { once: true }); // a choice is needed
+    dlg.addEventListener("cancel", (e) => e.preventDefault()); // a choice is needed: Esc does nothing
+    dlg.addEventListener("close", () => {
+      if (!answered) dlg.showModal(); // closed without an answer by any other route: open it again
+    });
     dlg.showModal();
   });
 }
 
 /** A newer catalog may have dropped courses a saved plan still lists. */
 function pruneUnknown(term: string) {
-  const known = new Set(state.catalogs.get(term)?.courses.map((c) => c.id));
+  const catalog = state.catalogs.get(term);
+  if (!catalog) return; // no list loaded: every saved id is kept
+  const known = new Set(catalog.courses.map((c) => c.id));
   let removed = 0;
   for (const n of [1, 2, 3]) {
     const ids = getPlan(plans.current(), term, n).courseIds;
@@ -474,31 +733,226 @@ function renderTerms() {
   const box = $("tt-terms");
   box.replaceChildren(
     ...state.terms.map((t) => {
-      const b = el("button", "", termLabel(t)) as HTMLButtonElement;
+      const b = el("button", "", t) as HTMLButtonElement;
       b.type = "button";
       b.dataset.term = t;
+      b.setAttribute("aria-label", `${t}, ${termLabel(t)}`); // starts with the visible text
       b.setAttribute("aria-pressed", String(t === state.term));
       return b;
     }),
   );
+  const picked = box.querySelector<HTMLElement>('[aria-pressed="true"]');
+  if (picked) keepInView(picked, box);
+  markFades(box);
 }
 
+/** Scrolls the row, never the page, so that the chip sits inside the row's visible part. */
+function keepInView(chip: HTMLElement, row: HTMLElement) {
+  const r = chip.getBoundingClientRect();
+  const box = row.getBoundingClientRect();
+  // Clear of the edge fades (2rem); the browser clamps at both ends.
+  const fade = 32;
+  if (r.left < box.left + fade) row.scrollLeft -= box.left + fade - r.left;
+  else if (r.right > box.right - fade) row.scrollLeft += r.right - box.right + fade;
+}
+
+/** A fade shows on an edge only when there are chips past that edge. */
+function markFades(row: HTMLElement) {
+  const padEnd = Number.parseFloat(getComputedStyle(row).paddingRight) || 0; // not content
+  row.classList.toggle("more-start", row.scrollLeft > 1);
+  row.classList.toggle("more-end", row.scrollLeft + row.clientWidth < row.scrollWidth - padEnd - 1);
+}
+
+/** The server's date: the retention limit does not depend on the device's clock. */
+const serverDay = () => $("timetable").dataset.today ?? jstDate(Date.now());
+
+/** The chips: the student's terms, without any past the retention limit. */
+const visibleTerms = (s: Store) =>
+  shownTerms(s, state.catalogTerms).filter((t) => termAge(t, serverDay()) !== "obsolete");
+
+function refreshTerms() {
+  const next = visibleTerms(plans.current());
+  if (next.join() === state.terms.join()) return;
+  state.terms = next;
+  renderTerms();
+}
+
+function noCourseList() {
+  const msg = `No course list for ${termLabel(state.term)} yet.`;
+  const li = el("li", "tt-empty", msg);
+  $("tt-list").replaceChildren(li);
+  $("tt-more").hidden = true;
+  $("tt-count").textContent = msg;
+}
+
+let picks = 0;
+let listed = ""; // the term whose list was last shown
+
 async function pickTerm(term: string) {
+  const pick = ++picks;
+  const before = { shown: state.shown, slot: state.slot };
   state.term = term;
   state.shown = PAGE;
   state.slot = null;
   plans.change((s) => setActive(s, term, slotNo()), { quiet: true });
   renderTerms();
+  if (!state.catalogTerms.includes(term)) {
+    // No course list file for this term: nothing to fetch, and saved courses are left alone.
+    $("tt-error").hidden = true;
+    refreshAll();
+    return;
+  }
   try {
     await loadCatalog(term);
+    if (pick !== picks) return; // a later click won
+    listed = term;
     $("tt-error").hidden = true;
     pruneUnknown(term);
     refreshAll();
   } catch {
-    $("tt-list").replaceChildren();
-    $("tt-count").textContent = "";
+    if (pick !== picks) return;
+    // Show the last list again rather than a blank page. With none yet, keep the chosen term.
+    if (listed && state.terms.includes(listed)) {
+      Object.assign(state, before, { term: listed });
+      plans.change((s) => setActive(s, listed, slotNo()), { quiet: true });
+      renderTerms();
+      refreshAll();
+    }
+    // Nothing to fall back to: never leave another term's courses on screen under this one.
+    if (listed !== state.term) {
+      $("tt-list").replaceChildren();
+      $("tt-more").hidden = true;
+      $("tt-count").textContent = "";
+      refreshAll();
+    }
     fail("The course list could not be loaded. Check your connection and reload the page.");
   }
+}
+
+// The Terms dialog: add, remove and enrolment. It acts on the term it was opened for.
+let termFor: { term: string; content: string } | null = null;
+const termsDialog = () => $<HTMLDialogElement>("tt-terms-dialog");
+const termMsg = (text: string) => {
+  $("tt-terms-msg").textContent = text;
+};
+const focusChip = () => $("tt-terms").querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+
+/** The plan contents of a term: a change to them since the dialog opened is refused. */
+function termContent(term: string): string {
+  const s = plans.current();
+  return JSON.stringify(
+    [1, 2, 3].map((n) => [getPlan(s, term, n).name, getPlan(s, term, n).courseIds]),
+  );
+}
+
+/** The term the dialog acts on, or null (closing, or changed since it opened). */
+function termPlan(): string | null {
+  const dlg = termsDialog();
+  if (dlg.classList.contains("tt-closing")) return null;
+  const t = termFor;
+  if (t && t.term === state.term && termContent(t.term) === t.content) return t.term;
+  termFor = null;
+  closeDialog(dlg);
+  say("This term changed. Open Terms again.");
+  return null;
+}
+
+function removeText(term: string): string {
+  const s = plans.current();
+  const named: string[] = [];
+  for (const n of [1, 2, 3]) {
+    const d = getPlan(s, term, n);
+    if (d.name === "" && d.courseIds.length === 0) continue;
+    const count = d.courseIds.length;
+    named.push(`${displayName(n, d.name)} (${count} ${count === 1 ? "course" : "courses"})`);
+  }
+  if (named.length === 0) return `${term} has no plans. It leaves your list.`;
+  return `Removing ${term} deletes ${named.join(", ")}.`;
+}
+
+function showEnrolled() {
+  const e = plans.current().terms?.enrolled;
+  $("tt-enrolled-text").textContent = e
+    ? `You enrolled in ${termLabel(e)}. Earlier terms are hidden unless they hold a plan.`
+    : "No enrolment set. Every term from the course list is shown.";
+  $<HTMLButtonElement>("tt-enroll-clear").disabled = !e;
+}
+
+function openTerms() {
+  const dlg = termsDialog();
+  termFor = { term: state.term, content: termContent(state.term) };
+  termMsg("");
+  $("tt-remove").textContent = "Remove this term";
+  $<HTMLButtonElement>("tt-remove").disabled = state.terms.length <= 1;
+  $("tt-remove-text").textContent = removeText(state.term);
+  showEnrolled();
+  dlg.showModal();
+}
+
+function yearOf(input: HTMLInputElement): number | null {
+  const year = Number(input.value);
+  return Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : null;
+}
+
+function addFromTerms() {
+  const t = termPlan();
+  if (t === null) return;
+  const year = yearOf($<HTMLInputElement>("tt-add-year"));
+  if (year === null) return termMsg("Enter a year from 2000 to 2100.");
+  const term = `${year}${$<HTMLElement & { value: string }>("tt-add-season").value}`;
+  const age = termAge(term, serverDay());
+  if (age === "obsolete")
+    return termMsg(`The ${term} schedule is obsolete: it is over ${KEEP_YEARS} years old.`);
+  if (age === "future") return termMsg(`${term} is more than ${KEEP_YEARS} years ahead.`);
+  const s = plans.current();
+  if (shownTerms(s, state.catalogTerms).includes(term))
+    return termMsg(`${term} is already in your list.`);
+  const next = addTerm(s, term, state.catalogTerms);
+  if (!next) return termMsg("The list is full.");
+  if (!shownTerms(next, state.catalogTerms).includes(term))
+    return termMsg(`${term} is before the term you enrolled in.`);
+  plans.change((x) => addTerm(x, term, state.catalogTerms) ?? x);
+  void pickTerm(term); // renders the chips before focus moves to the new one
+  closeDialog(termsDialog(), focusChip);
+}
+
+function removeFromTerms() {
+  const t = termPlan();
+  if (t === null) return;
+  const b = $<HTMLButtonElement>("tt-remove");
+  if (b.textContent !== "Tap again to remove") {
+    b.textContent = "Tap again to remove";
+    return;
+  }
+  // The term after the removed one, or the one before it when it was last.
+  const at = state.terms.indexOf(t);
+  const after = visibleTerms(removeTerm(plans.current(), t));
+  const nearest = after[Math.min(at, after.length - 1)] ?? after[0];
+  plans.change((s) => removeTerm(s, t));
+  const selected = t === state.term;
+  if (selected && nearest) void pickTerm(nearest);
+  say(`${t} removed from your list.`);
+  closeDialog(termsDialog(), () => (selected ? focusChip() : $("tt-edit-terms").focus()));
+}
+
+function enrollFromTerms() {
+  const t = termPlan();
+  if (t === null) return;
+  const year = yearOf($<HTMLInputElement>("tt-enroll-year"));
+  if (year === null) return termMsg("Enter a year from 2000 to 2100.");
+  const term = `${year}${$<HTMLElement & { value: string }>("tt-enroll-season").value}`;
+  if (termAge(term, serverDay()) === "future")
+    return termMsg(`${term} is more than ${KEEP_YEARS} years ahead.`);
+  plans.change((s) => setEnrolled(s, term));
+  // Earlier terms may have dropped out of the list: move to the enrolled term if so.
+  if (!state.terms.includes(state.term)) void pickTerm(term);
+  closeDialog(termsDialog(), () => $("tt-edit-terms").focus());
+}
+
+function clearEnrolled() {
+  if (termPlan() === null) return;
+  plans.change((s) => setEnrolled(s, null));
+  closeDialog(termsDialog(), () => $("tt-edit-terms").focus());
 }
 
 function setView(view: "courses" | "plan") {
@@ -534,6 +988,7 @@ function wireDrag() {
         }
       }
       dragging = !!course;
+      if (dragging) previewId = "";
       return course ? undefined : false;
     },
     over(_item, under) {
@@ -550,11 +1005,36 @@ function wireDrag() {
       $("tt-trash").hidden = true;
       $("tt-trash").classList.remove("tt-over");
       $("tt-gridwrap").classList.remove("tt-over");
-      if (kind === "add") renderPlan();
+      if (kind === "add" && !clashTimer) renderPlan(); // a refused drop keeps its pop-up
       kind = null;
       course = undefined;
     },
   });
+}
+
+function newPlan() {
+  const added = addPlan(plans.current(), state.term);
+  if (!added) return;
+  plans.change(() => setActive(added.store, state.term, added.slot));
+  state.slot = null;
+  say("Plan added.");
+  refreshAll();
+  document.querySelector<HTMLButtonElement>(`#tt-plans [data-slot="${added.slot}"]`)?.focus();
+}
+
+/** Closes the Options dialog and puts focus on the Options button, which the bar re-rendered. */
+function closeMenuToOptions() {
+  closeDialog($<HTMLDialogElement>("tt-menu"), () => $("tt-open-menu").focus());
+}
+
+/** Swaps the plan the dialog was opened for with its neighbour and keeps it open. */
+function movePlanBy(by: -1 | 1) {
+  const from = menuPlan();
+  if (from === null) return;
+  plans.change((s) => setActive(movePlan(s, state.term, from, by), state.term, from));
+  refreshAll();
+  closeMenuToOptions();
+  say("Plan moved.");
 }
 
 function wireDraft() {
@@ -562,26 +1042,50 @@ function wireDraft() {
     const t = e.target as HTMLElement;
     const b = t.closest<HTMLButtonElement>("[data-slot]");
     if (b?.dataset.slot) switchSlot(Number(b.dataset.slot));
+    else if (t.closest("#tt-new-plan")) newPlan();
     else if (t.closest("#tt-open-menu")) openMenu();
   });
   const menu = $<HTMLDialogElement>("tt-menu");
   $("tt-menu-close").addEventListener("click", () => closeDialog(menu));
   $("tt-name-save").addEventListener("click", () => {
+    const slot = menuPlan();
+    if (slot === null) return;
     const name = $<HTMLInputElement>("tt-name").value.trim();
-    plans.change((s) => edit(s, state.term, slotNo(), { name }));
+    plans.change((s) => edit(s, state.term, slot, { name }));
     closeDialog(menu);
     refreshAll();
   });
   $("tt-clear").addEventListener("click", () => {
+    const slot = menuPlan();
+    if (slot === null) return;
     const b = $("tt-clear");
     if (b.textContent !== "Tap again to clear") {
       b.textContent = "Tap again to clear";
       return;
     }
-    plans.change((s) => edit(s, state.term, slotNo(), { name: "", courseIds: [] }));
+    plans.change((s) => edit(s, state.term, slot, { name: "", courseIds: [] }));
     closeDialog(menu);
     say("Plan cleared.");
     refreshAll();
+  });
+  $("tt-earlier").addEventListener("click", () => movePlanBy(-1));
+  $("tt-later").addEventListener("click", () => movePlanBy(1));
+  $("tt-delete").addEventListener("click", () => {
+    const slot = menuPlan();
+    if (slot === null) return;
+    const b = $("tt-delete");
+    if (b.textContent !== "Tap again to delete") {
+      b.textContent = "Tap again to delete";
+      return;
+    }
+    // The plan that now sits where the deleted one was, or the last one.
+    const at = slotsOf(plans.current(), state.term).indexOf(slot);
+    const next = removePlan(plans.current(), state.term, slot);
+    const left = slotsOf(next, state.term);
+    plans.change(() => setActive(next, state.term, left[Math.min(at, left.length - 1)] as number));
+    refreshAll();
+    closeMenuToOptions();
+    say("Plan deleted.");
   });
   $("tt-save-now").addEventListener("click", () => void plans.flush());
 }
@@ -632,10 +1136,17 @@ function wire() {
   $("tt-gridwrap").addEventListener("click", (e) => {
     const cell = (e.target as HTMLElement).closest<HTMLElement>("[data-period]");
     if (cell?.dataset.day) {
-      state.slot = { day: cell.dataset.day as Day, period: Number(cell.dataset.period) };
+      const day = cell.dataset.day as Day;
+      const period = Number(cell.dataset.period);
+      // Tapping the picked cell again clears the time; any other cell picks it and shows the list.
+      const isSuper = cell.dataset.super === "true";
+      const same =
+        state.slot?.day === day && state.slot.period === period && !!state.slot.super === isSuper;
+      state.slot = same ? null : { day, period, super: isSuper };
       state.shown = PAGE;
+      renderPlan();
       renderList();
-      setView("courses");
+      if (!same) setView("courses");
       return;
     }
     const b = (e.target as HTMLElement).closest<HTMLElement>("[data-block]");
@@ -654,25 +1165,55 @@ function wire() {
   dlg.addEventListener("click", (e) => {
     if (e.target === dlg) closeDialog(dlg); // a tap on the backdrop
   });
-  for (const d of [dlg, $<HTMLDialogElement>("tt-menu")]) {
+  for (const d of [dlg, $<HTMLDialogElement>("tt-menu"), termsDialog()]) {
     d.addEventListener("cancel", (e) => {
       e.preventDefault(); // Esc fades out too
       closeDialog(d);
     });
   }
-  $("tt-slotchip").addEventListener("click", () => {
-    state.slot = null;
-    state.shown = PAGE;
-    renderList();
+  const terms = termsDialog();
+  $("tt-edit-terms").addEventListener("click", openTerms);
+  $("tt-add-go").addEventListener("click", addFromTerms);
+  $("tt-remove").addEventListener("click", removeFromTerms);
+  $("tt-enroll-go").addEventListener("click", enrollFromTerms);
+  // A mouse has no sideways scroll: the wheel moves the term row.
+  $("tt-terms").addEventListener(
+    "wheel",
+    (e) => {
+      const row = $("tt-terms");
+      if (row.scrollWidth <= row.clientWidth || !e.deltaY) return;
+      row.scrollLeft += e.deltaY;
+      e.preventDefault();
+    },
+    { passive: false },
+  );
+  $("tt-enroll-clear").addEventListener("click", clearEnrolled);
+  $("tt-terms-close").addEventListener("click", () => {
+    if (terms.classList.contains("tt-closing")) return; // a second tap while closing does nothing
+    closeDialog(terms, () => $("tt-edit-terms").focus());
+  });
+  terms.addEventListener("click", (e) => {
+    if (e.target === terms) closeDialog(terms, () => $("tt-edit-terms").focus()); // a tap on the backdrop
+  });
+  const cards = $("tt-list");
+  const hovered = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>("li[data-id]");
+  cards.addEventListener("mouseover", (e) => previewCard(hovered(e)));
+  cards.addEventListener("focusin", (e) => previewCard(hovered(e)));
+  cards.addEventListener("mouseleave", () => previewCard(null));
+  cards.addEventListener("focusout", (e) => {
+    if (!cards.contains(e.relatedTarget as Node | null)) previewCard(null);
   });
   $("tt-more").addEventListener("click", () => {
     state.shown += PAGE;
     renderList();
   });
-  $("tt-terms").addEventListener("click", (e) => {
+  const chips = $("tt-terms");
+  chips.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-term]");
     if (b?.dataset.term) void pickTerm(b.dataset.term);
   });
+  chips.addEventListener("scroll", () => markFades(chips), { passive: true });
+  new ResizeObserver(() => markFades(chips)).observe(chips);
   for (const b of root.querySelectorAll<HTMLButtonElement>("[data-view-button]")) {
     b.addEventListener("click", () => setView(b.dataset.viewButton as "courses" | "plan"));
   }
@@ -682,15 +1223,30 @@ async function start() {
   wire();
   plans.init({
     signedIn: root.dataset.signedIn === "true",
-    onChange: renderPlanBar,
-    onData: () => state.catalogs.has(state.term) && refreshAll(),
+    onChange: () => {
+      refreshTerms();
+      renderPlanBar();
+    },
+    onData: () => {
+      refreshTerms();
+      const gone = state.term && state.catalogTerms.length && !state.terms.includes(state.term);
+      // Removed or hidden elsewhere: move on rather than keep adding to it.
+      if (gone) void pickTerm(state.terms.at(-1) as string);
+      else if (state.catalogs.has(state.term) || !state.catalogTerms.includes(state.term))
+        refreshAll();
+    },
     ask,
+    onObsolete: (terms) =>
+      say(
+        `${terms.join(", ")}: schedule obsolete (over ${KEEP_YEARS} years old), so it was removed.`,
+      ),
   });
   try {
     const res = await fetch("/catalog/index.json");
     if (!res.ok) throw new Error("index");
     const index = (await res.json()) as { terms: { term: string }[] };
-    state.terms = sortTerms(index.terms.map((t) => t.term));
+    state.catalogTerms = sortTerms(index.terms.map((t) => t.term));
+    refreshTerms();
   } catch {
     fail("The course list could not be loaded. Check your connection and reload the page.");
     return;
@@ -699,7 +1255,7 @@ async function start() {
     $("tt-count").textContent = "No course list has been published yet.";
     return;
   }
-  const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+  const today = serverDay();
   const now = currentTerm(today);
   const remembered = plans.current().active?.term ?? "";
   const first = state.terms.includes(remembered)

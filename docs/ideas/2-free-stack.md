@@ -9,13 +9,13 @@ Chosen $0 stack. Figures are from memory: re-check Cloudflare's current limits b
 | Runtime | Cloudflare Workers | V8 isolates, autoscaling, no cold-start concern, no servers to manage |
 | Framework | Hono (+ built-in JSX) | ~14 KB, server-rendered HTML. Replaces Express, which does not run reliably on Workers |
 | Database | D1 (SQLite) | Use raw SQL or Kysely. No heavy ORM. `better-sqlite3` is not usable on Workers |
-| Interactivity | HTMX + SortableJS | Server validates collisions and returns HTML fragments |
+| Interactivity | Plain TypeScript in the browser | Collision checks and drag and drop run client-side. The server checks again on save |
 | Styling | Tailwind, built with the CLI to one static CSS file | No Play CDN in production |
 | Auth | Google OIDC (`arctic` or hand-rolled with Web Crypto) | Check `hd` claim and email domain server-side. Store only the email |
 | Sessions | Signed cookie (HMAC, stateless) | No DB read per request |
-| Scheduled jobs | Cron Triggers | ICUMap sync for sudden course/class changes |
+| Scheduled jobs | GitHub Actions | Weekly catalog update from ICUMap, published through a pull request |
 | Backups | D1 Time Travel + periodic export to R2 | R2 free tier is ~10 GB |
-| Static files | Workers static assets | CSS, JS, HTMX, SortableJS. Do not count against dynamic request limits |
+| Static files | Workers static assets | CSS, JS and the course catalog. Do not count against dynamic request limits |
 | Abuse control | Cloudflare rate limiting / WAF rules | On rating and reply endpoints |
 
 ## Free-tier limits to design around (verify)
@@ -29,8 +29,8 @@ Chosen $0 stack. Figures are from memory: re-check Cloudflare's current limits b
 
 ## Surge design rules
 
-- Cache the course/class catalog at the edge (Cache API or KV, short TTL). Purge when the sync job changes data.
-- Return small HTMX fragments. No polling.
+- Serve the course catalog as static files. Reading it never runs the Worker.
+- No polling. Add new data to a request the page already makes.
 - Batch writes: save the timetable on "done", not on every drag.
 - Enforce collision rejection and one-rating-per-user-per-course in the database with `db.batch()` transactions and unique indexes, not in app code.
 - D1 writes go to a single primary region: set a location hint close to ICU users.

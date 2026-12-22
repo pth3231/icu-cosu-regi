@@ -7,14 +7,18 @@ export type Query = {
   text?: string;
   lang?: Lang | "";
   /** A grid cell: keeps courses that meet it and can still join `plan`. */
-  slot?: Range | null;
+  /** With `super`, only the super classes of that time count. */
+  slot?: (Range & { super?: boolean }) | null;
   plan?: Course[];
 };
 
 const fold = (s: string) => s.normalize("NFKC").toLowerCase();
 
-const meets = (c: Course, slot: Range) =>
-  blocksOf([c]).some((b) => b.day === slot.day && b.start < slot.end && slot.start < b.end);
+const meets = (c: Course, slot: NonNullable<Query["slot"]>) =>
+  blocksOf([c]).some(
+    (b) =>
+      (!slot.super || b.super) && b.day === slot.day && b.start < slot.end && slot.start < b.end,
+  );
 
 /** Courses matching every word of the text (code, title, Japanese title, section, instructors), the language and the slot, in code order. */
 export function searchCourses(courses: Course[], q: Query): Course[] {

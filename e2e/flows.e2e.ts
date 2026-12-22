@@ -12,7 +12,10 @@ async function devLogin(page: Page, email: string, role: "student" | "professor"
 
 const signOut = async (page: Page, isPhone: boolean) => {
   if (isPhone) await page.getByRole("link", { name: "Account" }).click();
-  await page.getByRole("button", { name: "Sign out" }).filter({ visible: true }).click();
+  await page
+    .getByRole(isPhone ? "main" : "banner")
+    .getByRole("button", { name: "Sign out" })
+    .click();
 };
 
 test.describe("layout", () => {

@@ -16,7 +16,7 @@ The timetable is only as good as its data. Students must see the real course off
 
 ## Goals
 
-- A scheduled job refreshes the catalog on its own, once a day, and can be run on demand.
+- A scheduled job refreshes the catalog on its own, once a week, and can be run on demand.
 - Every update is checked before it can be published, and every update shows what changed.
 - A failed or suspicious run changes nothing live and tells the owner.
 - The owner's login is never stored in the repo, a log, an artifact or a document.
@@ -26,7 +26,7 @@ The timetable is only as good as its data. Students must see the real course off
 
 - Syllabus pages, enrollment numbers, rooms beyond a text field, grades or anything personal.
 - Showing or storing who made a change. The change list is read for course data only.
-- Real-time updates. A day old is acceptable. In registration weeks the owner can run it on demand or raise the frequency.
+- Real-time updates. Data can be up to a week old. In registration weeks the owner can run it on demand or raise the frequency.
 
 ## Anti-goals (a failure even if it works)
 
@@ -56,7 +56,7 @@ A run that finds no difference opens nothing.
 All of these must pass, or the run fails and nothing is published.
 
 1. Format: the whole file passes the catalog validator. One bad row fails the run.
-2. Not empty: each term already in the catalog still has courses.
+2. Not empty: each term already in the catalog still has courses. A run fetches only the current and next academic year, so from April the terms of past years are not fetched: their files stay unchanged and listed, and do not count as missing.
 3. Size: the new course count of a term is at least 70 percent of the last good count.
 4. Churn: more than 40 percent of courses changed, or more than 25 removed, makes the run `needs review`. It is published only as a PR that is never auto-merged and says so at the top.
 5. Unique ids: no duplicate course ids inside a term.
@@ -106,7 +106,7 @@ A failed run fails the workflow, which emails the owner through GitHub. The fail
 
 ## Politeness
 
-One run a day, off peak (early morning Japan time), about 3 requests per run (sign-in, one search per open year, optional change list). The client sends an honest user agent. Registration weeks may use a higher frequency set by the owner, not more than hourly.
+One run a week, off peak (early morning Japan time), about 3 requests per run (sign-in, one search per open year, optional change list). The client sends an honest user agent. Registration weeks may use a higher frequency set by the owner, not more than hourly.
 
 ## Testing
 
