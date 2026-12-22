@@ -138,6 +138,54 @@ describe("signIn", () => {
     expect(log.passwordPosts).toBe(0);
   });
 
+  it("never resends a request body to another host after a 307 or 308 redirect", async () => {
+    for (const status of [307, 308]) {
+      for (const target of ["https://evil.test/steal", "http://idp.test/steal"]) {
+        const w = fakeWorld("ok");
+        const withBody: string[] = [];
+        const fetchFn = async (url: string, init: RequestInit = {}) => {
+          if (init.body !== undefined) withBody.push(url);
+          if (url === `${IDP}/login` && init.method === "POST")
+            return new Response(null, { status, headers: { location: target } });
+          return w.fetchFn(url, init);
+        };
+        const p = signIn({
+          fetch: fetchFn,
+          start: START,
+          user: USER,
+          password: PASS,
+          loginHosts: ["idp.test"],
+        });
+        await expect(p).rejects.toMatchObject({ code: "unexpected" });
+        const targetOrigin = new URL(target).origin;
+        expect(withBody.some((u) => new URL(u).origin === targetOrigin)).toBe(false);
+      }
+    }
+  });
+
+  it("never posts the password over plain http when the site is https", async () => {
+    const w = fakeWorld("ok");
+    const sent: string[] = [];
+    const fetchFn = async (url: string, init: RequestInit = {}) => {
+      if (String(init.body ?? "").includes("password=")) sent.push(url);
+      const res = await w.fetchFn(url, init);
+      const text = await res.text();
+      return new Response(
+        text.replace(/action="(https:\/\/idp\.test)?\/login/, 'action="http://idp.test/login'),
+        res,
+      );
+    };
+    const p = signIn({
+      fetch: fetchFn,
+      start: START,
+      user: USER,
+      password: PASS,
+      loginHosts: ["idp.test"],
+    });
+    await expect(p).rejects.toMatchObject({ code: "unexpected" });
+    expect(sent).toEqual([]);
+  });
+
   it("refuses to start without a login", async () => {
     await expect(run("ok", { user: "" }).p).rejects.toMatchObject({ code: "unexpected" });
     await expect(run("ok", { password: "" }).p).rejects.toMatchObject({ code: "unexpected" });

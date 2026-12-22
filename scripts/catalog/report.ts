@@ -15,7 +15,8 @@ const HEADLINE: Record<Verdict, string> = {
 
 const code = (s: string) => `\`${s.replace(/`/g, "'").replace(/\s+/g, " ")}\``;
 const short = (v: unknown) => {
-  const s = typeof v === "string" ? v : JSON.stringify(v);
+  // A field that one side of the diff does not have is undefined, which JSON.stringify cannot print.
+  const s = v === undefined ? "(none)" : typeof v === "string" ? v : JSON.stringify(v);
   return s.length > VALUE_MAX ? `${s.slice(0, VALUE_MAX)}…` : s;
 };
 const line = (c: Pick<Course, "id" | "code" | "title">) =>
