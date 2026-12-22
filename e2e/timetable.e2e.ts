@@ -1,9 +1,9 @@
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import type { Course } from "../src/timetable/catalog";
 import { searchCourses } from "../src/timetable/filter";
+import { blocksOf } from "../src/timetable/grid";
 import { canAdd, formatCredits } from "../src/timetable/plan";
 import { type Day, slotRange } from "../src/timetable/schedule";
-import { slotCode } from "../src/timetable/terms";
 
 const run = Math.random().toString(36).slice(2, 8);
 
@@ -312,7 +312,7 @@ test.describe("timetable page: slot-first mode", () => {
   const cellButton = (page: Page, day: Day, period: number) =>
     page.locator(`.tt-cell-btn[data-day="${day}"][data-period="${period}"]`);
 
-  test("tapping a cell filters the list to courses that fit, and the chip clears it", async ({
+  test("tapping a cell filters the list to courses that fit, and tapping it again clears it", async ({
     page,
   }, info) => {
     await page.goto("/timetable");
@@ -321,16 +321,96 @@ test.describe("timetable page: slot-first mode", () => {
     const total = all.length;
     const { day, period, fit } = pickCell(all, []);
     await showPlan(page, info);
-    await cellButton(page, day, period).click();
-    const chip = page.locator("#tt-slotchip");
-    await expect(chip).toHaveText(`Time${slotCode(day, period)}`);
+    const picked = cellButton(page, day, period);
+    await picked.click();
+    await expect(picked).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('.tt-cell-btn[aria-pressed="true"]')).toHaveCount(1);
     await expect(page.locator("#tt-count")).toContainText(
       `${fit} ${fit === 1 ? "course fits" : "courses fit"} this time`,
     );
     if (isPhone(info)) await expect(page.locator("#tt-list")).toBeVisible();
-    await chip.click();
-    await expect(chip).toBeHidden();
+    await showPlan(page, info);
+    await picked.click();
+    await expect(picked).toHaveAttribute("aria-pressed", "false");
     await expect(page.locator("#tt-count")).toHaveText(`${total} courses`);
+  });
+
+  test("a picked cell is the only one marked pressed, and a plan that fills it clears the filter", async ({
+    page,
+  }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const all = await catalog(page);
+    const { day, period, fit } = pickCell(all, []);
+    const slot = slotRange({ day, period, super: false });
+    const course = searchCourses(all, { slot, plan: [] })[0] as Course;
+    expect(fit).toBeGreaterThan(0);
+    await showPlan(page, info);
+    await cellButton(page, day, period).click();
+    await expect(page.locator('.tt-cell-btn[aria-pressed="true"]')).toHaveCount(1);
+    await showCourses(page, info);
+    await add(page, course);
+    await page.getByLabel("Search courses").fill("");
+    await expect(cellButton(page, day, period)).toHaveCount(0);
+    await expect(page.locator("#tt-count")).toHaveText(`${all.length} courses`);
+  });
+
+  test("hovering a course while a cell is picked previews its blocks, and leaving removes them", async ({
+    page,
+  }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const all = await catalog(page);
+    const { day, period } = pickCell(all, []);
+    await showPlan(page, info);
+    await cellButton(page, day, period).click();
+    await showCourses(page, info);
+    const card = page.locator("#tt-list li[data-id]").first();
+    const id = await card.getAttribute("data-id");
+    const picked = all.find((c) => c.id === id) as Course;
+    const expected = blocksOf([picked]).length;
+    expect(expected).toBeGreaterThan(0);
+    await expect(page.locator(".tt-preview")).toHaveCount(0);
+    await card.hover();
+    await expect(page.locator(".tt-preview")).toHaveCount(expected);
+    expect(await page.locator("button.tt-preview").count()).toBe(0);
+    await page.locator("#tt-count").hover();
+    await expect(page.locator(".tt-preview")).toHaveCount(0);
+  });
+
+  test("laptop: dragging while a cell is picked still shows where the course would land", async ({
+    page,
+  }, info) => {
+    test.skip(isPhone(info), "mouse drag");
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const all = await catalog(page);
+    const { day, period } = pickCell(all, []);
+    await cellButton(page, day, period).click();
+    const card = page.locator("#tt-list li[data-id]").first();
+    await card.hover();
+    const from = (await card.boundingBox()) as { x: number; y: number };
+    await page.mouse.move(from.x + 20, from.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 120, from.y + 60, { steps: 4 });
+    const grid = (await page.locator("#tt-gridwrap").boundingBox()) as { x: number; y: number };
+    await page.mouse.move(grid.x + 200, grid.y + 200, { steps: 6 });
+    await expect(page.locator(".tt-ghost-ok").first()).toBeVisible();
+    await expect(page.locator(".tt-preview")).toHaveCount(0);
+    await page.mouse.up();
+  });
+
+  test("the language buttons are not cut off while a cell is picked", async ({ page }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const all = await catalog(page);
+    const { day, period } = pickCell(all, []);
+    await showPlan(page, info);
+    await cellButton(page, day, period).click();
+    await showCourses(page, info);
+    await expect(page.locator("#tt-count")).toContainText("this time");
+    const cut = await page.locator("#tt-lang").evaluate((e) => e.scrollWidth - e.clientWidth);
+    expect(cut).toBeLessThanOrEqual(0);
   });
 
   test("courses that would clash with the plan are left out of the filtered list", async ({

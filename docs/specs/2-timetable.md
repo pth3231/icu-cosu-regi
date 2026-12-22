@@ -133,7 +133,7 @@ Lives in `src/timetable/` with no browser or Worker imports, so one set of unit 
 
 **Phone (one view at a time).** A two-way switch at the top: **Courses** and **Timetable**. Tapping a course card adds it and shows a short confirmation; the Timetable view shows the grid with course blocks. Term tabs scroll sideways, and the plan chips sit under them. The grid shows period numbers and day letters, a block shows the code (full title in a detail sheet on tap).
 
-**Slot-first mode.** Tapping an empty cell sets a "slot filter": the list shows only courses that meet that slot and do not clash. A chip "Mon 3rd period ×" clears it. On a phone the tap switches to the Courses view with the chip set.
+**Slot-first mode.** Tapping an empty cell picks that slot (the cell is `aria-pressed="true"`, darker with an amber ring): the list shows only courses that meet that slot and do not clash, and the count says so. Tapping the picked cell again clears it. On a phone the tap switches to the Courses view with the slot picked. While a slot is picked, hovering or focusing a course card that is not in the plan draws its blocks on the grid with a dashed edge, without adding it. A plan change that covers the picked cell clears the pick.
 
 **Course detail.** Tapping a placed block opens a sheet: title, instructors, slots, credits, Remove.
 
