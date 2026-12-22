@@ -31,7 +31,17 @@ The `criteria` check enforces this. It reads the PR description, finds every `Re
 
 ### Why issues close on release
 
-GitHub closes an issue automatically only when the PR that says `Closes #N` merges into the default branch (`main`). Feature PRs go into `develop`, so they use `Refs #N`. The release PR carries the `Closes #N` lines, and the issues close when it merges into `main`. Check on the first release that this worked.
+GitHub closes an issue automatically only when the PR that says `Closes #N` merges into the default branch (`main`). Feature PRs go into `develop`, so they use `Refs #N`. The release PR carries the `Closes #N` lines, and the issues close when it merges into `main`.
+
+### Deployment
+
+Cloudflare builds and deploys every push to `main`: it applies the database migrations, then deploys the Worker. So merging a release PR puts it live. Settings: [docs/ideas/3-auth-and-deployment.md](docs/ideas/3-auth-and-deployment.md).
+
+### Catalog update pull requests
+
+A weekly workflow reads the course offerings, checks them and opens a PR into `main` with only `public/catalog/` changed. It refers to the standing issue #89, which stays open. A run that passes every gate merges by itself once the required checks pass. A run marked for review waits for the owner, and a rejected run opens no PR. No other PR may auto-merge. Do not edit `public/catalog/` by hand. Details: [docs/specs/2-catalog-update.md](docs/specs/2-catalog-update.md).
+
+After a release or a catalog update, `main` is ahead of `develop`. Bring `main` back into `develop` with a PR so the next release has no conflicts.
 
 ## Local development and testing
 
@@ -57,7 +67,7 @@ Needs Node 24 or newer. Local runs use a local D1 database kept in `.wrangler/` 
 4. After editing `.dev.vars`, restart `npm run dev`.
 5. Use two browser profiles (or a private window) to be two people at once.
 
-**Run the automated checks** (CI runs the same four, so run them before opening a PR)
+**Run the automated checks** (CI runs all five, so run them before opening a PR)
 
 | Command | What it checks |
 |---|---|
@@ -65,6 +75,9 @@ Needs Node 24 or newer. Local runs use a local D1 database kept in `.wrangler/` 
 | `npm run typecheck` | Types |
 | `npm test` | Tests, on a real local D1 |
 | `npm run build` | CSS and browser bundle |
+| `npm run test:e2e` | Main flows in a real browser, on a laptop and a phone viewport |
+
+The browser tests use a private local database on port 8790, so they never touch `.dev.vars` or real data. First time: `npx playwright install chromium`.
 
 ## Issues
 
@@ -72,7 +85,7 @@ Create issues from the templates in `.github/ISSUE_TEMPLATE/`. Blank issues are 
 
 - **Title:** imperative, specific, no prefix. For example, "Reject overlapping classes when saving a timetable".
 - **Type labels:** `bug`, `feature`, `task`.
-- **Milestone:** one per roadmap item in the overview (1 Auth, 2 Timetable, 3 Admin, 4 Graduation check, 5 Course changes, 6 Ratings).
+- **Milestone:** one per roadmap item in the overview (3 Timetable depth, 4 Calendar export, 5 Past-term records, 6 Graduation check, 7 Ratings and replies; 1 and 2 are done). Leave it empty for work that is not scheduled.
 - Every issue has acceptance criteria that can be tested.
 - Features and tasks state their free-tier cost (dynamic requests, D1 writes) or "none".
 
@@ -108,7 +121,3 @@ By opening a pull request, you agree that your contribution is licensed under th
 ## Security
 
 Never commit `.env` files, API keys or other sensitive information. If a secret is committed, revoke it first, then clean the history.
-
-## End-to-end tests
-
-`npm run test:e2e` drives a real browser (Chromium) on a laptop and a phone viewport against a private local database on port 8790, so it never touches `.dev.vars` or real data. First time: `npx playwright install chromium`. CI runs it too.
