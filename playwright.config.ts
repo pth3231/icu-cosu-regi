@@ -1,4 +1,18 @@
+import { availableParallelism, freemem } from "node:os";
 import { defineConfig } from "@playwright/test";
+
+// Picked at start from the free cores and memory: each worker needs about 0.5 GB, and the server and
+// build need 1.5 GB. Past 6 the run gets little faster. E2E_WORKERS overrides.
+const workers =
+  Number(process.env.E2E_WORKERS) ||
+  Math.max(
+    1,
+    Math.min(
+      6,
+      Math.floor(availableParallelism() / 2),
+      Math.floor((freemem() / 1024 ** 3 - 1.5) / 0.5),
+    ),
+  );
 
 const PORT = 8790;
 const origin = `http://localhost:${PORT}`;
@@ -7,8 +21,8 @@ export default defineConfig({
   testDir: "e2e",
   testMatch: "*.e2e.ts",
   outputDir: ".wrangler/e2e-results",
-  fullyParallel: false,
-  workers: 1,
+  fullyParallel: true,
+  workers,
   reporter: "dot",
   use: { baseURL: origin, trace: "retain-on-failure" },
   projects: [
