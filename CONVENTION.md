@@ -51,6 +51,19 @@ Rules for everyone who changes this repo, human or agent. Workflow, issues and P
 - Tests are deterministic. No real network, clock or randomness without control.
 - CI must pass before merge. A flaky test is fixed or removed, never retried until green.
 
+**When to run the browser tests**
+
+The full suite (`npm run test:e2e`) takes minutes, so it runs once, at the very end.
+
+1. While coding and reviewing, use lint, typecheck and the unit and integration tests. Put a check in those whenever they can cover it, and write a browser test only for what needs a real browser.
+2. When you write, change or fix a browser test, run only that test, on one viewport.
+3. Run the full suite once, after the other checks pass and every review finding is fixed.
+4. If it fails, find the cause, then rerun only the failed tests. Run the full suite again only if the fix changed app code, styles or shared test setup.
+5. Skip it locally when the change cannot affect the app in a browser, such as docs. CI still runs it.
+6. CI runs the full suite on every push to a pull request. Open the pull request when the work is finished, and push fixes together, not one by one.
+
+Fewer runs never means skipping the last one. Do not report app work as done until the full suite has passed on the final code.
+
 **Git**
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org): `type(scope): imperative summary`, where type is `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `perf` or `ci`. Breaking changes are marked `!`.
 - Small, reviewable PRs. Squash-merge into `develop` so history stays linear and readable.

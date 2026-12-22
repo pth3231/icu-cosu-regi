@@ -75,9 +75,12 @@ Needs Node 24 or newer. Local runs use a local D1 database kept in `.wrangler/` 
 | `npm run typecheck` | Types |
 | `npm test` | Tests, on a real local D1 |
 | `npm run build` | CSS and browser bundle |
-| `npm run test:e2e` | Main flows in a real browser, on a laptop and a phone viewport |
+| `npm run test:e2e` | Main flows in a real browser, on a laptop and a phone viewport. Run it last, and once |
 
-The browser tests use a private local database on port 8790, so they never touch `.dev.vars` or real data. First time: `npx playwright install chromium`.
+The browser tests use a private local database on port 8790, so they never touch `.dev.vars` or real data. First time: `npx playwright install chromium`. When to run them is in [CONVENTION.md](CONVENTION.md), section Testing. To run less than the full suite:
+
+- One test: `npm run test:e2e -- --project=phone -g "part of the test name"`
+- Only the tests that failed last time: `npm run test:e2e -- --last-failed`
 
 ## Issues
 
