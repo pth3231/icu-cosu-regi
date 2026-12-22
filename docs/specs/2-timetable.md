@@ -12,7 +12,7 @@ A student builds a weekly plan for a term in minutes, on a phone or a laptop, wi
 
 - Two ways in: pick courses from a list and they appear on the grid, or pick a grid slot and see the courses that fit it.
 - A course that clashes with the plan is refused automatically, and the student is told what it clashes with.
-- Up to 3 plans per term (Autumn, Winter or Spring plus the year, such as 2026 Autumn), to compare options. Tabs switch between terms. A plan keeps its slot (Plan 1, 2 or 3); its place in the plan bar is a separate order that moves change. A student adds a plan with "New plan" (shown as "+" on a phone, and "Max 3" when there are three), and moves, renames, clears or deletes the open plan from the options menu. Deleting empties only that plan's slot. A signed-in student's plans are saved to the account.
+- Up to 3 plans per term (Spring, Autumn or Winter plus the year, shown as 2026S, 2026A or 2026W), to compare options. Tabs switch between terms. A plan keeps its slot (Plan 1, 2 or 3); its place in the plan bar is a separate order that moves change. A student adds a plan with "New plan" (shown as "+" on a phone, and "Max 3" when there are three), and moves, renames, clears or deletes the open plan from the options menu. Deleting empties only that plan's slot. A signed-in student's plans are saved to the account. The Terms button adds a term (a year from 2000 to 2100 and a season), removes the open term with its plans after a two-tap confirm, or sets the term the student enrolled in (April or September), which hides earlier terms that hold no plan.
 - Anyone signed in can save plans, whatever the role. An admin is also a student (the owner's rule), so an admin builds and saves timetables exactly like a student. Saving is checked by the signed-in account only, never by a student role, so the admin and professor roles are not locked out.
 - Usable without signing in. A guest's plan stays on their device. Signing in adds saving across devices.
 - A draft survives a refresh, a closed tab and a bad connection.
@@ -129,9 +129,9 @@ Lives in `src/timetable/` with no browser or Worker imports, so one set of unit 
 
 ## Screens
 
-**Laptop (two columns).** Left: course search with filters (term is the tab, language, code or major, instructor text). Right: term tabs (for example 2026 Autumn, 2026 Winter, 2026 Spring), plan chips (one per plan, then New plan; rename, move, clear and delete in a small menu), the weekly grid, total credits, Save. Matches the ICUrriculum layout the owner likes.
+**Laptop (two columns).** Left: course search with filters (term is the tab, language, code or major, instructor text). Right: term tabs (shown as 2026A, 2026W and 2026S, with a Terms button after them), plan chips (one per plan, then New plan; rename, move, clear and delete in a small menu), the weekly grid, total credits, Save. Matches the ICUrriculum layout the owner likes.
 
-**Phone (one view at a time).** A two-way switch at the top: **Courses** and **Timetable**. Tapping a course card adds it and shows a short confirmation; the Timetable view shows the grid with course blocks. Term tabs scroll sideways, and the plan chips sit under them. The grid shows period numbers and day letters, a block shows the code (full title in a detail sheet on tap).
+**Phone (one view at a time).** A two-way switch at the top: **Courses** and **Timetable**. Tapping a course card adds it and shows a short confirmation; the Timetable view shows the grid with course blocks. Term chips scroll sideways, with a fade on an edge only when more lies past it. The plan chips sit under them. The grid shows period numbers and day letters, a block shows the code (full title in a detail sheet on tap).
 
 **Slot-first mode.** Tapping an empty cell picks that slot (the cell is `aria-pressed="true"`, darker with an amber ring): the list shows only courses that meet that slot and do not clash, and the count says so. Tapping the picked cell again clears it. On a phone the tap switches to the Courses view with the slot picked. While a slot is picked, hovering or focusing a course card that is not in the plan draws its blocks on the grid with a dashed edge, without adding it. A plan change that covers the picked cell clears the pick.
 
@@ -157,6 +157,7 @@ Up to 3 plans per term, numbered 1 to 3 (the slot is the plan's identity; its pl
 - **Merge rule (signed in):** the newest `updated_at` wins. A `dirty` local copy is sent first. If the server copy is newer than a dirty local copy, the student chooses.
 - **Offline or limit hit:** Save fails quietly, the plan stays `dirty`, a badge says "Not saved yet", and it retries when the connection returns and on the next visit.
 - **Limits:** plan number 1 to 3 only (a fourth is refused with 422), at most 20 courses per plan, a name of at most 24 characters. Terms must exist in the catalog list. The Worker enforces them and answers 422 with a reason.
+- **Retention:** schedules are kept for 7 academic years, the current one included. Older ones are obsolete: the device and the account delete them permanently, and they cannot be added or saved again. A term more than 7 years ahead is refused too, so one account holds a bounded number of plans.
 - **Delete:** `DELETE /api/plans/:term/:slot` clears that saved plan. The browser deletes a plan by emptying its own slot; the other plans keep their slots and contents, and only their order changes. The order is saved as `position` (1 to 3, absent or 0 means by slot) on `PUT /api/plans/:term/:slot`.
 - **Security:** `/api/plans` routes need `requireUser` (reads the database). A user only ever touches their own rows, because the user id comes from the session, never the request. CSRF stays on. JSON bodies are size-limited.
 - **Ratings and feedback** (milestone 6) always require sign-in. A guest who tries is sent to sign in.
@@ -165,7 +166,7 @@ Up to 3 plans per term, numbered 1 to 3 (the slot is the plan's identity; its pl
 
 - `/timetable` is open to everyone and is in the main navigation for all roles. It reads `/catalog/index.json` (written by the catalog update) for the list of terms, then one catalog file per term, once per visit.
 - The page is `src/routes/timetable.tsx` (markup) and `src/client/timetable.ts` (behaviour); `src/client/plans.ts` does storage and saving, `src/client/drag.ts` does dragging. The rules stay in `src/timetable/` (`grid.ts`, `filter.ts`, `store.ts`, `terms.ts`), covered by unit tests.
-- Open questions 1 and 2 were taken at their defaults: only terms with a catalog file get a tab, and super blocks carry a "Super" tag.
+- Open questions 1 and 2 were answered as follows: terms with a catalog file, and those the student adds or enrolls in, get a chip (a term with no course list shows its empty plans but takes no courses), and super blocks carry a "Super" tag.
 - Saving: status shows Saved on this device only (guests), Not saved yet, Not saved yet (offline), Saving, or why the account refused a plan. Sign-in merges as described above; when both sides differ the student picks a version.
 - A phone cannot drag a card to the grid (only one view shows at a time), so Add is the phone path; long-press drag works for moving a block to the trash.
 

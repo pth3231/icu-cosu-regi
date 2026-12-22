@@ -13,11 +13,13 @@ import {
   parseStore,
   pending,
   planKey,
+  pruneObsolete,
   reconcile,
   type ServerPlan,
   type Store,
   useServer,
 } from "../timetable/store";
+import { jstDate } from "../timetable/terms";
 
 const GUEST_KEY = "icu:timetable:v1";
 const AUTOSAVE_MS = 1000;
@@ -68,12 +70,17 @@ function retryLater(again: () => unknown) {
   retryTimer = window.setTimeout(again, 30_000);
 }
 
+// The server's date: a device clock set years ahead must not delete anyone's plans.
+const today = () => document.getElementById("timetable")?.dataset.today ?? jstDate(Date.now());
+
 export function init(opts: {
   signedIn: boolean;
   onChange: () => void;
   /** Called when plans were replaced by what the account holds, so the page must redraw everything. */
   onData: () => void;
   ask: (c: Conflict) => Promise<"mine" | "saved">;
+  /** Terms whose schedules were deleted as too old. */
+  onObsolete: (terms: string[]) => void;
 }) {
   signedIn = opts.signedIn;
   onChange = opts.onChange;
@@ -90,7 +97,10 @@ export function init(opts: {
       const moved = adoptGuestPlans(guest, parseStore(localStorage.getItem(key)));
       store = moved.account;
       // The guest copy is only rewritten once the account copy is safely stored.
-      if (persist()) localStorage.setItem(GUEST_KEY, JSON.stringify(moved.guest));
+      if (persist()) {
+        const left = pruneObsolete(moved.guest, today()).store;
+        localStorage.setItem(GUEST_KEY, JSON.stringify(left));
+      }
     }
   } catch {
     canStore = false;
@@ -100,9 +110,16 @@ export function init(opts: {
   window.addEventListener("storage", (e) => {
     if (e.key !== key || e.storageArea !== localStorage) return;
     // The plans are shared between tabs; which one is on screen is this tab's own.
-    store = { ...parseStore(e.newValue), active: store.active };
+    store = pruneObsolete({ ...parseStore(e.newValue), active: store.active }, today()).store;
     onData();
   });
+  // Schedules past the retention limit are removed from this device; the account does its own.
+  const aged = pruneObsolete(store, today());
+  if (aged.store !== store) {
+    store = aged.store;
+    persist();
+  }
+  if (aged.dropped.length) opts.onObsolete(aged.dropped);
   // Leaving or hiding the page: send what is waiting now, not after the delay.
   const now = () => {
     clearTimeout(timer);
@@ -179,7 +196,8 @@ async function push(ref: PlanRef): Promise<"ok" | "retry" | "rejected"> {
 async function refusalText(res: Response): Promise<string> {
   if (res.status === 404) return "this term's course list is not available";
   try {
-    const body = (await res.json()) as { errors?: { reason: string }[] };
+    const body = (await res.json()) as { error?: string; errors?: { reason: string }[] };
+    if (body.error === "obsolete_term") return "this term's schedule is obsolete, reload the page";
     const reasons = new Set((body.errors ?? []).map((e) => e.reason));
     if (reasons.has("unknown")) return "a course is no longer offered";
     if (reasons.has("clash")) return "two courses overlap in time";

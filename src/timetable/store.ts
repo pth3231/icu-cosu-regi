@@ -1,5 +1,6 @@
 // The browser's copy of the plans (localStorage) and the rules for merging it with the account's
 // saved plans. Pure: storage and network live in src/client. No imports from the browser or Worker.
+import { sortTerms, termAge } from "./terms";
 
 export type Draft = {
   name: string;
@@ -13,10 +14,13 @@ export type Draft = {
   /** Dirty only because the bar was reordered: the account's courses win over this copy's. */
   orderOnly?: boolean;
 };
+/** Which terms the student added, removed or enrolled in. Absent until the student changes the list. */
+export type TermSettings = { added: string[]; removed: string[]; enrolled?: string };
 export type Store = {
   v: 1;
   active: { term: string; slot: number } | null;
   plans: Record<string, Draft>;
+  terms?: TermSettings;
 };
 export type ServerPlan = {
   term: string;
@@ -33,6 +37,8 @@ export const NAME_MAX = 24;
 const MAX_IDS = 20;
 const KEY = /^(\d{4}[SAW])\/([1-3])$/;
 const TERM = /^\d{4}[SAW]$/;
+const MAX_TERMS = 60;
+const ENROLLED = /^\d{4}[SA]$/; // a student enrols in April or September, never in December
 
 export const emptyStore = (): Store => ({ v: 1, active: null, plans: {} });
 export const planKey = (term: string, slot: number) => `${term}/${slot}`;
@@ -225,7 +231,12 @@ export function reconcile(
     const local = plans[key];
     const ref = { term: sp.term, slot: sp.slot };
     // Nothing here that the account lacks: no plan, or a new one that never got a course.
-    const nothing = local && !local.savedAt && !local.courseIds.length && sp.courseIds.length > 0;
+    const nothing =
+      local &&
+      !local.savedAt &&
+      !local.courseIds.length &&
+      sp.courseIds.length > 0 &&
+      !local.sent?.includes(signature(sp)); // our unanswered save deleted it: it stays deleted
     if (!local || nothing || (isBlank(local) && !local.dirty)) plans[key] = fromServer(sp);
     else if (local.orderOnly && !same(local, sp)) {
       const position = local.position ?? 0;
@@ -330,7 +341,28 @@ export function parseStore(text: string | null): Store {
     [1, 2, 3].includes(a.slot)
       ? { term: a.term, slot: a.slot }
       : null;
-  return { v: 1, active, plans };
+  const terms = readTerms((o as { terms?: unknown }).terms);
+  return { v: 1, active, plans, ...(terms ? { terms } : {}) };
+}
+
+const isTermList = (v: unknown): v is string[] =>
+  Array.isArray(v) &&
+  v.length <= MAX_TERMS &&
+  v.every((t) => typeof t === "string" && TERM.test(t)) &&
+  new Set(v).size === v.length;
+
+/** Settings from storage, or undefined when absent or invalid (a bad copy is dropped, not repaired). */
+function readTerms(v: unknown): TermSettings | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const t = v as Partial<Record<keyof TermSettings, unknown>>;
+  if (!isTermList(t.added) || !isTermList(t.removed)) return undefined;
+  if (t.enrolled !== undefined && (typeof t.enrolled !== "string" || !ENROLLED.test(t.enrolled)))
+    return undefined;
+  return {
+    added: t.added,
+    removed: t.removed,
+    ...(typeof t.enrolled === "string" ? { enrolled: t.enrolled } : {}),
+  };
 }
 
 /**
@@ -351,7 +383,138 @@ export function adoptGuestPlans(guest: Store, account: Store): { account: Store;
     else guestPlans[key] = d;
   }
   return {
-    account: { ...account, active: account.active ?? guest.active, plans: accountPlans },
+    account: {
+      ...account,
+      active: account.active ?? guest.active,
+      plans: accountPlans,
+      ...(account.terms || !guest.terms ? {} : { terms: guest.terms }),
+    },
     guest: { ...guest, plans: guestPlans },
+  };
+}
+
+const termKey = (t: string) => Number(t.slice(0, 4)) * 3 + "SAW".indexOf(t.slice(4));
+const nextTerm = (t: string) => {
+  const year = Number(t.slice(0, 4));
+  if (t.endsWith("S")) return `${year}A`;
+  if (t.endsWith("A")) return `${year}W`;
+  return `${year + 1}S`;
+};
+const hasPlan = (s: Store, term: string) =>
+  Object.entries(s.plans).some(([k, d]) => k.startsWith(`${term}/`) && !isBlank(d));
+
+/**
+ * The terms the timetable offers, oldest first: the catalog's, the added ones and any holding a plan,
+ * less the removed ones. Terms before the enrolled term drop out, and the enrolled term runs on to
+ * the latest one. A term holding a plan is always shown. Never empty: falls back to the latest
+ * catalog term.
+ */
+export function shownTerms(s: Store, catalogTerms: string[]): string[] {
+  const t = s.terms ?? { added: [], removed: [] };
+  const planned = Object.entries(s.plans)
+    .filter(([, d]) => !isBlank(d))
+    .map(([k]) => k.slice(0, 5));
+  const all = new Set([...catalogTerms, ...t.added, ...planned]);
+  if (t.enrolled) {
+    const latest = sortTerms([...all]).at(-1) ?? t.enrolled;
+    const end = termKey(latest) > termKey(t.enrolled) ? latest : t.enrolled;
+    for (let x = t.enrolled; termKey(x) <= termKey(end); x = nextTerm(x)) all.add(x);
+  }
+  const shown = sortTerms([...all]).filter(
+    (x) =>
+      hasPlan(s, x) ||
+      (!t.removed.includes(x) && (!t.enrolled || termKey(x) >= termKey(t.enrolled))),
+  );
+  return shown.length ? shown : sortTerms(catalogTerms).slice(-1);
+}
+
+/** Adds a term to the list, or null when it is already shown or the list is full. */
+export function addTerm(s: Store, term: string, catalogTerms: string[]): Store | null {
+  if (shownTerms(s, catalogTerms).includes(term)) return null;
+  const t = s.terms ?? { added: [], removed: [] };
+  const added = [...new Set([...t.added, term])];
+  if (added.length > MAX_TERMS) return null;
+  return {
+    ...s,
+    terms: { ...t, added, removed: t.removed.filter((x) => x !== term) },
+  };
+}
+
+/**
+ * Removes a term: its plans are blanked (the account copy then loses their courses on the next
+ * save), and the term is listed as removed. Other terms are untouched.
+ */
+export function removeTerm(s: Store, term: string): Store {
+  let next = s;
+  for (const slot of [1, 2, 3]) {
+    const d = getPlan(s, term, slot);
+    if (isBlank(d)) continue;
+    next = put(next, term, slot, {
+      name: "",
+      courseIds: [],
+      savedAt: d.savedAt,
+      dirty: true,
+      ...(d.sent ? { sent: d.sent } : {}),
+    });
+  }
+  const t = next.terms ?? { added: [], removed: [] };
+  return {
+    ...next,
+    terms: {
+      ...t,
+      added: t.added.filter((x) => x !== term),
+      removed: [...t.removed.filter((x) => x !== term), term].slice(-MAX_TERMS), // oldest dropped
+    },
+  };
+}
+
+/** Sets the term the student enrolled in (April or September), or clears it with null. */
+export function setEnrolled(s: Store, term: string | null): Store {
+  const t = s.terms ?? { added: [], removed: [] };
+  if (term === null) {
+    const { enrolled: _cleared, ...rest } = t;
+    return { ...s, terms: rest };
+  }
+  if (!ENROLLED.test(term)) return s;
+  // Saying "I started in this term" also brings it back if it had been removed.
+  return { ...s, terms: { ...t, removed: t.removed.filter((r) => r !== term), enrolled: term } };
+}
+
+/**
+ * Removes everything held for terms past the retention limit. The account deletes its own copies, so
+ * nothing is queued to be sent. The enrolled term stays: it is one value, not a schedule.
+ */
+export function pruneObsolete(s: Store, today: string): { store: Store; dropped: string[] } {
+  const old = (term: string) => termAge(term, today) === "obsolete";
+  const dropped = [
+    ...new Set(
+      Object.entries(s.plans)
+        .filter(([k, d]) => old(k.slice(0, 5)) && !isBlank(d))
+        .map(([k]) => k.slice(0, 5)),
+    ),
+  ];
+  const plans = Object.entries(s.plans).filter(([k]) => !old(k.slice(0, 5)));
+  const t = s.terms;
+  const stale =
+    plans.length !== Object.keys(s.plans).length ||
+    !!(t && [...t.added, ...t.removed].some(old)) ||
+    !!(s.active && old(s.active.term));
+  if (!stale) return { store: s, dropped };
+  return {
+    store: {
+      ...s,
+      plans: Object.fromEntries(plans),
+      active: s.active && !old(s.active.term) ? s.active : null,
+      ...(t
+        ? {
+            terms: {
+              ...t,
+              added: t.added.filter((x) => !old(x)),
+              removed: t.removed.filter((x) => !old(x)),
+            },
+          }
+        : {}),
+    },
+    dropped,
   };
 }

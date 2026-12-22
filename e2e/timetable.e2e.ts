@@ -25,8 +25,49 @@ test.describe("timetable page: courses", () => {
     await page.goto("/timetable");
     await expect(page.locator("#tt-terms button").first()).toBeVisible();
     await expect(page.locator("#tt-terms button[aria-pressed=true]")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "2026 Autumn" })).toHaveText("2026A");
     await expect(page.locator("#tt-list li").first()).toBeVisible();
     await expect(page.locator("#tt-count")).toContainText(/\d+ courses?/);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("phone: the term row scrolls sideways, the selected chip is in view, the page does not", async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info), "phone width only");
+    // Added terms have no course list file, so they only add chips to the row.
+    await page.addInitScript(() => {
+      const added = [
+        "2027A",
+        "2027W",
+        "2028S",
+        "2028A",
+        "2028W",
+        "2029S",
+        "2029A",
+        "2029W",
+        "2030S",
+        "2030A",
+        "2030W",
+      ];
+      localStorage.setItem(
+        "icu:timetable:v1",
+        JSON.stringify({ v: 1, plans: {}, terms: { added, removed: [] } }),
+      );
+    });
+    await openPlanPage(page);
+    const last = page.getByRole("button", { name: "2030 Winter" });
+    await last.click();
+    await expect(last).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#tt-count")).toHaveText("No course list for 2030 Winter yet.");
+    const row = await page.locator("#tt-terms").boundingBox();
+    const chip = await last.boundingBox();
+    expect(row && chip).toBeTruthy();
+    if (!row || !chip) return;
+    expect(chip.x).toBeGreaterThanOrEqual(row.x - 0.5);
+    expect(chip.x + chip.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
+    await expect(page.locator("#tt-terms")).toHaveClass(/more-start/);
+    await expect(page.locator("#tt-terms")).not.toHaveClass(/more-end/);
     expect(await overflow(page)).toBeLessThanOrEqual(0);
   });
 
@@ -147,6 +188,217 @@ async function add(page: Page, c: Course) {
     Promise.all(document.getAnimations().map((x) => x.finished.catch(() => {}))),
   );
 }
+
+test.describe("timetable page: terms", () => {
+  const chip = (page: Page, term: string) => page.locator(`#tt-terms button[data-term="${term}"]`);
+  const openTerms = async (page: Page) => {
+    await page.getByRole("button", { name: "Edit terms" }).click();
+    await expect(page.locator("#tt-terms-dialog")).toBeVisible();
+  };
+  const addTerm = async (page: Page, year: string, season: "S" | "A" | "W") => {
+    await openTerms(page);
+    await page.locator("#tt-add-year").fill(year);
+    await page.locator("#tt-add-season").selectOption(season);
+    await page.locator("#tt-add-go").click();
+    await expect(page.locator("#tt-terms-dialog")).toBeHidden();
+  };
+  const newNamedPlan = async (page: Page, name: string) => {
+    await page.locator("#tt-new-plan").click();
+    await page.locator("#tt-open-menu").click();
+    await page.locator("#tt-name").fill(name);
+    await page.locator("#tt-name-save").click();
+    await expect(page.locator("#tt-menu")).toBeHidden();
+  };
+  const removeTerm = async (page: Page) => {
+    await openTerms(page);
+    await page.locator("#tt-remove").click();
+    await expect(page.locator("#tt-remove")).toHaveText("Tap again to remove");
+    await page.locator("#tt-remove").click();
+    await expect(page.locator("#tt-terms-dialog")).toBeHidden();
+  };
+
+  test("a term added with no course list is selected, says so, and survives a reload", async ({
+    page,
+  }) => {
+    await openPlanPage(page);
+    await addTerm(page, "2031", "S");
+    await expect(page.getByRole("button", { name: "2031 Spring" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(page.locator("#tt-count")).toHaveText("No course list for 2031 Spring yet.");
+    await page.reload();
+    await expect(chip(page, "2031S")).toBeVisible();
+  });
+
+  test("a term already in the list, or a year outside 2000 to 2100, is refused with a message", async ({
+    page,
+  }) => {
+    await openPlanPage(page);
+    await openTerms(page);
+    await page.locator("#tt-add-year").fill("2026");
+    await page.locator("#tt-add-season").selectOption("A");
+    await page.locator("#tt-add-go").click();
+    await expect(page.locator("#tt-terms-msg")).toHaveText("2026A is already in your list.");
+    await page.locator("#tt-add-year").fill("1999");
+    await page.locator("#tt-add-go").click();
+    await expect(page.locator("#tt-terms-msg")).toHaveText("Enter a year from 2000 to 2100.");
+    await expect(page.locator("#tt-terms-dialog")).toBeVisible();
+  });
+
+  test("removing a term names its plans and deletes them", async ({ page }, info) => {
+    await openPlanPage(page);
+    await showCourses(page, info);
+    await chip(page, "2026S").click();
+    await showPlan(page, info);
+    await newNamedPlan(page, "Summer");
+    await showCourses(page, info);
+    await openTerms(page);
+    await expect(page.locator("#tt-remove-text")).toHaveText(
+      /^Removing 2026S deletes .*Summer \(0 courses\)\.$/,
+    );
+    await page.locator("#tt-terms-dialog").getByRole("button", { name: "Close" }).click();
+    await removeTerm(page);
+    await expect(chip(page, "2026S")).toHaveCount(0);
+    await expect(page.locator("#tt-terms button[aria-pressed=true]")).toHaveCount(1);
+    await page.reload();
+    await expect(chip(page, "2026S")).toHaveCount(0);
+  });
+
+  test("signed in: a removed term's plans are gone from the account after a save", async ({
+    page,
+  }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    await showCourses(page, info);
+    await chip(page, "2026S").click();
+    await showPlan(page, info);
+    await newNamedPlan(page, "Summer");
+    await expect
+      .poll(async () => (await saved(page)).some((p) => p.term === "2026S"), { timeout: 15_000 })
+      .toBe(true);
+    await showCourses(page, info);
+    await removeTerm(page);
+    await expect
+      .poll(async () => (await saved(page)).some((p) => p.term === "2026S"), { timeout: 15_000 })
+      .toBe(false);
+    await page.reload();
+    await expect(chip(page, "2026S")).toHaveCount(0);
+  });
+
+  test("enrolling trims earlier terms that hold no plan and keeps one that does", async ({
+    page,
+  }, info) => {
+    await openPlanPage(page);
+    await showCourses(page, info);
+    await chip(page, "2026S").click();
+    await showPlan(page, info);
+    await newNamedPlan(page, "Keep");
+    await showCourses(page, info);
+    await addTerm(page, "2020", "S");
+    await openTerms(page);
+    await page.locator("#tt-enroll-year").fill("2026");
+    await page.locator("#tt-enroll-season").selectOption("A");
+    await page.locator("#tt-enroll-go").click();
+    await expect(page.locator("#tt-terms-dialog")).toBeHidden();
+    await expect(chip(page, "2020S")).toHaveCount(0);
+    await expect(chip(page, "2026S")).toBeVisible();
+    await expect(chip(page, "2026A")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("removing the term on screen offline does not leave it there", async ({
+    page,
+    context,
+  }, info) => {
+    await openPlanPage(page);
+    await expect(page.locator("#tt-list li[data-id]").first()).toBeVisible();
+    await context.setOffline(true);
+    await removeTerm(page);
+    await expect(chip(page, "2026A")).toHaveCount(0);
+    await expect(page.locator("#tt-terms button[aria-pressed=true]")).toHaveCount(1);
+    await showCourses(page, info);
+    await expect(page.locator("#tt-list .tt-add")).toHaveCount(0);
+    await expect(page.locator("#tt-list li[data-id]")).toHaveCount(0);
+    await context.setOffline(false);
+  });
+
+  test("enrolling in a removed term shows its chip again", async ({ page }) => {
+    await openPlanPage(page);
+    await removeTerm(page);
+    await openTerms(page);
+    await page.locator("#tt-enroll-year").fill("2026");
+    await page.locator("#tt-enroll-season").selectOption("A");
+    await page.locator("#tt-enroll-go").click();
+    await expect(chip(page, "2026A")).toBeVisible();
+    await expect(page.locator("#tt-terms button[aria-pressed=true]")).toHaveCount(1);
+  });
+
+  test("a term removed in another tab is left behind", async ({ page, context }) => {
+    await openPlanPage(page);
+    const other = await context.newPage();
+    await openPlanPage(other);
+    await removeTerm(other);
+    await expect(chip(page, "2026A")).toHaveCount(0);
+    await expect(page.locator("#tt-terms button[aria-pressed=true]")).toHaveCount(1);
+  });
+
+  test("a term over seven years old is refused as obsolete, and a stored one is deleted", async ({
+    page,
+  }) => {
+    await openPlanPage(page);
+    await openTerms(page);
+    await page.locator("#tt-add-year").fill("2001");
+    await page.locator("#tt-add-go").click();
+    await expect(page.locator("#tt-terms-msg")).toContainText("obsolete");
+    await page.evaluate(() =>
+      localStorage.setItem(
+        "icu:timetable:v1",
+        '{"v":1,"active":{"term":"2001A","slot":1},"plans":{"2001A/1":{"name":"","courseIds":["1"],"savedAt":null,"dirty":true}}}',
+      ),
+    );
+    await page.reload();
+    await expect(page.locator("#tt-terms button[aria-pressed=true]")).toHaveCount(1);
+    await expect(chip(page, "2001A")).toHaveCount(0);
+    await expect(page.getByText("schedule obsolete")).toBeVisible();
+    const kept = await page.evaluate(() => localStorage.getItem("icu:timetable:v1"));
+    expect(kept).not.toContain("2001A");
+  });
+
+  test("a device clock set years ahead deletes nothing", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2060-06-01T00:00:00Z"));
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("icu:timetable:v1"))
+        localStorage.setItem(
+          "icu:timetable:v1",
+          '{"v":1,"active":null,"plans":{"2026A/1":{"name":"Keep","courseIds":[],"savedAt":null,"dirty":true}}}',
+        );
+    });
+    await openPlanPage(page);
+    await expect(chip(page, "2026A")).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("icu:timetable:v1"))).toContain("Keep");
+  });
+
+  test("enrolling far in the future is refused", async ({ page }) => {
+    await openPlanPage(page);
+    await openTerms(page);
+    await page.locator("#tt-enroll-year").fill("2100");
+    await page.locator("#tt-enroll-go").click();
+    await expect(page.locator("#tt-terms-msg")).toContainText("years ahead");
+    await expect(chip(page, "2100S")).toHaveCount(0);
+  });
+
+  test("a full term row has a scrollbar", async ({ page }) => {
+    await openPlanPage(page);
+    await expect(page.locator("#tt-terms")).toHaveCSS("scrollbar-width", "thin");
+  });
+
+  test("with reduced motion, focus lands on the added term", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openPlanPage(page);
+    await addTerm(page, "2031", "S");
+    await expect(chip(page, "2031S")).toBeFocused();
+  });
+});
 
 test.describe("timetable page: grid and planning", () => {
   test("tapping Add puts the course on the grid and counts its credits", async ({ page }, info) => {

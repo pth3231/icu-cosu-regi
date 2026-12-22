@@ -29,6 +29,20 @@ export function currentTerm(date: string): string {
   return `${year - 1}W`;
 }
 
+/** The date in Japan (YYYY-MM-DD) at a moment given in milliseconds. */
+export const jstDate = (ms: number): string =>
+  new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
+
+/** Schedules are kept for this many academic years (the current one included). */
+export const KEEP_YEARS = 7;
+
+export function termAge(term: string, today: string): "kept" | "obsolete" | "future" {
+  const year = Number(term.slice(0, 4));
+  const now = Number(currentTerm(today).slice(0, 4));
+  if (year <= now - KEEP_YEARS) return "obsolete";
+  return year > now + KEEP_YEARS ? "future" : "kept";
+}
+
 /** A slot as ICUMap writes it, such as "3/M" or "*4/W" (a star marks a super period). */
 export function formatSlot(text: string): string {
   return parseSlot(text) ? text.trim() : text;

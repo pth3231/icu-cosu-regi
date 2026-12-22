@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { Env } from "../env";
+import { jstDate } from "../timetable/terms";
 import { Layout } from "../views/layout";
 
 export const timetable = new Hono<Env>();
@@ -15,6 +16,7 @@ timetable.get("/", (c) => {
         class="tt-frame"
         data-signed-in={user ? "true" : "false"}
         data-user={user ? String(session?.id) : undefined}
+        data-today={jstDate(Date.now())}
         data-view="courses"
       >
         <h1 class="sr-only">Timetable</h1>
@@ -28,9 +30,14 @@ timetable.get("/", (c) => {
           </button>
         </fieldset>
         <div class="tt-toprow">
-          <fieldset id="tt-terms" class="tt-terms tt-fieldset">
-            <legend class="sr-only">Term</legend>
-          </fieldset>
+          <div class="tt-termrow">
+            <fieldset id="tt-terms" class="tt-terms tt-fieldset">
+              <legend class="sr-only">Term</legend>
+            </fieldset>
+            <button type="button" id="tt-edit-terms" class="btn btn-quiet" aria-label="Edit terms">
+              Terms
+            </button>
+          </div>
           <fieldset id="tt-plans" class="tt-terms tt-fieldset">
             <legend class="sr-only">Plan</legend>
           </fieldset>
@@ -145,6 +152,90 @@ timetable.get("/", (c) => {
               Close
             </button>
           </div>
+        </dialog>
+        <dialog id="tt-terms-dialog" class="tt-dialog" aria-labelledby="tt-terms-title">
+          <h2 id="tt-terms-title" class="text-lg font-bold">
+            Terms
+          </h2>
+          <h3 class="mt-4 text-base font-semibold">Add a term</h3>
+          <div class="mt-2 flex gap-3">
+            <div class="flex-1">
+              <label for="tt-add-year" class="block text-sm text-ink-soft">
+                Year
+              </label>
+              <input
+                id="tt-add-year"
+                class="field mt-1"
+                type="number"
+                inputmode="numeric"
+                min={2000}
+                max={2100}
+                placeholder="2026"
+              />
+            </div>
+            <div class="flex-1">
+              <label for="tt-add-season" class="block text-sm text-ink-soft">
+                Season
+              </label>
+              <select id="tt-add-season" class="field mt-1">
+                <option value="S">Spring</option>
+                <option value="A">Autumn</option>
+                <option value="W">Winter</option>
+              </select>
+            </div>
+          </div>
+          <button type="button" id="tt-add-go" class="btn btn-primary mt-3 w-full">
+            Add term
+          </button>
+          <p
+            id="tt-terms-msg"
+            class="mt-2 text-sm text-ink-soft"
+            role="status"
+            aria-live="polite"
+          />
+          <h3 class="mt-4 text-base font-semibold">Remove this term</h3>
+          <p id="tt-remove-text" class="mt-1 text-sm text-ink-soft" />
+          <button type="button" id="tt-remove" class="btn btn-quiet mt-3 w-full">
+            Remove this term
+          </button>
+          <h3 class="mt-4 text-base font-semibold">I enrolled in</h3>
+          <p id="tt-enrolled-text" class="mt-1 text-sm text-ink-soft" />
+          <div class="mt-2 flex gap-3">
+            <div class="flex-1">
+              <label for="tt-enroll-year" class="block text-sm text-ink-soft">
+                Year
+              </label>
+              <input
+                id="tt-enroll-year"
+                class="field mt-1"
+                type="number"
+                inputmode="numeric"
+                min={2000}
+                max={2100}
+                placeholder="2026"
+              />
+            </div>
+            <div class="flex-1">
+              <label for="tt-enroll-season" class="block text-sm text-ink-soft">
+                Month
+              </label>
+              <select id="tt-enroll-season" class="field mt-1">
+                <option value="S">April</option>
+                <option value="A">September</option>
+              </select>
+            </div>
+          </div>
+          <div class="mt-3 flex gap-3">
+            <button type="button" id="tt-enroll-go" class="btn btn-primary flex-1">
+              Set enrolled term
+            </button>
+            <button type="button" id="tt-enroll-clear" class="btn btn-quiet">
+              Clear
+            </button>
+          </div>
+          <button type="button" id="tt-terms-close" class="btn btn-quiet mt-5 w-full">
+            Close
+          </button>
         </dialog>
       </div>
     </Layout>,
