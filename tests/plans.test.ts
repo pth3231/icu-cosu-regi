@@ -289,3 +289,74 @@ describe("cross-site requests", () => {
     expect(await count("plans")).toBe(0);
   });
 });
+
+describe("version check", () => {
+  it("refuses a save whose base is not the stored copy, and changes nothing", async () => {
+    const c = await signInAs("ann@icu.ac.jp", "student");
+    const first = (await (await put(c, "2026A", 1, { name: "A", courseIds: GOOD })).json()) as Plan;
+    const res = await put(c, "2026A", 1, {
+      name: "B",
+      courseIds: ["30002"],
+      base: "2000-01-01T00:00:00.000Z",
+    });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "stale" });
+    const [plan] = await list(c);
+    expect(plan).toMatchObject({ name: "A", updatedAt: first.updatedAt });
+    expect([...(plan?.courseIds ?? [])].sort()).toEqual(GOOD);
+  });
+
+  it("accepts a save whose base is the stored copy", async () => {
+    const c = await signInAs("ann@icu.ac.jp", "student");
+    const first = (await (await put(c, "2026A", 1, { name: "A", courseIds: GOOD })).json()) as Plan;
+    const res = await put(c, "2026A", 1, { name: "B", courseIds: GOOD, base: first.updatedAt });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ name: "B" });
+  });
+
+  it("a null base is a save of a plan that does not exist yet, and is stale once it does", async () => {
+    const c = await signInAs("ann@icu.ac.jp", "student");
+    expect((await put(c, "2026A", 2, { name: "", courseIds: GOOD, base: null })).status).toBe(200);
+    expect((await put(c, "2026A", 2, { name: "", courseIds: GOOD, base: null })).status).toBe(409);
+  });
+
+  it("a save with no base is not checked, as before", async () => {
+    const c = await signInAs("ann@icu.ac.jp", "student");
+    await put(c, "2026A", 1, { name: "A", courseIds: GOOD });
+    expect((await put(c, "2026A", 1, { name: "B", courseIds: GOOD })).status).toBe(200);
+  });
+
+  it("a delete with a stale base removes nothing; the matching base removes the plan", async () => {
+    const c = await signInAs("ann@icu.ac.jp", "student");
+    const first = (await (await put(c, "2026A", 1, { name: "A", courseIds: GOOD })).json()) as Plan;
+    const stale = await call("/api/plans/2026A/1?base=2000-01-01T00:00:00.000Z", json("DELETE", c));
+    expect(stale.status).toBe(409);
+    expect(await list(c)).toHaveLength(1);
+    const ok = await call(`/api/plans/2026A/1?base=${first.updatedAt}`, json("DELETE", c));
+    expect(ok.status).toBe(204);
+    expect(await list(c)).toEqual([]);
+  });
+
+  it("a delete with an empty base means there is no plan, so it passes when none is stored", async () => {
+    const c = await signInAs("ann@icu.ac.jp", "student");
+    expect((await call("/api/plans/2026A/1?base=", json("DELETE", c))).status).toBe(204);
+    await put(c, "2026A", 1, { name: "A", courseIds: GOOD });
+    expect((await call("/api/plans/2026A/1?base=", json("DELETE", c))).status).toBe(409);
+  });
+});
+
+describe("a page that belongs to another account", () => {
+  it("is refused for reads and writes", async () => {
+    const cookie = await signInAs("mine@icu.ac.jp", "student");
+    const other = { "x-plan-user": "999999" };
+    const read = await call("/api/plans", { headers: { cookie, ...other } });
+    expect(read.status).toBe(403);
+    expect(await read.json()).toEqual({ error: "other_account" });
+    const body = { name: "", courseIds: ["30001"] };
+    expect((await call("/api/plans/2026A/1", json("PUT", cookie, body, other))).status).toBe(403);
+    expect(
+      (await call("/api/plans/2026A/1", json("DELETE", cookie, undefined, other))).status,
+    ).toBe(403);
+    expect(await list(cookie)).toEqual([]);
+  });
+});

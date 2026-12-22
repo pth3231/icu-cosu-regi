@@ -32,6 +32,20 @@ export async function listPlans(db: D1Database, userId: number): Promise<SavedPl
   }));
 }
 
+/** The stored save time of one plan, or null when the account has no such plan. */
+export async function savedAtOf(
+  db: D1Database,
+  userId: number,
+  term: string,
+  slot: number,
+): Promise<string | null> {
+  const row = await db
+    .prepare("SELECT updated_at FROM plans WHERE user_id = ? AND term = ? AND slot = ?")
+    .bind(userId, term, slot)
+    .first<{ updated_at: string }>();
+  return row?.updated_at ?? null;
+}
+
 /** Creates or replaces one plan and its courses in one batch (all or nothing). */
 export async function savePlan(
   db: D1Database,

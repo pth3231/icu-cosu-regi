@@ -14,6 +14,7 @@ timetable.get("/", (c) => {
         id="timetable"
         class="tt-frame"
         data-signed-in={user ? "true" : "false"}
+        data-user={user ? String(session?.id) : undefined}
         data-view="courses"
       >
         <h1 class="sr-only">Timetable</h1>

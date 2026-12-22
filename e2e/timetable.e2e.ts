@@ -631,6 +631,201 @@ test.describe("timetable page: plans, draft and account", () => {
     await expect(page.locator("#tt-summary")).toContainText("1 course");
   });
 
+  test("a plan saved while signed in stays with that account: a guest and the next student do not see it", async ({
+    page,
+  }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await page.getByRole("button", { name: "Save now" }).click();
+    await expect(status(page)).toHaveText("Saved");
+
+    if (isPhone(info)) await page.getByRole("link", { name: "Account" }).click();
+    await page.getByRole("button", { name: "Sign out" }).filter({ visible: true }).click();
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("No courses yet");
+
+    await signIn(page, "student");
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("No courses yet");
+    await expect(page.locator(`[data-block="${a.id}"]`)).toHaveCount(0);
+  });
+
+  test("clearing a plan and adding a course again is saved", async ({ page }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a, free } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Saved");
+    await page.locator(`[data-block="${a.id}"]`).first().click();
+    await page.locator("#tt-detail-remove").click();
+    await expect(status(page)).toHaveText("Empty");
+    if (isPhone(info)) await page.locator('[data-view-button="courses"]').click();
+    await add(page, free);
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Saved");
+  });
+
+  test("a page left open reloads when another account has signed in", async ({ page }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    const other = await page.context().newPage();
+    await signIn(other, "student");
+    await add(page, a);
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("No courses yet");
+    await openPlanPage(other);
+    await showPlan(other, info);
+    await expect(other.locator(`[data-block="${a.id}"]`)).toHaveCount(0);
+  });
+
+  test("a page that has not loaded the saved plans sends nothing, and asks once it can", async ({
+    page,
+  }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a, free } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await page.getByRole("button", { name: "Save now" }).click();
+    await expect(status(page)).toHaveText("Saved");
+    const term = (await saved(page))[0]?.term ?? "";
+
+    await page.route("**/api/plans", (r) => r.abort());
+    await page.reload();
+    await showPlan(page, info);
+    await page.request.put(`/api/plans/${term}/1`, {
+      data: { name: "", courseIds: [(free as Course).id] },
+    });
+    const writes: string[] = [];
+    page.on("request", (r) => {
+      if (["PUT", "DELETE"].includes(r.method()) && r.url().includes("/api/plans"))
+        writes.push(r.url());
+    });
+    await showCourses(page, info);
+    await add(page, free as Course);
+    await page.waitForTimeout(2500);
+    expect(writes).toEqual([]);
+
+    await page.unroute("**/api/plans");
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(page.getByRole("dialog")).toContainText("Which one should stay?");
+    expect(writes).toEqual([]);
+  });
+
+  test("a guest draft over a clean saved plan of the same account asks which version to keep", async ({
+    page,
+  }, info) => {
+    const mail = await signIn(page, "student");
+    await openPlanPage(page);
+    const { a, free } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await page.getByRole("button", { name: "Save now" }).click();
+    await expect(status(page)).toHaveText("Saved");
+
+    if (isPhone(info)) await page.getByRole("link", { name: "Account" }).click();
+    await page.getByRole("button", { name: "Sign out" }).filter({ visible: true }).click();
+    await openPlanPage(page);
+    await showCourses(page, info);
+    await add(page, free as Course);
+
+    await signIn(page, "student", mail);
+    await openPlanPage(page);
+    await expect(page.getByRole("dialog")).toContainText("Which one should stay?");
+  });
+
+  test("a second tab of the same browser shows a change made in the first", async ({
+    page,
+    context,
+  }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    const other = await context.newPage();
+    await openPlanPage(other);
+    await showPlan(other, info);
+    await expect(other.locator("#tt-summary")).toContainText("No courses yet");
+    await showCourses(page, info);
+    await add(page, a);
+    await expect(other.locator("#tt-summary")).toContainText("1 course");
+    await other.close();
+  });
+
+  test("two conflicts are asked one after the other, and Escape never leaves one unanswered", async ({
+    page,
+    browser,
+  }, info) => {
+    const mail = await signIn(page, "student");
+    await openPlanPage(page);
+    const { a, free } = await pickPair(page);
+    await showPlan(page, info);
+    await page.locator('#tt-plans [data-slot="1"]').click();
+    await showCourses(page, info);
+    await add(page, a);
+    await showPlan(page, info);
+    await page.locator('#tt-plans [data-slot="2"]').click();
+    await showCourses(page, info);
+    await add(page, free as Course);
+    await showPlan(page, info);
+    await page.getByRole("button", { name: "Save now" }).click();
+    await expect(status(page)).toHaveText("Saved", { timeout: 12_000 });
+
+    const other = await browser.newPage({
+      ...(info.project.use as object),
+      baseURL: info.project.use.baseURL,
+    });
+    await openPlanPage(other);
+    await showPlan(other, info);
+    await other.locator('#tt-plans [data-slot="1"]').click();
+    await showCourses(other, info);
+    await add(other, free as Course);
+    await showPlan(other, info);
+    await other.locator('#tt-plans [data-slot="2"]').click();
+    await showCourses(other, info);
+    await add(other, a);
+    await signIn(other, "student", mail);
+    await openPlanPage(other);
+
+    const dialog = other.getByRole("dialog");
+    await expect(dialog).toContainText("Plan 1");
+    for (let i = 0; i < 3; i++) await other.keyboard.press("Escape");
+    await other.waitForTimeout(800);
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("Plan 1");
+
+    await other.getByRole("button", { name: "Use the saved version" }).click();
+    await expect(dialog).toContainText("Plan 2");
+    await other.getByRole("button", { name: "Keep this device's version" }).click();
+    await expect(dialog).toBeHidden();
+    await other.close();
+  });
+
+  test("when a term's course list fails to load, the term before stays selected", async ({
+    page,
+  }) => {
+    await openPlanPage(page);
+    await page.route("**/catalog/2026S.json", (r) => r.abort());
+    await page.getByRole("button", { name: "2026 Spring" }).click();
+    await expect(page.locator("#tt-error")).toBeVisible();
+    await expect(page.getByRole("button", { name: "2026 Autumn" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(page.getByRole("button", { name: "2026 Spring" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+  });
+
   test("a signed-in student saves with the button, and the account holds it", async ({
     page,
   }, info) => {
@@ -1535,4 +1730,14 @@ test("practice slots are dashed and named, lectures are not", async ({ page }, i
   await expect
     .poll(() => practice.evaluate((e) => getComputedStyle(e).outlineStyle))
     .toBe("dashed");
+});
+
+test("the message at the top does not block clicks", async ({ page }) => {
+  await page.goto("/timetable");
+  await expect(page.locator("#tt-list li").first()).toBeVisible();
+  const through = await page.evaluate(() => {
+    const t = document.querySelector(".tt-toast");
+    return t && getComputedStyle(t).pointerEvents;
+  });
+  expect(through).toBe("none");
 });
