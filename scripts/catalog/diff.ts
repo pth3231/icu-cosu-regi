@@ -19,7 +19,8 @@ export function diffCatalogs(prev: Catalog | null, next: Catalog): Diff {
       diff.added.push(c);
       continue;
     }
-    const changes = (Object.keys(c) as (keyof Course)[])
+    const fields = new Set([...Object.keys(old), ...Object.keys(c)] as (keyof Course)[]);
+    const changes = [...fields]
       .filter((f) => JSON.stringify(old[f]) !== JSON.stringify(c[f]))
       .map((field) => ({ field, before: old[field], after: c[field] }));
     if (changes.length) diff.changed.push({ id: c.id, code: c.code, title: c.title, changes });

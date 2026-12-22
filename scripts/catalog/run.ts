@@ -70,7 +70,12 @@ export function buildUpdate(input: {
             content: `${JSON.stringify(c, null, 1)}\n`,
           }))
       : [];
-  // The timetable page reads this list to know which terms exist.
-  if (files.length > 0) files.push({ path: INDEX_PATH, content: renderIndex(next) });
+  // The timetable page reads this list to know which terms exist. Older terms not fetched in this run stay listed.
+  if (files.length > 0) {
+    const nextTerms = new Set(next.map((c) => c.term));
+    const kept = prev.filter((c) => !nextTerms.has(c.term));
+    const all = [...kept, ...next].sort((a, b) => a.term.localeCompare(b.term));
+    files.push({ path: INDEX_PATH, content: renderIndex(all) });
+  }
   return { verdict, results, report, files, skipped };
 }

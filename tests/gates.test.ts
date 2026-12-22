@@ -54,6 +54,10 @@ describe("checkRun verdicts", () => {
     expect(verdictOf([cat(100)], [cat(100)])).toBe("unchanged");
   });
 
+  it("says unchanged when only a kept older term is not in the run", () => {
+    expect(verdictOf([cat(100, "2025A"), cat(100)], [cat(100)])).toBe("unchanged");
+  });
+
   it("publishes a first run (nothing to compare with) that is valid", () => {
     expect(verdictOf([], [cat(100)])).toBe("publish");
   });
@@ -73,6 +77,12 @@ describe("gate: not empty and terms kept", () => {
     const prev = [cat(100), cat(80, "2026W", "Winter")];
     expect(verdictOf(prev, [cat(100)])).toBe("reject");
     expect(gate(prev, [cat(100)], "terms-kept")?.level).toBe("fail");
+  });
+
+  it("does not require a term older than every year in the run", () => {
+    const prev = [cat(100, "2025A", "Autumn"), cat(100)];
+    expect(gate(prev, [cat(100)], "terms-kept")).toBeUndefined();
+    expect(verdictOf(prev, [cat(100)])).toBe("unchanged");
   });
 
   it("rejects a run with no terms at all", () => {
@@ -164,6 +174,16 @@ describe("diffCatalogs", () => {
     expect(d.added).toHaveLength(3);
     expect(d.removed).toHaveLength(0);
   });
+
+  it("reports a field that the new course dropped", () => {
+    const prev = cat(1);
+    prev.courses[0] = course(1, { practice: ["3/M"] });
+    const d = diffCatalogs(prev, cat(1));
+    expect(d.changed).toHaveLength(1);
+    expect(d.changed[0]?.changes).toEqual([
+      { field: "practice", before: ["3/M"], after: undefined },
+    ]);
+  });
 });
 
 describe("renderReport", () => {
@@ -199,5 +219,13 @@ describe("renderReport", () => {
     expect(text).toMatch(/and \d+ more/);
     expect(text).not.toContain("x".repeat(200));
     expect(text.length).toBeLessThan(30_000);
+  });
+
+  it("prints (none) for a field that a course does not have", () => {
+    const prev = cat(1);
+    const next = cat(1);
+    next.courses[0] = course(1, { practice: ["3/M"] });
+    const text = renderReport(run([prev], [next]));
+    expect(text).toContain('practice: `(none)` → `["3/M"]`');
   });
 });

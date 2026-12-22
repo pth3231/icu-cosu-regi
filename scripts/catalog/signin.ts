@@ -77,7 +77,11 @@ export async function signIn(opts: SignInOptions): Promise<Session> {
       const to = res.headers.get("location");
       if (!to || redirects >= MAX_REDIRECTS) throw new SignInError("unexpected");
       const keep = res.status === 307 || res.status === 308;
-      return request(new URL(to, url).href, keep ? init : {}, redirects + 1);
+      const target = new URL(to, url);
+      // Only a 307 or 308 resends the body, so it may go only where a password may go.
+      if (keep && init.body !== undefined && !bodyTargetOk(target))
+        throw new SignInError("unexpected");
+      return request(target.href, keep ? init : {}, redirects + 1);
     }
     return { url, status: res.status, html: await res.text() };
   }
@@ -92,6 +96,8 @@ export async function signIn(opts: SignInOptions): Promise<Session> {
 
   const startHost = new URL(start).host;
   const allowedForPost = (to: URL) => to.host === startHost || loginHosts.includes(to.hostname);
+  const startHttps = new URL(start).protocol === "https:";
+  const bodyTargetOk = (to: URL) => allowedForPost(to) && (to.protocol === "https:" || !startHttps);
   let page = await get(start);
   let answered = false;
 
@@ -101,7 +107,8 @@ export async function signIn(opts: SignInOptions): Promise<Session> {
     if (login) {
       if (answered) throw new SignInError("bad-credentials");
       const to = new URL(login.action || page.url, page.url);
-      if (!loginHosts.includes(to.hostname) || !loginHosts.includes(new URL(page.url).hostname)) {
+      const here = new URL(page.url).hostname;
+      if (!loginHosts.includes(to.hostname) || !loginHosts.includes(here) || !bodyTargetOk(to)) {
         throw new SignInError("unexpected");
       }
       answered = true;
@@ -111,7 +118,7 @@ export async function signIn(opts: SignInOptions): Promise<Session> {
     const saml = forms.find((f) => "SAMLResponse" in f.fields || "SAMLRequest" in f.fields);
     if (saml) {
       const to = new URL(saml.action || page.url, page.url);
-      if (!allowedForPost(to)) throw new SignInError("unexpected");
+      if (!bodyTargetOk(to)) throw new SignInError("unexpected");
       page = await post(to.href, saml.fields);
       continue;
     }
