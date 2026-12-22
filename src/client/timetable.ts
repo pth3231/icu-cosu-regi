@@ -1,7 +1,7 @@
 import { type Catalog, type Course, validateCatalog } from "../timetable/catalog";
 import { searchCourses } from "../timetable/filter";
 import { blocksOf, clock, gridShape, periodRows, refusalMessage } from "../timetable/grid";
-import { canAdd, totalCredits } from "../timetable/plan";
+import { canAdd, clashes, totalCredits } from "../timetable/plan";
 import { type Day, type Range, slotRange } from "../timetable/schedule";
 import { type Conflict, displayName, edit, getPlan, setActive } from "../timetable/store";
 import {
@@ -115,12 +115,14 @@ function paintButton(li: HTMLElement, c: Course) {
   b.classList.toggle("btn-primary", !inPlan);
 }
 
-function say(message: string) {
+/** `quiet`: read out by screen readers only, when the grid's own pop-up already shows it. */
+function say(message: string, quiet = false) {
   const t = $("tt-toast");
   clearTimeout(toastTimer);
   clearTimeout(toastHide);
   if (message) {
     t.classList.remove("tt-out");
+    t.classList.toggle("sr-only", quiet);
     t.textContent = message;
     t.hidden = false;
     toastTimer = window.setTimeout(() => say(""), 5000);
@@ -191,6 +193,20 @@ function renderList() {
         : what;
 }
 
+const COLOURS = 8;
+/** A colour per course: picked from its code, moved on if another course in the plan has it. */
+function courseColours(plan: Course[]) {
+  const used = new Set<number>();
+  return new Map(
+    plan.map((c) => {
+      let n = [...c.code].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 997, 0) % COLOURS;
+      for (let i = 0; i < COLOURS && used.has(n); i++) n = (n + 1) % COLOURS;
+      used.add(n);
+      return [c.id, n] as const;
+    }),
+  );
+}
+
 /** The grid. While a card is dragged, `ghost` also shows where it would land, in green or red. */
 function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const plan = planCourses();
@@ -204,7 +220,7 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const room = $("tt-gridwrap").clientHeight;
   px =
     room > 0
-      ? Math.min(PX_MAX, Math.max(PX_MIN, (room - HEAD - 4) / (shape.end - shape.start)))
+      ? Math.min(PX_MAX, Math.max(PX_MIN, (room - HEAD - 12) / (shape.end - shape.start)))
       : 0.75;
   const n = plan.length;
   const summary = $("tt-summary");
@@ -225,6 +241,15 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const head = el("tr");
   head.style.height = `${HEAD}px`;
   head.appendChild(el("td", "tt-corner"));
+  // Super periods do not follow the rows. Their own start and end times get lines and a column.
+  const marks = new Map<number, "start" | "end">();
+  for (const b of [...blocks, ...ghostBlocks]) {
+    if (!b.super) continue;
+    marks.set(b.start, "start");
+    marks.set(b.end, "end");
+  }
+  // A time that is already a row line (15:25, 18:15) needs no line of its own.
+  for (const row of rows) marks.delete(row.start);
   for (const d of shape.days) {
     const th = el("th", "tt-day", DAY_LABEL[d]);
     th.setAttribute("scope", "col");
@@ -237,7 +262,8 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   for (const row of rows) {
     const tr = el("tr", row.label === "Lunch" ? "tt-lunch" : "");
     tr.style.height = `${(row.end - row.start) * px}px`;
-    const th = el("th", "tt-period", row.label === "Lunch" ? "Lunch" : row.label);
+    const th = el("th", "tt-period");
+    th.appendChild(el(row.label === "Lunch" ? "span" : "b", "", row.label));
     if (row.label !== "Lunch") {
       // The row also covers the break after the class, so print the class times, not the row's.
       const at = slotRange({ day: "M", period: Number(row.label), super: false });
@@ -269,26 +295,20 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
 
   const layer = el("div", "tt-blocks");
   layer.style.top = `${HEAD}px`;
+  const colours = courseColours(plan);
   for (const b of blocks) {
     const course = plan.find((c) => c.id === b.id) as Course;
-    const btn = el("button", `tt-block tt-block-${course.lang || "O"}`) as HTMLButtonElement;
+    const btn = el("button", `tt-block tt-c${colours.get(b.id)}`) as HTMLButtonElement;
     if (lastGrid.key === key && !lastGrid.ids.has(b.id)) btn.classList.add("tt-new");
     btn.type = "button";
     btn.dataset.block = b.id;
     place(btn, b, shape);
     // The name starts with the visible text (code, and "Super" when shown), as WCAG label-in-name asks.
-    // A super block also shows its start and end time, in this order.
     const shownText = b.super
-      ? `${clock(b.start)} ${course.code} Super ${clock(b.end)}`
+      ? `${course.code} Super ${clock(b.start)} to ${clock(b.end)}`
       : course.code;
     btn.setAttribute("aria-label", `${shownText} ${course.title}, ${DAY_LABEL[b.day]}. Details`);
     btn.title = `${clock(b.start)} to ${clock(b.end)}`;
-    if (b.super) {
-      // Drawn by CSS from these, so the accessible name stays the code and title.
-      btn.classList.add("tt-block-super");
-      btn.dataset.start = clock(b.start);
-      btn.dataset.end = clock(b.end);
-    }
     btn.appendChild(el("span", "tt-block-code", course.code));
     // The space keeps the text "CODE Super" for the accessible-name check; flex layout ignores it.
     if (b.super) {
@@ -301,15 +321,39 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
     const g = el(
       "div",
       `tt-ghost-slot ${ghost?.ok ? "tt-ghost-ok" : "tt-ghost-bad"}`,
-      ghost?.ok ? "Fits" : "Clash",
+      ghost?.ok ? "Fits" : "",
     );
     place(g, b, shape);
     layer.appendChild(g);
   }
+  // A clash: placed courses fade back, and a small pop-up says what is in the way.
+  const clash = ghost && !ghost.ok ? ghostBlocks[0] : undefined;
+  $("tt-gridwrap").classList.toggle("tt-clashing", !!clash);
+  if (clash && ghost) {
+    const codes = clashes(plan, ghost.course).map((c) => c.code);
+    const pop = el("div", "tt-pop", `Overlaps ${codes.join(", ")}`);
+    pop.setAttribute("aria-hidden", "true"); // the toast announces it
+    const col = shape.days.indexOf(clash.day);
+    pop.dataset.edge = col === 0 ? "start" : col === shape.days.length - 1 ? "end" : "";
+    pop.style.left = `${((col + 0.5) / shape.days.length) * 100}%`;
+    pop.style.top = `${Math.max((clash.start - shape.start) * px, 34)}px`;
+    layer.appendChild(pop);
+  }
   const inner = el("div", "tt-gridinner");
   if (lastGrid.key !== key) inner.classList.add("tt-swap");
   lastGrid = { key, ids: new Set(blocks.map((b) => b.id)) };
-  inner.appendChild(table);
+  inner.classList.toggle("tt-marked", marks.size > 0); // leaves room for the times beside the table
+  const sheet = el("div", "tt-sheet");
+  sheet.appendChild(table);
+  inner.appendChild(sheet);
+  // Lines sit over the table and under the blocks.
+  for (const [at, edge] of [...marks].sort((x, y) => x[0] - y[0])) {
+    const line = el("div", "tt-superline");
+    line.dataset.edge = edge;
+    line.style.top = `${HEAD + (at - shape.start) * px}px`;
+    line.appendChild(el("span", "", clock(at)));
+    inner.appendChild(line);
+  }
   inner.appendChild(layer);
   $("tt-gridwrap").replaceChildren(inner);
 }
@@ -346,11 +390,22 @@ function pulse(id: string) {
 const setCourses = (courseIds: string[]) =>
   plans.change((s) => edit(s, state.term, slotNo(), { courseIds }));
 
+let clashTimer = 0;
+
 function addCourse(c: Course) {
   const plan = planCourses();
   const result = canAdd(plan, c);
   if (!result.ok) {
-    say(refusalMessage(c, result, plan));
+    const shown = result.reason === "clash" && $("tt-plan").offsetParent !== null;
+    say(refusalMessage(c, result, plan), shown);
+    if (shown) {
+      renderPlan({ course: c, ok: false }); // show where it would have gone, briefly
+      clearTimeout(clashTimer);
+      clashTimer = window.setTimeout(() => {
+        clashTimer = 0;
+        if (!dragging) renderPlan();
+      }, 1800);
+    }
     for (const id of result.with) pulse(id);
     return;
   }
@@ -387,7 +442,7 @@ function openDetail(c: Course) {
     ["Instructors", c.instructors.join(", ")],
     ["Times", formatSlots(c.slots)],
     [
-      "Clock",
+      "Hours",
       blocksOf([c])
         .map((b) => `${DAY_LABEL[b.day]} ${clock(b.start)} to ${clock(b.end)}`)
         .join(", "),
@@ -456,6 +511,7 @@ function switchSlot(n: number) {
 function openMenu() {
   const dlg = $<HTMLDialogElement>("tt-menu");
   $<HTMLInputElement>("tt-name").value = draft().name;
+  $<HTMLInputElement>("tt-name").placeholder = displayName(slotNo(), "");
   $("tt-clear").textContent = "Clear this plan";
   dlg.showModal();
 }
@@ -576,7 +632,7 @@ function wireDrag() {
       $("tt-trash").hidden = true;
       $("tt-trash").classList.remove("tt-over");
       $("tt-gridwrap").classList.remove("tt-over");
-      if (kind === "add") renderPlan();
+      if (kind === "add" && !clashTimer) renderPlan(); // a refused drop keeps its pop-up
       kind = null;
       course = undefined;
     },
