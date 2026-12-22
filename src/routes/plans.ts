@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { requireUser } from "../auth/session";
-import { deletePlan, listPlans, savePlan } from "../db/plans";
+import { deletePlan, listPlans, savedAtOf, savePlan } from "../db/plans";
 import type { Env } from "../env";
 import { validateCatalog } from "../timetable/catalog";
 import { validatePlan } from "../timetable/plan";
@@ -15,6 +15,14 @@ export const plans = new Hono<Env>();
 // Plans belong to the signed-in account, whatever its role: an admin is also a student.
 plans.use(requireUser);
 
+// The page says whose it is. After another account signs in, an open page must not read or write it.
+plans.use(async (c, next) => {
+  const page = c.req.header("x-plan-user");
+  if (page !== undefined && page !== String(c.get("user").id))
+    return c.json({ error: "other_account" }, 403);
+  await next();
+});
+
 const address = (c: Context<Env>) => {
   const term = c.req.param("term") ?? "";
   const slot = c.req.param("slot") ?? "";
@@ -26,6 +34,21 @@ const hasControlCharacter = (text: string) =>
     return code < 32 || code === 127;
   });
 const bad = (c: Context<Env>) => c.json({ error: "bad_request" }, 400);
+const stale = (c: Context<Env>) => c.json({ error: "stale" }, 409);
+
+/**
+ * The save time the student's copy was built on. A different stored copy means another device or tab
+ * saved first, so the save is refused and the page reconciles. No base: no check (older pages).
+ * shortcut: read then write, so two saves in the same instant can both pass; upgrade to a conditional write.
+ */
+async function isStale(
+  c: Context<Env>,
+  where: { term: string; slot: number },
+  base: string | null | undefined,
+) {
+  if (base === undefined) return false;
+  return (await savedAtOf(c.env.DB, c.get("user").id, where.term, where.slot)) !== base;
+}
 
 plans.get("/", async (c) => c.json({ plans: await listPlans(c.env.DB, c.get("user").id) }));
 
@@ -42,8 +65,9 @@ plans.put("/:term/:slot", async (c) => {
     return bad(c);
   }
   if (typeof body !== "object" || body === null || Array.isArray(body)) return bad(c);
-  const { name, courseIds, ...extra } = body as Record<string, unknown>;
+  const { name, courseIds, base, ...extra } = body as Record<string, unknown>;
   if (Object.keys(extra).length > 0) return bad(c);
+  if (base !== undefined && base !== null && typeof base !== "string") return bad(c);
   if (typeof name !== "string" || [...name.trim()].length > NAME_MAX || hasControlCharacter(name)) {
     return bad(c);
   }
@@ -53,6 +77,8 @@ plans.put("/:term/:slot", async (c) => {
   ) {
     return bad(c);
   }
+
+  if (await isStale(c, where, base as string | null | undefined)) return stale(c);
 
   // The catalog is a static file; the Worker reads it only here, once per save.
   if (!c.env.ASSETS) {
@@ -83,6 +109,8 @@ plans.put("/:term/:slot", async (c) => {
 plans.delete("/:term/:slot", async (c) => {
   const where = address(c);
   if (!where) return bad(c);
+  const raw = c.req.query("base");
+  if (raw !== undefined && (await isStale(c, where, raw === "" ? null : raw))) return stale(c);
   await deletePlan(c.env.DB, c.get("user").id, where.term, where.slot);
   return c.body(null, 204);
 });

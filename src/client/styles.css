@@ -951,6 +951,7 @@
     font-weight: 600;
     color: var(--color-surface);
     box-shadow: var(--shadow-card);
+    pointer-events: none;
   }
   .tt-toast[hidden] {
     display: none;

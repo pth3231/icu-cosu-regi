@@ -1,6 +1,7 @@
 // Plans in the browser: the localStorage draft, saving to the account, and what to show about it.
 // The rules live in src/timetable/store.ts; this file only does storage and network.
 import {
+  adoptGuestPlans,
   type Conflict,
   type Draft,
   emptyStore,
@@ -18,17 +19,21 @@ import {
   useServer,
 } from "../timetable/store";
 
-const KEY = "icu:timetable:v1";
+const GUEST_KEY = "icu:timetable:v1";
 const AUTOSAVE_MS = 1000;
 
 let store: Store = emptyStore();
+let key = GUEST_KEY; // where this page keeps the plans: per account once signed in
 let canStore = true;
 let signedIn = false;
+let who: Record<string, string> = {}; // says which account this page belongs to
 let saving = false;
+let pulling = false; // one read of the account at a time: a late older answer must not win
 let again = false; // a save was asked for while one was running
 let timer = 0;
 let retryTimer = 0;
 let serverProblem = false; // the last call got a 5xx answer
+let loaded = false; // the saved plans were read once: until then nothing is sent, so nothing is overwritten
 let onChange: () => void = () => {};
 let onData: () => void = () => {};
 let ask: (c: Conflict) => Promise<"mine" | "saved"> = async () => "mine";
@@ -41,11 +46,26 @@ const sig = (d: Draft) => JSON.stringify([d.name, d.courseIds]);
 
 function persist() {
   try {
-    localStorage.setItem(KEY, JSON.stringify(store));
+    localStorage.setItem(key, JSON.stringify(store));
     canStore = true;
   } catch {
     canStore = false; // private mode or a full disk: the plan lives in this page only
   }
+  return canStore;
+}
+
+/** Another account signed in since this page loaded: show that account's page instead. */
+async function otherAccount(res: Response) {
+  if (res.status !== 403) return false;
+  const body = (await res.json().catch(() => null)) as { error?: string } | null;
+  if (body?.error !== "other_account") return false;
+  window.location.reload();
+  return true;
+}
+
+function retryLater(again: () => unknown) {
+  clearTimeout(retryTimer);
+  retryTimer = window.setTimeout(again, 30_000);
 }
 
 export function init(opts: {
@@ -59,12 +79,30 @@ export function init(opts: {
   onChange = opts.onChange;
   onData = opts.onData;
   ask = opts.ask;
+  const userId = document.getElementById("timetable")?.dataset.user;
+  key = signedIn && userId ? `${GUEST_KEY}:u${userId}` : GUEST_KEY;
+  who = signedIn && userId ? { "x-plan-user": userId } : {};
   try {
-    store = parseStore(localStorage.getItem(KEY));
+    const guest = parseStore(localStorage.getItem(GUEST_KEY));
+    if (key === GUEST_KEY) store = guest;
+    else {
+      // Unsaved guest plans move into the account; plans already on the server are dropped from the guest copy.
+      const moved = adoptGuestPlans(guest, parseStore(localStorage.getItem(key)));
+      store = moved.account;
+      // The guest copy is only rewritten once the account copy is safely stored.
+      if (persist()) localStorage.setItem(GUEST_KEY, JSON.stringify(moved.guest));
+    }
   } catch {
     canStore = false;
   }
   window.addEventListener("online", () => void flush());
+  // Another tab of this browser changed the plans: take its copy, so this page does not overwrite it.
+  window.addEventListener("storage", (e) => {
+    if (e.key !== key || e.storageArea !== localStorage) return;
+    // The plans are shared between tabs; which one is on screen is this tab's own.
+    store = { ...parseStore(e.newValue), active: store.active };
+    onData();
+  });
   // Leaving or hiding the page: send what is waiting now, not after the delay.
   const now = () => {
     clearTimeout(timer);
@@ -93,23 +131,29 @@ async function push(ref: PlanRef): Promise<"ok" | "retry" | "rejected"> {
   const sent = { ...getPlan(store, ref.term, ref.slot) };
   const empty = sent.name === "" && sent.courseIds.length === 0;
   const url = `/api/plans/${ref.term}/${ref.slot}`;
+  const base = sent.savedAt; // the copy this draft was built on: the server refuses the save if it moved
   store = markSent(store, ref.term, ref.slot);
   persist();
   let res: Response;
   try {
     // keepalive: the request still arrives if the page is closed right after it leaves.
     res = await fetch(
-      url,
+      empty ? `${url}?base=${encodeURIComponent(base ?? "")}` : url,
       empty
-        ? { method: "DELETE", keepalive: true }
+        ? { method: "DELETE", keepalive: true, headers: who }
         : {
             method: "PUT",
             keepalive: true,
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ name: sent.name, courseIds: sent.courseIds }),
+            headers: { ...who, "content-type": "application/json" },
+            body: JSON.stringify({ name: sent.name, courseIds: sent.courseIds, base }),
           },
     );
   } catch {
+    return "retry";
+  }
+  if (await otherAccount(res)) return "retry";
+  if (res.status === 409) {
+    await pull(); // another device or tab saved first: reconcile, which asks or uploads
     return "retry";
   }
   if (res.status === 422 || res.status === 400 || res.status === 404) {
@@ -146,6 +190,10 @@ async function refusalText(res: Response): Promise<string> {
 /** Sends every dirty plan. Stops quietly when offline; the next try is on reconnect or the next change. */
 export async function flush() {
   if (!signedIn || !navigator.onLine) return;
+  if (!loaded) {
+    void pull();
+    return;
+  }
   if (saving) {
     again = true;
     return;
@@ -168,28 +216,42 @@ export async function flush() {
       schedule();
     }
     // A server problem is usually brief: try again by itself, once at a time.
-    clearTimeout(retryTimer);
-    if (serverProblem && pending(store).length > 0) {
-      retryTimer = window.setTimeout(() => void flush(), 30_000);
-    }
+    if (serverProblem && pending(store).length > 0) retryLater(() => void flush());
   }
 }
 
 /** Once per visit: fetch the saved plans, merge them, ask about differences, send what is ahead. */
 export async function pull() {
-  if (!signedIn) return;
+  if (!signedIn || pulling) return;
+  pulling = true;
+  let merged = false;
+  try {
+    merged = await merge();
+  } finally {
+    pulling = false;
+  }
+  if (!merged) return;
+  await flush();
+  onData();
+}
+
+async function merge(): Promise<boolean> {
   let plans: ServerPlan[];
   try {
-    const res = await fetch("/api/plans");
+    const res = await fetch("/api/plans", { headers: who });
+    if (await otherAccount(res)) return false;
     serverProblem = res.status >= 500;
     if (!res.ok) {
+      if (serverProblem) retryLater(() => void pull());
       onChange();
-      return;
+      return false;
     }
     plans = ((await res.json()) as { plans: ServerPlan[] }).plans;
   } catch {
-    return; // offline: the dirty plans wait
+    if (navigator.onLine) retryLater(() => void pull()); // offline: the "online" event tries again
+    return false;
   }
+  loaded = true;
   const r = reconcile(store, plans);
   store = r.store;
   persist();
@@ -202,8 +264,7 @@ export async function pull() {
     persist();
     onData();
   }
-  await flush();
-  onData();
+  return true;
 }
 
 export type Status = {

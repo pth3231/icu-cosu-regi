@@ -137,17 +137,31 @@ function say(message: string, quiet = false) {
 let toastTimer = 0;
 let toastHide = 0;
 
-/** Fades a dialog out before closing it. Reduced motion closes at once. */
-function closeDialog(d: HTMLDialogElement) {
-  if (!d.open || d.classList.contains("tt-closing")) return;
+const afterClose = new Map<HTMLDialogElement, (() => void)[]>();
+function runAfterClose(d: HTMLDialogElement) {
+  const fns = afterClose.get(d) ?? [];
+  afterClose.delete(d);
+  for (const fn of fns) fn();
+}
+
+/**
+ * Fades a dialog out before closing it. Reduced motion closes at once. `after` runs once the dialog
+ * is really closed, so the next dialog cannot be closed by this one's fade.
+ */
+function closeDialog(d: HTMLDialogElement, after?: () => void) {
+  if (after) afterClose.set(d, [...(afterClose.get(d) ?? []), after]);
+  if (!d.open) return runAfterClose(d);
+  if (d.classList.contains("tt-closing")) return;
   if (getComputedStyle(d).animationName === "none") {
     d.close();
-    return;
+    return runAfterClose(d);
   }
   d.classList.add("tt-closing");
   const done = () => {
+    if (!d.classList.contains("tt-closing")) return;
     d.classList.remove("tt-closing");
     d.close();
+    runAfterClose(d);
   };
   d.addEventListener("animationend", done, { once: true });
   window.setTimeout(() => d.classList.contains("tt-closing") && done(), 400);
@@ -528,13 +542,17 @@ function ask(c: Conflict): Promise<"mine" | "saved"> {
   $("tt-conflict-text").textContent =
     `${termLabel(c.term)}, ${displayName(c.slot, c.server.name)}: this device has ${mine} ${mine === 1 ? "course" : "courses"} and your account has ${saved}. Which one should stay?`;
   return new Promise((resolve) => {
+    let answered = false;
     const done = (choice: "mine" | "saved") => {
-      closeDialog(dlg);
-      resolve(choice);
+      answered = true;
+      closeDialog(dlg, () => resolve(choice));
     };
     $("tt-keep-mine").addEventListener("click", () => done("mine"), { once: true });
     $("tt-use-saved").addEventListener("click", () => done("saved"), { once: true });
-    dlg.addEventListener("cancel", (e) => e.preventDefault(), { once: true }); // a choice is needed
+    dlg.addEventListener("cancel", (e) => e.preventDefault()); // a choice is needed: Esc does nothing
+    dlg.addEventListener("close", () => {
+      if (!answered) dlg.showModal(); // closed without an answer by any other route: open it again
+    });
     dlg.showModal();
   });
 }
@@ -570,7 +588,12 @@ function renderTerms() {
   );
 }
 
+let picks = 0;
+let listed = ""; // the term whose list was last shown
+
 async function pickTerm(term: string) {
+  const pick = ++picks;
+  const before = { shown: state.shown, slot: state.slot };
   state.term = term;
   state.shown = PAGE;
   state.slot = null;
@@ -578,12 +601,20 @@ async function pickTerm(term: string) {
   renderTerms();
   try {
     await loadCatalog(term);
+    if (pick !== picks) return; // a later click won
+    listed = term;
     $("tt-error").hidden = true;
     pruneUnknown(term);
     refreshAll();
   } catch {
-    $("tt-list").replaceChildren();
-    $("tt-count").textContent = "";
+    if (pick !== picks) return;
+    // Show the last list again rather than a blank page. With none yet, keep the chosen term.
+    if (listed) {
+      Object.assign(state, before, { term: listed });
+      plans.change((s) => setActive(s, listed, slotNo()), { quiet: true });
+      renderTerms();
+      refreshAll();
+    }
     fail("The course list could not be loaded. Check your connection and reload the page.");
   }
 }

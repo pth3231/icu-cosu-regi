@@ -7,7 +7,7 @@ export type Draft = {
   savedAt: string | null;
   dirty: boolean;
   /** What was last sent to the account without an answer yet (see markSent). */
-  sent?: string;
+  sent?: string[];
 };
 export type Store = {
   v: 1;
@@ -55,7 +55,13 @@ export const edit = (
   term: string,
   slot: number,
   patch: { name?: string; courseIds?: string[] },
-): Store => put(s, term, slot, { ...getPlan(s, term, slot), ...patch, dirty: true });
+): Store =>
+  put(s, term, slot, {
+    ...getPlan(s, term, slot),
+    ...patch,
+    ...(patch.name === undefined ? {} : { name: cleanName(patch.name) }),
+    dirty: true,
+  });
 
 export const setActive = (s: Store, term: string, slot: number): Store => ({
   ...s,
@@ -70,6 +76,7 @@ export function pending(s: Store): PlanRef[] {
     .map(([k]) => ({ term: k.slice(0, 5), slot: Number(k.slice(6)) }));
 }
 
+const SENT_KEPT = 5;
 const signature = (d: { name: string; courseIds: string[] }) =>
   JSON.stringify([d.name, d.courseIds]);
 
@@ -79,7 +86,9 @@ const signature = (d: { name: string; courseIds: string[] }) =>
  */
 export const markSent = (s: Store, term: string, slot: number): Store => {
   const d = getPlan(s, term, slot);
-  return put(s, term, slot, { ...d, sent: signature(d) });
+  // A retry does not forget what went before it: any of them may be what the account now holds.
+  const sent = [...new Set([...(d.sent ?? []), signature(d)])].slice(-SENT_KEPT);
+  return put(s, term, slot, { ...d, sent });
 };
 
 /** The account accepted `sent`. The plan is clean only if the student did not change it meanwhile. */
@@ -94,7 +103,8 @@ export function markSaved(
   const { sent: _answered, ...rest } = cur;
   return put(s, term, slot, {
     ...rest,
-    savedAt: saved.updatedAt,
+    // An empty plan is deleted on the account: there is no copy to build on.
+    savedAt: isBlank({ ...cur, ...saved }) ? null : saved.updatedAt,
     dirty: cur.dirty && !same(cur, sent),
   });
 }
@@ -133,26 +143,42 @@ export function reconcile(
     else if (same(local, sp)) plans[key] = { ...local, savedAt: sp.updatedAt, dirty: false };
     else if (!local.dirty) {
       if (!local.savedAt || sp.updatedAt > local.savedAt) plans[key] = fromServer(sp);
-    } else if (local.sent === signature(sp)) upload.push(ref);
-    else if (local.savedAt !== null && sp.updatedAt <= local.savedAt) upload.push(ref);
-    else conflicts.push({ ...ref, server: sp });
+    } else if (local.sent?.includes(signature(sp))) {
+      plans[key] = { ...local, savedAt: sp.updatedAt };
+      upload.push(ref);
+    } else if (local.savedAt !== null && sp.updatedAt <= local.savedAt) {
+      plans[key] = { ...local, savedAt: sp.updatedAt };
+      upload.push(ref);
+    } else conflicts.push({ ...ref, server: sp });
   }
 
   for (const [key, d] of Object.entries(plans)) {
     if (seen.has(key)) continue;
     const m = KEY.exec(key);
     if (!m) continue;
-    if (d.dirty && isBlank(d)) plans[key] = { ...d, dirty: false };
-    else if (d.dirty) upload.push({ term: m[1] as string, slot: Number(m[2]) });
-    else if (d.savedAt !== null) delete plans[key]; // removed from the account on another device
+    if (d.dirty && isBlank(d)) plans[key] = { ...d, savedAt: null, dirty: false };
+    else if (d.dirty) {
+      plans[key] = { ...d, savedAt: null }; // the account has no copy: the save creates one
+      upload.push({ term: m[1] as string, slot: Number(m[2]) });
+    } else if (d.savedAt !== null) delete plans[key]; // removed from the account on another device
   }
   return { store: { ...s, plans }, upload, conflicts };
 }
 
-const okName = (n: unknown): n is string =>
-  typeof n === "string" &&
-  [...n].length <= NAME_MAX &&
-  ![...n].some((ch) => (ch.codePointAt(0) ?? 0) < 32 || ch === "\u007f");
+/** A plan name: control characters become spaces, the ends are trimmed, and it is cut to NAME_MAX. */
+export const cleanName = (name: string): string => {
+  const cleaned = [...name]
+    .map((ch) => ((ch.codePointAt(0) ?? 0) < 32 || ch === "\u007f" ? " " : ch))
+    .join("")
+    .trim();
+  return [...cleaned].slice(0, NAME_MAX).join("");
+};
+
+/** The marks of unanswered saves. An earlier version stored a single one. */
+const readSent = (v: unknown) => {
+  const list = (Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === "string");
+  return list.length ? { sent: list.slice(-SENT_KEPT) } : {};
+};
 
 /** Reads what was stored. Anything that is not the right shape is dropped, never trusted. */
 export function parseStore(text: string | null): Store {
@@ -176,7 +202,8 @@ export function parseStore(text: string | null): Store {
     if (!KEY.test(key) || !d || typeof d !== "object") continue;
     const ids = d.courseIds;
     if (
-      !okName(d.name) ||
+      typeof d.name !== "string" ||
+      [...d.name].length > NAME_MAX ||
       !Array.isArray(ids) ||
       ids.length > MAX_IDS ||
       !ids.every((id) => typeof id === "string" && id.length > 0 && id.length <= 32) ||
@@ -185,11 +212,11 @@ export function parseStore(text: string | null): Store {
     )
       continue;
     plans[key] = {
-      name: d.name,
+      name: cleanName(d.name),
       courseIds: ids,
       savedAt: d.savedAt,
       dirty: d.dirty,
-      ...(typeof d.sent === "string" ? { sent: d.sent } : {}),
+      ...readSent(d.sent),
     };
   }
   const a = o.active;
@@ -202,4 +229,27 @@ export function parseStore(text: string | null): Store {
       ? { term: a.term, slot: a.slot }
       : null;
   return { v: 1, active, plans };
+}
+
+/**
+ * On sign-in the guest copy's unsaved plans move into the account copy. A guest plan saved in a
+ * signed-in visit is already on the server, so it is dropped. A clean account draft gives way to an
+ * unsaved guest draft, which then goes through reconcile like any other. A dirty account draft is
+ * unsynced work, so both copies stay. A blank guest draft stays in the guest copy.
+ */
+export function adoptGuestPlans(guest: Store, account: Store): { account: Store; guest: Store } {
+  const accountPlans: Record<string, Draft> = { ...account.plans };
+  const guestPlans: Record<string, Draft> = {};
+  for (const [key, d] of Object.entries(guest.plans)) {
+    if (d.savedAt !== null && !d.dirty) continue; // the account already has it
+    const held = accountPlans[key];
+    if (isBlank(d)) guestPlans[key] = d;
+    else if (!held) accountPlans[key] = d;
+    else if (!held.dirty) accountPlans[key] = { ...d, dirty: true };
+    else guestPlans[key] = d;
+  }
+  return {
+    account: { ...account, active: account.active ?? guest.active, plans: accountPlans },
+    guest: { ...guest, plans: guestPlans },
+  };
 }
