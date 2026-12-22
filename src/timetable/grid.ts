@@ -59,7 +59,8 @@ const DAY_FULL: Record<Day, string> = {
   F: "Friday",
   SA: "Saturday",
 };
-const clock = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+/** Minutes since midnight as "13:20". */
+export const clock = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
 
 /** What to tell the student when `course` cannot join `plan`. Empty when it can. */
 export function refusalMessage(course: Course, result: AddResult, plan: Course[]): string {

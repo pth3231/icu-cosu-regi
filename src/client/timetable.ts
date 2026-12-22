@@ -1,6 +1,6 @@
 import { type Catalog, type Course, validateCatalog } from "../timetable/catalog";
 import { searchCourses } from "../timetable/filter";
-import { blocksOf, gridShape, periodRows, refusalMessage } from "../timetable/grid";
+import { blocksOf, clock, gridShape, periodRows, refusalMessage } from "../timetable/grid";
 import { canAdd, totalCredits } from "../timetable/plan";
 import { type Day, type Range, slotRange } from "../timetable/schedule";
 import { type Conflict, displayName, edit, getPlan, setActive } from "../timetable/store";
@@ -238,6 +238,12 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
     const tr = el("tr", row.label === "Lunch" ? "tt-lunch" : "");
     tr.style.height = `${(row.end - row.start) * px}px`;
     const th = el("th", "tt-period", row.label === "Lunch" ? "Lunch" : row.label);
+    if (row.label !== "Lunch") {
+      // The row also covers the break after the class, so print the class times, not the row's.
+      const at = slotRange({ day: "M", period: Number(row.label), super: false });
+      th.appendChild(el("span", "tt-time", clock(at.start)));
+      th.appendChild(el("span", "tt-time", clock(at.end)));
+    }
     th.setAttribute("scope", "row");
     tr.appendChild(th);
     for (const d of shape.days) {
@@ -271,10 +277,24 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
     btn.dataset.block = b.id;
     place(btn, b, shape);
     // The name starts with the visible text (code, and "Super" when shown), as WCAG label-in-name asks.
-    const shownText = b.super ? `${course.code} Super` : course.code;
+    // A super block also shows its start and end time, in this order.
+    const shownText = b.super
+      ? `${clock(b.start)} ${course.code} Super ${clock(b.end)}`
+      : course.code;
     btn.setAttribute("aria-label", `${shownText} ${course.title}, ${DAY_LABEL[b.day]}. Details`);
+    btn.title = `${clock(b.start)} to ${clock(b.end)}`;
+    if (b.super) {
+      // Drawn by CSS from these, so the accessible name stays the code and title.
+      btn.classList.add("tt-block-super");
+      btn.dataset.start = clock(b.start);
+      btn.dataset.end = clock(b.end);
+    }
     btn.appendChild(el("span", "tt-block-code", course.code));
-    if (b.super) btn.appendChild(el("span", "tt-block-tag", "Super"));
+    // The space keeps the text "CODE Super" for the accessible-name check; flex layout ignores it.
+    if (b.super) {
+      btn.appendChild(document.createTextNode(" "));
+      btn.appendChild(el("span", "tt-block-tag", "Super"));
+    }
     layer.appendChild(btn);
   }
   for (const b of ghostBlocks) {
@@ -366,6 +386,12 @@ function openDetail(c: Course) {
     ["Japanese title", c.titleJa],
     ["Instructors", c.instructors.join(", ")],
     ["Times", formatSlots(c.slots)],
+    [
+      "Clock",
+      blocksOf([c])
+        .map((b) => `${DAY_LABEL[b.day]} ${clock(b.start)} to ${clock(b.end)}`)
+        .join(", "),
+    ],
     ["Credits", c.creditsText],
     ["Room", c.room],
     ["Mode", c.mode],

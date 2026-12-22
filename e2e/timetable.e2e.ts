@@ -1269,3 +1269,32 @@ test.describe("timetable page: inspect from the list, footer, fade-out (#124)", 
     await expect(page.locator("#tt-detail")).toBeHidden();
   });
 });
+
+test.describe("timetable page: time markers (#135)", () => {
+  test("period rows and super blocks show when they start and end", async ({ page }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const one = (await catalog(page)).find((c) => c.slots.some((s) => s === "*4/M")) as Course;
+    test.skip(!one, "this catalog has no Monday super period 4");
+    await add(page, one);
+    await showPlan(page, info);
+    const first = page.locator(".tt-period").first();
+    await expect(first).toContainText("8:45");
+    await expect(first).toContainText("10:00");
+    const block = page.locator(`[data-block="${one.id}"]`).first();
+    await expect(block).toHaveAttribute("data-start", "13:20");
+    await expect(block).toHaveAttribute("data-end", "15:15");
+    await expect(block).toHaveAttribute("title", "13:20 to 15:15");
+    await expect(block).toHaveAttribute(
+      "aria-label",
+      new RegExp(`^13:20 ${one.code} Super 15:15 `),
+    );
+    const shown = await block.evaluate((e) => [
+      getComputedStyle(e, "::before").content,
+      getComputedStyle(e, "::after").content,
+    ]);
+    expect(shown).toEqual(['"13:20"', '"15:15"']);
+    await block.click();
+    await expect(page.locator("#tt-detail-body")).toContainText("13:20 to 15:15");
+  });
+});
