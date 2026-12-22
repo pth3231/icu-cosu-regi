@@ -47,9 +47,13 @@ const REQUIRED = [
   "unit",
 ];
 
-/** `3/M,5/TU,(5/SA,6/SA)`: parentheses group lab blocks. Their slots are regular slots. */
-function readSlots(schedule: string): { slots: string[] } {
+/**
+ * `3/M,5/TU,(5/SA,6/SA)`: parentheses group practice (lab) blocks. They are regular slots, and are
+ * also listed in `practice` so the page can mark them.
+ */
+function readSlots(schedule: string): { slots: string[]; practice?: string[] } {
   const slots: string[] = [];
+  const practice: string[] = [];
   let open = false;
   for (const raw of schedule.split(",")) {
     let t = raw.trim();
@@ -66,10 +70,11 @@ function readSlots(schedule: string): { slots: string[] } {
     }
     if (!parseSlot(t)) throw new ParseError("unknown-slot");
     slots.push(t);
+    if (open) practice.push(t);
     if (closes) open = false;
   }
   if (open) throw new ParseError("unbalanced-slots");
-  return { slots };
+  return practice.length ? { slots, practice } : { slots };
 }
 
 const NUM = String.raw`\d+(?:\.\d+)?`;
