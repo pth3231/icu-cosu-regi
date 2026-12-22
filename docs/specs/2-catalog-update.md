@@ -56,7 +56,7 @@ A run that finds no difference opens nothing.
 All of these must pass, or the run fails and nothing is published.
 
 1. Format: the whole file passes the catalog validator. One bad row fails the run.
-2. Not empty: each term already in the catalog still has courses.
+2. Not empty: each term already in the catalog still has courses. A run fetches only the current and next academic year, so from April the terms of past years are not fetched: their files stay unchanged and listed, and do not count as missing.
 3. Size: the new course count of a term is at least 70 percent of the last good count.
 4. Churn: more than 40 percent of courses changed, or more than 25 removed, makes the run `needs review`. It is published only as a PR that is never auto-merged and says so at the top.
 5. Unique ids: no duplicate course ids inside a term.
