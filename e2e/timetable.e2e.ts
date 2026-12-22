@@ -892,7 +892,7 @@ test.describe("timetable page: plans, draft and account", () => {
     await expect(status(page)).toHaveText("Saved");
 
     if (isPhone(info)) await page.getByRole("link", { name: "Account" }).click();
-    await page.getByRole("button", { name: "Sign out" }).filter({ visible: true }).click();
+    await page.getByRole(isPhone(info) ? "main" : "banner").getByRole("button", { name: "Sign out" }).click();
     await openPlanPage(page);
     await showPlan(page, info);
     await expect(page.locator("#tt-summary")).toContainText("No courses yet");
@@ -981,7 +981,7 @@ test.describe("timetable page: plans, draft and account", () => {
     await expect(status(page)).toHaveText("Saved");
 
     if (isPhone(info)) await page.getByRole("link", { name: "Account" }).click();
-    await page.getByRole("button", { name: "Sign out" }).filter({ visible: true }).click();
+    await page.getByRole(isPhone(info) ? "main" : "banner").getByRole("button", { name: "Sign out" }).click();
     await openPlanPage(page);
     await showCourses(page, info);
     await add(page, free as Course);
