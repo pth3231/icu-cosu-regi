@@ -628,7 +628,34 @@
   }
   .tt-corner,
   .tt-period {
-    width: 2.6rem;
+    width: 2.9rem;
+  }
+  .tt-time {
+    display: block;
+    font-size: 0.625rem;
+    font-weight: 500;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+  }
+  /* A super period does not follow the rows: mark where it starts and ends. */
+  .tt-block-super::before,
+  .tt-block-super::after {
+    position: absolute;
+    inset-inline: 0;
+    background: var(--color-ink);
+    font-size: 0.625rem;
+    font-weight: 700;
+    line-height: 0.85rem;
+    color: var(--color-surface);
+    font-variant-numeric: tabular-nums;
+  }
+  .tt-block-super::before {
+    content: attr(data-start);
+    top: 0;
+  }
+  .tt-block-super::after {
+    content: attr(data-end);
+    bottom: 0;
   }
   .tt-period {
     font-size: 0.7rem;
@@ -661,7 +688,7 @@
   }
   .tt-blocks {
     position: absolute;
-    left: 2.6rem;
+    left: 2.9rem;
     right: 0;
     bottom: 0;
     pointer-events: none;
