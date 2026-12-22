@@ -1,7 +1,7 @@
 import { type Catalog, type Course, validateCatalog } from "../timetable/catalog";
 import { searchCourses } from "../timetable/filter";
 import { blocksOf, clock, gridShape, periodRows, refusalMessage } from "../timetable/grid";
-import { canAdd, clashes, totalCredits } from "../timetable/plan";
+import { canAdd, clashes, formatCredits, totalCredits } from "../timetable/plan";
 import { type Day, type Range, slotRange } from "../timetable/schedule";
 import { type Conflict, displayName, edit, getPlan, setActive } from "../timetable/store";
 import {
@@ -76,7 +76,9 @@ function card(c: Course): HTMLLIElement {
   li.dataset.id = c.id;
   const head = el("p", "tt-card-head");
   head.appendChild(el("span", "tt-code", c.section ? `${c.code} ${c.section}` : c.code));
-  head.appendChild(el("span", "tt-meta", `${c.creditsCounted ? c.credits : 0} cr`));
+  head.appendChild(
+    el("span", "tt-meta", `${formatCredits((c.creditsCounted && c.credits) || 0)} cr`),
+  );
   if (c.lang) head.appendChild(el("span", "tt-meta", { E: "EN", J: "JP", O: "Other" }[c.lang]));
   li.appendChild(head);
   const title = el("p", "tt-title");
@@ -240,7 +242,7 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const summary = $("tt-summary");
   if (n) {
     const credits = el("span", "tt-credits");
-    credits.appendChild(el("b", "", String(totalCredits(plan))));
+    credits.appendChild(el("b", "", formatCredits(totalCredits(plan))));
     credits.appendChild(document.createTextNode(" credits"));
     summary.replaceChildren(
       document.createTextNode(`${n} ${n === 1 ? "course" : "courses"} `),

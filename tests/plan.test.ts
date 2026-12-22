@@ -1,7 +1,14 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Course } from "../src/timetable/catalog";
-import { canAdd, clashes, MAX_COURSES, totalCredits, validatePlan } from "../src/timetable/plan";
+import {
+  canAdd,
+  clashes,
+  formatCredits,
+  MAX_COURSES,
+  totalCredits,
+  validatePlan,
+} from "../src/timetable/plan";
 
 let n = 0;
 const course = (slots: string[], over: Partial<Course> = {}): Course => {
@@ -222,5 +229,27 @@ describe("the timetable rules stay pure", () => {
       ].map((m) => m[1]);
       for (const i of imports) expect(i, f).toMatch(/^\.\//);
     }
+  });
+});
+
+describe("formatCredits", () => {
+  const pe = course(["1/M"], { credits: 1 / 3, creditsText: "1/3" });
+
+  it.each([
+    [0, "0"],
+    [3, "3"],
+    [1 / 3, "1/3"],
+    [2 / 3, "2/3"],
+    [0.5, "0.5"],
+  ])("shows %d as %s", (credits, text) => {
+    expect(formatCredits(credits)).toBe(text);
+  });
+
+  it("shows a total with thirds as a fraction", () => {
+    const three = course(["2/M"]);
+    expect(formatCredits(totalCredits([three, pe]))).toBe("3 1/3");
+    expect(formatCredits(totalCredits([three, pe, pe]))).toBe("3 2/3");
+    expect(formatCredits(totalCredits([pe, pe, pe]))).toBe("1");
+    expect(formatCredits(totalCredits(Array(20).fill(pe)))).toBe("6 2/3");
   });
 });

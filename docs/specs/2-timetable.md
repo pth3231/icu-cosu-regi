@@ -124,7 +124,7 @@ Lives in `src/timetable/` with no browser or Worker imports, so one set of unit 
 - `parseSlot("3/M")` or `parseSlot("*4/M")` returns `{ day, start, end, super }` in minutes, or an error.
 - `clashes(plan, course)` returns the plan courses with a slot whose time range overlaps one of `course`'s slots on the same day.
 - `canAdd(plan, course)` fails with `duplicate` (the same course code, whatever its section, language or time: the owner confirmed a student cannot take the same course twice in a term; different codes with the same title, such as cross-listed undergraduate and graduate versions, are different courses and are not blocked), `no_time`, `full` (20 courses) or `clash`, in that order, and names the courses involved.
-- `totalCredits(plan)` adds only counted credits and rounds to 2 decimals (three PE courses of a third make 1).
+- `totalCredits(plan)` adds only counted credits and rounds to 2 decimals (three PE courses of a third make 1). `formatCredits` shows thirds as fractions: `1/3`, `3 1/3`.
 - `validatePlan(courseIds, catalog)` is what the Worker runs on Save: unknown id, duplicate, clash, no time, more than 20 courses.
 
 ## Screens

@@ -1,7 +1,7 @@
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import type { Course } from "../src/timetable/catalog";
 import { searchCourses } from "../src/timetable/filter";
-import { canAdd } from "../src/timetable/plan";
+import { canAdd, formatCredits } from "../src/timetable/plan";
 import { type Day, slotRange } from "../src/timetable/schedule";
 import { slotCode } from "../src/timetable/terms";
 
@@ -159,7 +159,9 @@ test.describe("timetable page: grid and planning", () => {
     await expect(page.locator(`[data-block="${a.id}"]`).first()).toBeVisible();
     await expect(page.locator("#tt-summary")).toContainText("1 course");
     if (a.creditsCounted)
-      await expect(page.locator("#tt-summary")).toContainText(`${a.credits} credits`);
+      await expect(page.locator("#tt-summary")).toContainText(
+        `${formatCredits(a.credits ?? 0)} credits`,
+      );
   });
 
   test("a clash is refused with a message that names the other course", async ({ page }, info) => {
@@ -210,6 +212,20 @@ test.describe("timetable page: grid and planning", () => {
     await expect(page.locator("#tt-toast")).toHaveText(`Removed ${a.code}.`);
     await showPlan(page, info);
     await expect(page.locator("#tt-summary")).toContainText("No courses yet");
+  });
+
+  test("a third of a credit shows as a fraction on the card and in the total", async ({
+    page,
+  }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const pe = (await catalog(page)).find((c) => c.creditsText === "1/3" && c.slots.length > 0);
+    test.skip(!pe, "no third-of-a-credit course in this catalog");
+    await page.getByLabel("Search courses").fill((pe as Course).code);
+    await expect(page.locator(`li[data-id="${pe?.id}"] .tt-meta`).first()).toHaveText("1/3 cr");
+    await add(page, pe as Course);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("1/3 credits");
   });
 
   test("uncounted credits are left out of the total", async ({ page }, info) => {

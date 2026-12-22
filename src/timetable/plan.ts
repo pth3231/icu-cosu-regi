@@ -49,6 +49,15 @@ export function totalCredits(plan: Course[]): number {
   return Math.round(sum * 100) / 100;
 }
 
+/** Credits for display. Thirds, the only fraction ICUMap uses, read as "1/3" or "3 1/3". */
+export function formatCredits(credits: number): string {
+  const thirds = Math.round(credits * 3);
+  // The tolerance covers totals, which are rounded to 2 decimals.
+  if (thirds % 3 === 0 || Math.abs(credits * 3 - thirds) > 0.02) return String(credits);
+  const whole = Math.floor(thirds / 3);
+  return `${whole ? `${whole} ` : ""}${thirds % 3}/3`;
+}
+
 /** What the Worker runs on Save. Errors name ids and reasons only. */
 export function validatePlan(
   courseIds: string[],
