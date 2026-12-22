@@ -7,6 +7,7 @@ import {
   getPlan,
   keepMine,
   markSaved,
+  markSent,
   type PlanRef,
   parseStore,
   pending,
@@ -18,12 +19,13 @@ import {
 } from "../timetable/store";
 
 const KEY = "icu:timetable:v1";
-const AUTOSAVE_MS = 5000;
+const AUTOSAVE_MS = 1000;
 
 let store: Store = emptyStore();
 let canStore = true;
 let signedIn = false;
 let saving = false;
+let again = false; // a save was asked for while one was running
 let timer = 0;
 let retryTimer = 0;
 let serverProblem = false; // the last call got a 5xx answer
@@ -63,6 +65,13 @@ export function init(opts: {
     canStore = false;
   }
   window.addEventListener("online", () => void flush());
+  // Leaving or hiding the page: send what is waiting now, not after the delay.
+  const now = () => {
+    clearTimeout(timer);
+    void flush();
+  };
+  window.addEventListener("pagehide", now);
+  document.addEventListener("visibilitychange", () => document.hidden && now());
 }
 
 /** A change by the student or a move between plans. Saved to the browser at once, to the account soon. */
@@ -84,14 +93,18 @@ async function push(ref: PlanRef): Promise<"ok" | "retry" | "rejected"> {
   const sent = { ...getPlan(store, ref.term, ref.slot) };
   const empty = sent.name === "" && sent.courseIds.length === 0;
   const url = `/api/plans/${ref.term}/${ref.slot}`;
+  store = markSent(store, ref.term, ref.slot);
+  persist();
   let res: Response;
   try {
+    // keepalive: the request still arrives if the page is closed right after it leaves.
     res = await fetch(
       url,
       empty
-        ? { method: "DELETE" }
+        ? { method: "DELETE", keepalive: true }
         : {
             method: "PUT",
+            keepalive: true,
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ name: sent.name, courseIds: sent.courseIds }),
           },
@@ -132,7 +145,11 @@ async function refusalText(res: Response): Promise<string> {
 
 /** Sends every dirty plan. Stops quietly when offline; the next try is on reconnect or the next change. */
 export async function flush() {
-  if (!signedIn || saving || !navigator.onLine) return;
+  if (!signedIn || !navigator.onLine) return;
+  if (saving) {
+    again = true;
+    return;
+  }
   saving = true;
   onChange();
   try {
@@ -146,6 +163,10 @@ export async function flush() {
   } finally {
     saving = false;
     onChange();
+    if (again) {
+      again = false;
+      schedule();
+    }
     // A server problem is usually brief: try again by itself, once at a time.
     clearTimeout(retryTimer);
     if (serverProblem && pending(store).length > 0) {
