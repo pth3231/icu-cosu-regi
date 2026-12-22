@@ -4,14 +4,7 @@ import { blocksOf, clock, gridShape, periodRows, refusalMessage } from "../timet
 import { canAdd, clashes, formatCredits, totalCredits } from "../timetable/plan";
 import { type Day, type Range, slotRange } from "../timetable/schedule";
 import { type Conflict, displayName, edit, getPlan, setActive } from "../timetable/store";
-import {
-  currentTerm,
-  formatPeriod,
-  formatSlots,
-  slotCode,
-  sortTerms,
-  termLabel,
-} from "../timetable/terms";
+import { currentTerm, formatPeriod, formatSlots, sortTerms, termLabel } from "../timetable/terms";
 import { makeDraggable } from "./drag";
 import * as plans from "./plans";
 
@@ -34,9 +27,18 @@ const PX_MAX = 1.3;
 let lastGrid = { key: "", ids: new Set<string>() }; // what the grid showed last, to animate only what is new
 let px = 0.75; // pixels per minute on the grid, fitted to the space by renderPlan
 let dragging = false;
+let previewId = ""; // the course card hovered while a time is picked: its blocks show where it would go
 const HEAD = 36; // height of the day header row, px
 const cellRange = (s: { day: Day; period: number }): Range =>
   slotRange({ day: s.day, period: s.period, super: false });
+/** True when a placed block overlaps the cell, so it cannot be picked. */
+const takenAt = (
+  blocks: { day: Day; start: number; end: number }[],
+  s: { day: Day; period: number },
+) => {
+  const r = cellRange(s);
+  return blocks.some((b) => b.day === s.day && b.start < r.end && r.start < b.end);
+};
 const DAY_LABEL: Record<Day, string> = {
   M: "Mon",
   TU: "Tue",
@@ -179,21 +181,6 @@ function renderList() {
     slot,
     plan: planCourses(),
   });
-  const chip = $("tt-slotchip");
-  chip.hidden = !state.slot;
-  if (state.slot) {
-    const name = slotCode(state.slot.day, state.slot.period);
-    const x = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    x.setAttribute("viewBox", "0 0 12 12");
-    x.setAttribute("class", "tt-x");
-    x.setAttribute("aria-hidden", "true");
-    x.innerHTML =
-      '<path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
-    const dot = el("span", "tt-chip-x");
-    dot.appendChild(x);
-    chip.replaceChildren(el("span", "tt-chip-label", "Time"), el("b", "", name), dot);
-    chip.setAttribute("aria-label", `Clear the time filter: ${name}`);
-  }
   const list = $("tt-list");
   list.replaceChildren(...found.slice(0, state.shown).map(card));
   $("tt-more").hidden = found.length <= state.shown;
@@ -230,7 +217,18 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const at = plans.current().active;
   const key = `${state.term}/${at?.slot ?? 1}`;
   const ghostBlocks = ghost ? blocksOf([ghost.course]) : [];
-  const shape = gridShape([...blocks, ...ghostBlocks]);
+  // A placed course that now covers the picked cell ends the filter: there is no other way to clear it.
+  if (state.slot && takenAt(blocks, state.slot)) {
+    state.slot = null;
+    renderList();
+  }
+  if (!state.slot) previewId = "";
+  const preview =
+    !ghost && state.slot && previewId && !plan.some((c) => c.id === previewId)
+      ? courseById(previewId)
+      : undefined;
+  const previewBlocks = preview ? blocksOf([preview]) : [];
+  const shape = gridShape([...blocks, ...ghostBlocks, ...previewBlocks]);
   const rows = periodRows(shape.end);
   // Fit the grid to the room it has, so the frame does not scroll. It scrolls inside only on tiny screens.
   const room = $("tt-gridwrap").clientHeight;
@@ -292,13 +290,15 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
       const td = el("td", "tt-cell");
       if (row.label !== "Lunch") {
         const period = Number(row.label);
-        const r = cellRange({ day: d, period });
-        const taken = blocks.some((b) => b.day === d && b.start < r.end && r.start < b.end);
-        if (!taken) {
+        if (!takenAt(blocks, { day: d, period })) {
           const b = el("button", "tt-cell-btn") as HTMLButtonElement;
           b.type = "button";
           b.dataset.day = d;
           b.dataset.period = String(period);
+          b.setAttribute(
+            "aria-pressed",
+            String(state.slot?.day === d && state.slot.period === period),
+          );
           b.setAttribute("aria-label", `${formatPeriod(d, period)}: show courses that fit`);
           td.appendChild(b);
         }
@@ -346,6 +346,15 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
     );
     place(g, b, shape);
     layer.appendChild(g);
+  }
+  if (preview) {
+    // Drawn as plain boxes, not buttons: the card is only previewed, and it is not added.
+    const colour = courseColours([...plan, preview]).get(preview.id);
+    for (const b of previewBlocks) {
+      const p = el("div", `tt-block tt-preview tt-c${colour}`, preview.code);
+      place(p, b, shape);
+      layer.appendChild(p);
+    }
   }
   // A clash: placed courses fade back, and a small pop-up says what is in the way.
   const clash = ghost && !ghost.ok ? ghostBlocks[0] : undefined;
@@ -450,6 +459,16 @@ function afterChange(message: string) {
   renderPlan();
   if (state.slot) renderList();
   syncButtons();
+}
+
+/** Shows where a card's course would go while a time is picked. Only a card change re-renders the grid. */
+function previewCard(li: HTMLElement | null) {
+  if (dragging) return; // the drag draws its own landing spot
+  const hit = li?.dataset.id;
+  const id = state.slot && hit && !planIds().includes(hit) ? hit : "";
+  if (id === previewId) return;
+  previewId = id;
+  renderPlan();
 }
 
 const courseById = (id: string | undefined) =>
@@ -654,6 +673,7 @@ function wireDrag() {
         }
       }
       dragging = !!course;
+      if (dragging) previewId = "";
       return course ? undefined : false;
     },
     over(_item, under) {
@@ -752,10 +772,15 @@ function wire() {
   $("tt-gridwrap").addEventListener("click", (e) => {
     const cell = (e.target as HTMLElement).closest<HTMLElement>("[data-period]");
     if (cell?.dataset.day) {
-      state.slot = { day: cell.dataset.day as Day, period: Number(cell.dataset.period) };
+      const day = cell.dataset.day as Day;
+      const period = Number(cell.dataset.period);
+      // Tapping the picked cell again clears the time; any other cell picks it and shows the list.
+      const same = state.slot?.day === day && state.slot.period === period;
+      state.slot = same ? null : { day, period };
       state.shown = PAGE;
+      renderPlan();
       renderList();
-      setView("courses");
+      if (!same) setView("courses");
       return;
     }
     const b = (e.target as HTMLElement).closest<HTMLElement>("[data-block]");
@@ -780,10 +805,13 @@ function wire() {
       closeDialog(d);
     });
   }
-  $("tt-slotchip").addEventListener("click", () => {
-    state.slot = null;
-    state.shown = PAGE;
-    renderList();
+  const cards = $("tt-list");
+  const hovered = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>("li[data-id]");
+  cards.addEventListener("mouseover", (e) => previewCard(hovered(e)));
+  cards.addEventListener("focusin", (e) => previewCard(hovered(e)));
+  cards.addEventListener("mouseleave", () => previewCard(null));
+  cards.addEventListener("focusout", (e) => {
+    if (!cards.contains(e.relatedTarget as Node | null)) previewCard(null);
   });
   $("tt-more").addEventListener("click", () => {
     state.shown += PAGE;

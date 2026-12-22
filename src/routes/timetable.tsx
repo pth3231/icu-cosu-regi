@@ -64,7 +64,6 @@ timetable.get("/", (c) => {
                 </fieldset>
                 <p id="tt-count" class="tt-count" />
               </div>
-              <button type="button" id="tt-slotchip" class="tt-slotchip" hidden />
             </div>
             <div class="tt-scroll">
               <ul id="tt-list" class="tt-list" />
