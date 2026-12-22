@@ -676,11 +676,21 @@
     text-align: center;
     vertical-align: middle;
   }
+  /* Number and both times must fit the shortest row (45px), or rows drift away from the blocks. */
   .tt-period b {
     display: block;
+    line-height: 1;
     font-size: 1.05rem;
     font-weight: 800;
     color: var(--color-ink);
+  }
+  @media (max-width: 1023px) {
+    .tt-period b {
+      font-size: 0.8125rem;
+    }
+    .tt-time {
+      font-size: 0.5625rem;
+    }
   }
   tbody .tt-period,
   .tt-corner {
