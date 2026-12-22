@@ -564,6 +564,24 @@ test.describe("timetable page: slot-first mode", () => {
   const cellButton = (page: Page, day: Day, period: number) =>
     page.locator(`.tt-cell-btn[data-day="${day}"][data-period="${period}"]`);
 
+  test("the super strip in a cell lists only super courses, apart from the cell itself", async ({
+    page,
+  }, info) => {
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const slot = { ...slotRange({ day: "M", period: 4, super: true }), super: true };
+    const fit = searchCourses(await catalog(page), { slot, plan: [] }).length;
+    test.skip(fit === 0, "this catalog has no Monday super period 4");
+    await showPlan(page, info);
+    const strip = page.locator('.tt-super-btn[data-day="M"][data-period="4"]');
+    await strip.click();
+    await expect(strip).toHaveAttribute("aria-pressed", "true");
+    await expect(cellButton(page, "M", 4)).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("#tt-count")).toContainText(
+      `${fit} ${fit === 1 ? "course fits" : "courses fit"} this time`,
+    );
+  });
+
   test("tapping a cell filters the list to courses that fit, and tapping it again clears it", async ({
     page,
   }, info) => {
@@ -688,7 +706,7 @@ test.describe("timetable page: slot-first mode", () => {
     const { a } = await pickPair(page);
     await add(page, a);
     await showPlan(page, info);
-    const total = DAYS.length * 7;
+    const total = (DAYS.length + 1) * 7; // Saturday is always a column
     const cells = await page.locator(".tt-cell-btn").count();
     expect(cells).toBeLessThan(total);
   });
@@ -1999,21 +2017,21 @@ test.describe("timetable page: time markers (#135)", () => {
       "aria-label",
       new RegExp(`^${one.code} Super 13:20 to 15:15 `),
     );
-    // Dashed lines across the whole table mark the super times; each carries its own time.
+    // Dashes inside the super class day cell mark its times; each time is printed beside the table.
     await expect(page.locator(".tt-superline")).toHaveText(["13:20", "15:15"]);
     const line = await page
-      .locator(".tt-superline")
+      .locator(".tt-superdash")
       .first()
       .evaluate((e) => ({
         style: getComputedStyle(e).borderTopStyle,
         left: e.getBoundingClientRect().left,
         right: e.getBoundingClientRect().right,
         monday: (document.querySelector(".tt-day") as HTMLElement).getBoundingClientRect().left,
-        end: (document.querySelector(".tt-grid") as HTMLElement).getBoundingClientRect().right,
+        cell: (document.querySelector(".tt-day") as HTMLElement).getBoundingClientRect().right,
       }));
     expect(line.style).toBe("dashed");
     expect(Math.abs(line.left - line.monday)).toBeLessThanOrEqual(2);
-    expect(line.right).toBeGreaterThanOrEqual(line.end - 1);
+    expect(Math.abs(line.right - line.cell)).toBeLessThanOrEqual(2);
     await block.click();
     await expect(page.locator("#tt-detail-body")).toContainText("13:20 to 15:15");
   });
@@ -2074,7 +2092,8 @@ test.describe("timetable page: grid design", () => {
     await showPlan(page, info);
     // 15:25 is already the line between periods 4 and 5.
     await expect(page.locator(".tt-superline")).toHaveText(["17:20"]);
-    await expect(page.locator(".tt-grid thead tr > *")).toHaveCount(6);
+    // The period column and Monday to Saturday.
+    await expect(page.locator(".tt-grid thead tr > *")).toHaveCount(7);
     await expect
       .poll(() =>
         page.evaluate(() => {

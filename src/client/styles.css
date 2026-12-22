@@ -667,14 +667,18 @@
     line-height: 1.15;
     font-variant-numeric: tabular-nums;
   }
-  /* A super period does not follow the rows: dashed lines mark its start and end. */
+  /* A super period does not follow the rows: dashes in its day cell mark its start and end. */
   /* From the first day column on, so a line never runs through the period labels. */
   .tt-superline {
     position: absolute;
     left: var(--tt-side);
     right: 0;
-    border-top: 1.5px dashed color-mix(in srgb, var(--color-line) 70%, var(--color-ink-soft));
     pointer-events: none;
+  }
+  .tt-superdash {
+    position: absolute;
+    top: 0;
+    border-top: 1.5px dashed color-mix(in srgb, var(--color-line) 70%, var(--color-ink-soft));
   }
   .tt-superline span {
     position: absolute;
@@ -743,6 +747,31 @@
   .tt-cell-btn[aria-pressed="true"] {
     background: color-mix(in srgb, var(--color-amber-deep) 16%, var(--color-surface));
     box-shadow: inset 0 0 0 2px var(--color-amber-deep);
+  }
+  /* The sheet rounds this corner, so the ring has to follow it. */
+  .tt-grid tbody tr:last-child > :last-child .tt-cell-btn {
+    border-bottom-right-radius: 1rem;
+  }
+  /* The right side of the cell: full row height to stay tappable, and the cell's middle stays free. */
+  .tt-super-btn {
+    position: absolute;
+    inset: 1px 1px 1px auto;
+    width: clamp(24px, 28%, 2.25rem);
+    writing-mode: vertical-rl;
+    border: 1px dashed color-mix(in srgb, var(--color-line) 60%, var(--color-ink-soft));
+    border-radius: 0.5rem;
+    font-size: 0.625rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--color-ink-soft);
+  }
+  .tt-super-btn:hover {
+    background: var(--color-sunken);
+  }
+  .tt-super-btn[aria-pressed="true"] {
+    border: 2px solid var(--color-amber-deep);
+    background: color-mix(in srgb, var(--color-amber-deep) 16%, var(--color-surface));
+    color: var(--color-ink);
   }
   /* A course card hovered while a time is picked: where it would go, not added. */
   .tt-block.tt-preview {
@@ -1122,6 +1151,7 @@ main > * {
   .tt-terms button,
   .tt-chips button,
   .tt-cell-btn,
+  .tt-super-btn,
   .tt-card,
   .tt-block,
   .tt-block.tt-new,

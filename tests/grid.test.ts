@@ -46,30 +46,34 @@ describe("blocksOf", () => {
 
 describe("gridShape", () => {
   it("shows Monday to Friday and up to period 7 by default", () => {
-    expect(gridShape([])).toEqual({ days: ["M", "TU", "W", "TH", "F"], start: 525, end: 1170 });
+    expect(gridShape([])).toEqual({
+      days: ["M", "TU", "W", "TH", "F", "SA"],
+      start: 520,
+      end: 1175,
+    });
   });
 
-  it("adds Saturday only when a block is on it", () => {
+  it("keeps Saturday when a block is on it", () => {
     expect(gridShape(blocksOf([c("1", ["2/SA"])])).days).toEqual(["M", "TU", "W", "TH", "F", "SA"]);
   });
 
   it("grows to period 8 only when a block needs it", () => {
-    expect(gridShape(blocksOf([c("1", ["8/TH"])])).end).toBe(1255);
-    expect(gridShape(blocksOf([c("1", ["*7/M"])])).end).toBe(1255);
+    expect(gridShape(blocksOf([c("1", ["8/TH"])])).end).toBe(1260);
+    expect(gridShape(blocksOf([c("1", ["*7/M"])])).end).toBe(1260);
   });
 });
 
 describe("periodRows", () => {
   it("covers the day without gaps: each row runs to the next row's start, with lunch between 3 and 4", () => {
-    const rows = periodRows(1170);
+    const rows = periodRows(1175);
     expect(rows.map((r) => r.label)).toEqual(["1", "2", "3", "Lunch", "4", "5", "6", "7"]);
     for (let i = 1; i < rows.length; i++) expect(rows[i]?.start).toBe(rows[i - 1]?.end);
-    expect(rows[0]?.start).toBe(525);
-    expect(rows.at(-1)?.end).toBe(1170);
+    expect(rows[0]?.start).toBe(520);
+    expect(rows.at(-1)?.end).toBe(1175);
   });
 
   it("adds period 8 when asked", () => {
-    expect(periodRows(1255).at(-1)?.label).toBe("8");
+    expect(periodRows(1260).at(-1)?.label).toBe("8");
   });
 });
 
