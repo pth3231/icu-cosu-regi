@@ -249,6 +249,13 @@ describe("a sent but unanswered save", () => {
     const r = reconcile(edit(s, "2026A", 1, { courseIds: ["2"] }), [server(["9"])]);
     expect(r.conflicts).toHaveLength(1);
   });
+
+  it("keeps a plan deleted after an unanswered save deleted, and uploads the deletion", () => {
+    const s = markSent(edit(emptyStore(), "2026A", 1, { courseIds: ["1"] }), "2026A", 1);
+    const r = reconcile(edit(s, "2026A", 1, { courseIds: [], name: "" }), [server(["1"])]);
+    expect(r.store.plans[planKey("2026A", 1)]?.courseIds).toEqual([]);
+    expect(r.upload).toEqual([{ term: "2026A", slot: 1 }]);
+  });
 });
 
 describe("moving the guest copy into the account copy on sign-in", () => {

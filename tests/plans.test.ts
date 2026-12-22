@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Bindings } from "../src/env";
 import app from "../src/index";
+import { currentTerm, jstDate } from "../src/timetable/terms";
 import { fixtureAssets } from "./helpers/assets";
 import { createTestDb } from "./helpers/db";
 
@@ -389,5 +390,47 @@ describe("a page that belongs to another account", () => {
       (await call("/api/plans/2026A/1", json("DELETE", cookie, undefined, other))).status,
     ).toBe(403);
     expect(await list(cookie)).toEqual([]);
+  });
+});
+
+describe("terms older than seven academic years", () => {
+  const year = Number(currentTerm(jstDate(Date.now())).slice(0, 4));
+  const body = { name: "", courseIds: ["30001"] };
+
+  it("refuses to save them, or a term far ahead", async () => {
+    const cookie = await signInAs("old@icu.ac.jp", "student");
+    for (const term of [`${year - 7}A`, `${year + 8}S`]) {
+      const res = await put(cookie, term, 1, body);
+      expect(res.status).toBe(422);
+      expect(await res.json()).toMatchObject({ error: "obsolete_term" });
+    }
+    expect(await list(cookie)).toEqual([]);
+  });
+
+  it("deletes stored ones when the plans are read", async () => {
+    const cookie = await signInAs("purge@icu.ac.jp", "student");
+    expect((await put(cookie, `${year}A`, 1, body)).status).toBe(200);
+    await db
+      .prepare("UPDATE plans SET term = ?1 WHERE term = ?2")
+      .bind(`${year - 7}A`, `${year}A`)
+      .run()
+      .catch(async () => {
+        // Foreign keys forbid moving a plan that has courses: write an old row directly.
+        await db
+          .prepare(
+            "INSERT INTO plans (user_id, term, slot, name, updated_at) SELECT user_id, ?1, 1, '', updated_at FROM plans WHERE term = ?2",
+          )
+          .bind(`${year - 7}A`, `${year}A`)
+          .run();
+      });
+    expect((await list(cookie)).map((p) => p.term)).not.toContain(`${year - 7}A`);
+    expect(
+      (
+        await db
+          .prepare("SELECT COUNT(*) AS n FROM plans WHERE term = ?")
+          .bind(`${year - 7}A`)
+          .first<{ n: number }>()
+      )?.n,
+    ).toBe(0);
   });
 });

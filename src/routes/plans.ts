@@ -1,10 +1,12 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { requireUser } from "../auth/session";
-import { deletePlan, listPlans, savedAtOf, savePlan } from "../db/plans";
+import { deletePlan, listPlans, purgePlansBefore, savedAtOf, savePlan } from "../db/plans";
 import type { Env } from "../env";
 import { validateCatalog } from "../timetable/catalog";
 import { validatePlan } from "../timetable/plan";
+
+import { currentTerm, jstDate, KEEP_YEARS, termAge } from "../timetable/terms";
 
 const TERM = /^\d{4}[SAW]$/;
 const MAX_BODY = 4096;
@@ -50,11 +52,18 @@ async function isStale(
   return (await savedAtOf(c.env.DB, c.get("user").id, where.term, where.slot)) !== base;
 }
 
-plans.get("/", async (c) => c.json({ plans: await listPlans(c.env.DB, c.get("user").id) }));
+plans.get("/", async (c) => {
+  const year = Number(currentTerm(jstDate(Date.now())).slice(0, 4));
+  await purgePlansBefore(c.env.DB, c.get("user").id, String(year - KEEP_YEARS + 1));
+  return c.json({ plans: await listPlans(c.env.DB, c.get("user").id) });
+});
 
 plans.put("/:term/:slot", async (c) => {
   const where = address(c);
   if (!where) return bad(c);
+  // Nothing outside the retention window is stored, however the request was made.
+  if (termAge(where.term, jstDate(Date.now())) !== "kept")
+    return c.json({ error: "obsolete_term" }, 422);
 
   const raw = await c.req.text();
   if (raw.length > MAX_BODY) return c.json({ error: "too_large" }, 413);

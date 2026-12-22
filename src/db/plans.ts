@@ -8,6 +8,11 @@ export type SavedPlan = {
   position?: number;
 };
 
+/** Deletes schedules of academic years before `oldest`; their courses go with them (cascade). */
+export async function purgePlansBefore(db: D1Database, userId: number, oldest: string) {
+  await db.prepare("DELETE FROM plans WHERE user_id = ? AND term < ?").bind(userId, oldest).run();
+}
+
 /** Every plan of one user: 2 reads. */
 export async function listPlans(db: D1Database, userId: number): Promise<SavedPlan[]> {
   const [plans, courses] = await db.batch<Record<string, string | number>>([

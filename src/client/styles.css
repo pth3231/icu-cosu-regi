@@ -256,6 +256,38 @@
     padding: 0.15rem;
     scrollbar-width: none;
   }
+  /* Many terms: show where the row can go. Touch screens show it only while scrolling. */
+  #tt-terms {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-ink-soft) 55%, transparent) transparent;
+  }
+  #tt-terms.more-start {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 2rem);
+    mask-image: linear-gradient(to right, transparent, #000 2rem);
+  }
+  #tt-terms.more-end {
+    -webkit-mask-image: linear-gradient(to left, transparent, #000 2rem);
+    mask-image: linear-gradient(to left, transparent, #000 2rem);
+  }
+  #tt-terms.more-start.more-end {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 2rem,
+      #000 calc(100% - 2rem),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 2rem,
+      #000 calc(100% - 2rem),
+      transparent
+    );
+  }
+  .tt-empty {
+    color: var(--color-ink-soft);
+  }
   .tt-terms button,
   .tt-chips button {
     min-height: 44px;
@@ -483,6 +515,12 @@
     min-width: 0;
     flex-direction: column;
     gap: 0.1rem;
+  }
+  .tt-termrow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
   }
   @media (min-width: 1024px) {
     .tt-toprow {
