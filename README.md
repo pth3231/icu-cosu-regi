@@ -2,32 +2,32 @@
 
 A separate app that upgrades the course-registration experience of [ICUrriculum](https://icu-courses.com/course-registration.html) with a working graduation check, clear term records, and trustworthy course and professor ratings. It does not replace the existing site.
 
-> **Status:** early development. Nothing is deployed yet.
+> **Status:** live and in active development. Sign-in and the interactive timetable work. The graduation check, term records and ratings are planned.
 
-## Features
+## What works now
 
-| # | Feature | What it does |
+- **Sign-in:** ICU Google accounts only, one account per email. Professors request a role that the admin approves.
+- **Interactive timetable:** pick courses to fill the calendar, or pick a time slot to see what fits. Drag and drop works too. Courses that overlap are refused.
+- **Plans:** up to 3 per term. They are kept in the browser and, once signed in, saved to the account. Planning works without signing in.
+- **Course catalog:** the full academic year, updated weekly from ICUMap. Every update passes safety checks before it is published.
+
+## Roadmap
+
+| Milestone | Scope | State |
 |---|---|---|
-| 1 | Sign-in and verification | ICU Google accounts only. Professors request a role that the admin approves. One account per email |
-| 2 | Interactive timetable | Pick courses to fill the calendar, or pick a time slot to see what fits. Collisions are rejected. Drag and drop |
-| 3 | Admin | Approve professors, hide abusive content |
-| 4 | Graduation check and term records | Major, Major-Minor and Double Major, driven by rules stored as data |
-| 5 | Course and class changes | User reports plus scraping of ICUMap course offerings |
-| 6 | Ratings and professor replies | 1–10 ratings, anonymous, one per student per course-and-professor pairing. Students comment, professors and students reply |
+| 1. Auth and verification | Sign-in, professor requests, admin approval | Done |
+| 2. Catalog and timetable | Automated catalog update, interactive timetable | Done |
+| 3. Timetable depth | Safer saving, managing terms and plans, catalog updates across academic years | In progress |
+| 4. Calendar export | Put a plan on a calendar, notices when a planned course changes, registration-day sheet | Planned |
+| 5. Past-term records | Completed courses and credits | Planned |
+| 6. Graduation check | Major, Major-Minor and Double Major, driven by rules stored as data | Planned |
+| 7. Ratings and replies | Anonymous 1–10 ratings with discussion, professor replies, moderation | Planned |
 
-Each item ships before the next starts. Full scope: [docs/ideas/1-overview-ideas.md](docs/ideas/1-overview-ideas.md).
-
-## Screenshots
-
-Placeholders until the features exist.
-
-![Timetable builder](docs/images/timetable.svg)
-![Graduation check](docs/images/graduation-check.svg)
-![Ratings and replies](docs/images/ratings.svg)
+Full scope: [docs/ideas/1-overview-ideas.md](docs/ideas/1-overview-ideas.md).
 
 ## Tech
 
-TypeScript on Cloudflare Workers with [Hono](https://hono.dev), D1 (SQLite), HTMX, SortableJS and Tailwind CSS. Everything runs on free tiers, so the design is static-first: the catalog is static, the timetable draft lives in the browser, and only sign-in, save and rating reach the server. Details: [docs/ideas/2-free-stack.md](docs/ideas/2-free-stack.md).
+TypeScript on Cloudflare Workers with [Hono](https://hono.dev) (server-rendered JSX), D1 (SQLite) and Tailwind CSS. The timetable is plain TypeScript in the browser. Everything runs on free tiers, so the design is static-first: the catalog is static files, the timetable draft lives in the browser, and only pages, sign-in and saving reach the server. Details: [docs/ideas/2-free-stack.md](docs/ideas/2-free-stack.md).
 
 ## Getting started
 
@@ -37,22 +37,31 @@ Requires Node 24 or newer.
 npm install
 npm run db:migrate:local   # create the local database
 npm run dev                # build assets and start http://localhost:8787
-npm test                   # run the tests
+npm run lint
 npm run typecheck
+npm test                   # unit and integration tests
+npm run test:e2e           # browser tests
 ```
+
+Local sign-in and first-time browser test setup are in [CONTRIBUTION.md](CONTRIBUTION.md).
 
 ## Layout
 
 ```
-src/index.tsx      Worker entry and routes
-src/views/         Server-rendered JSX components
+src/index.tsx      Worker entry
+src/routes/        Pages and the plans API
+src/auth/          Google sign-in checks and session cookies
+src/db/            Database queries
+src/timetable/     Catalog, plan and time rules, shared by the browser and the Worker
+src/views/         Server-rendered layout and icons
 src/client/        Browser code and Tailwind entry (built into public/)
+public/catalog/    Course catalog, written by the update job
+scripts/catalog/   Catalog update job
 migrations/        D1 schema migrations
-tests/             Tests
-docs/              Ideas, decisions, images
+tests/             Unit and integration tests
+e2e/               Browser tests
+docs/              Ideas, specs, plans, images
 ```
-
-The layout is provisional until the folder-structure convention is settled.
 
 ## Contributing
 
