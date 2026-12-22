@@ -35,23 +35,27 @@ export function blocksOf(plan: Course[]): Block[] {
   );
 }
 
-const DAY_START = 8 * 60 + 45;
-const END_P7 = 19 * 60 + 30;
-const END_P8 = 20 * 60 + 55;
+/** Half the 10 minute break: rows turn over mid-break, so a class sits in the middle of its row. */
+export const HALF_BREAK = 5;
+const DAY_START = 8 * 60 + 45 - HALF_BREAK;
+const END_P7 = 19 * 60 + 30 + HALF_BREAK;
+const END_P8 = 20 * 60 + 55 + HALF_BREAK;
 
-/** Monday to Friday, plus Saturday only when used; ends after period 7, or after 8 when a block needs it. */
+/** Monday to Saturday; ends after period 7, or after 8 when a block needs it. */
 export function gridShape(blocks: Block[]): { days: Day[]; start: number; end: number } {
-  const days = blocks.some((b) => b.day === "SA") ? [...DAYS] : DAYS.filter((d) => d !== "SA");
+  const days = [...DAYS];
   return { days, start: DAY_START, end: blocks.some((b) => b.end > END_P7) ? END_P8 : END_P7 };
 }
 
 export type Row = { label: string; start: number; end: number };
 
-/** Table rows that tile the day: each period runs to the start of the next row. */
+/** Table rows that tile the day: each runs from mid-break to mid-break. */
 export function periodRows(end: number): Row[] {
   const at = (p: number) => slotRange({ day: "M", period: p, super: false });
   const labels = ["1", "2", "3", "Lunch", "4", "5", "6", "7", "8"];
-  const starts = labels.map((l) => (l === "Lunch" ? at(3).end : at(Number(l)).start));
+  const starts = labels.map((l) =>
+    l === "Lunch" ? at(3).end + HALF_BREAK : at(Number(l)).start - HALF_BREAK,
+  );
   const last = end === END_P8 ? 9 : 8;
   return labels.slice(0, last).map((label, i) => ({
     label,

@@ -1,8 +1,15 @@
 import { type Catalog, type Course, validateCatalog } from "../timetable/catalog";
 import { searchCourses } from "../timetable/filter";
-import { blocksOf, clock, gridShape, periodRows, refusalMessage } from "../timetable/grid";
+import {
+  blocksOf,
+  clock,
+  gridShape,
+  HALF_BREAK,
+  periodRows,
+  refusalMessage,
+} from "../timetable/grid";
 import { canAdd, clashes, formatCredits, totalCredits } from "../timetable/plan";
-import { type Day, type Range, slotRange } from "../timetable/schedule";
+import { type Day, parseSlot, slotRange } from "../timetable/schedule";
 import {
   addPlan,
   addTerm,
@@ -44,7 +51,7 @@ const state = {
   text: "",
   lang: "" as "" | "E" | "J",
   shown: PAGE,
-  slot: null as { day: Day; period: number } | null,
+  slot: null as { day: Day; period: number; super?: boolean } | null,
 };
 
 const PX_MIN = 0.6; // a 75 minute block stays 45px tall, the smallest comfortable tap target
@@ -54,12 +61,14 @@ let px = 0.75; // pixels per minute on the grid, fitted to the space by renderPl
 let dragging = false;
 let previewId = ""; // the course card hovered while a time is picked: its blocks show where it would go
 const HEAD = 36; // height of the day header row, px
-const cellRange = (s: { day: Day; period: number }): Range =>
-  slotRange({ day: s.day, period: s.period, super: false });
+const cellRange = (s: { day: Day; period: number; super?: boolean }) => ({
+  ...slotRange({ day: s.day, period: s.period, super: !!s.super }),
+  super: !!s.super,
+});
 /** True when a placed block overlaps the cell, so it cannot be picked. */
 const takenAt = (
   blocks: { day: Day; start: number; end: number }[],
-  s: { day: Day; period: number },
+  s: { day: Day; period: number; super?: boolean },
 ) => {
   const r = cellRange(s);
   return blocks.some((b) => b.day === s.day && b.start < r.end && r.start < b.end);
@@ -294,14 +303,20 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   head.style.height = `${HEAD}px`;
   head.appendChild(el("td", "tt-corner"));
   // Super periods do not follow the rows. Their own start and end times get lines and a column.
-  const marks = new Map<number, "start" | "end">();
+  const marks = new Map<number, { edge: "start" | "end"; days: Set<Day> }>();
   for (const b of [...blocks, ...ghostBlocks]) {
     if (!b.super) continue;
-    marks.set(b.start, "start");
-    marks.set(b.end, "end");
+    for (const [at, edge] of [
+      [b.start, "start"],
+      [b.end, "end"],
+    ] as const) {
+      const mark = marks.get(at) ?? { edge, days: new Set<Day>() };
+      mark.days.add(b.day);
+      marks.set(at, mark);
+    }
   }
   // A time that is already a row line (15:25, 18:15) needs no line of its own.
-  for (const row of rows) marks.delete(row.start);
+  for (const row of rows) marks.delete(row.start + HALF_BREAK);
   for (const d of shape.days) {
     const th = el("th", "tt-day", DAY_LABEL[d]);
     th.setAttribute("scope", "col");
@@ -335,9 +350,28 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
           b.dataset.period = String(period);
           b.setAttribute(
             "aria-pressed",
-            String(state.slot?.day === d && state.slot.period === period),
+            String(state.slot?.day === d && state.slot.period === period && !state.slot.super),
           );
           b.setAttribute("aria-label", `${formatPeriod(d, period)}: show courses that fit`);
+          td.appendChild(b);
+        }
+        // A super class has its own times, so it gets its own strip in the cell.
+        if (parseSlot(`*${period}/${d}`) && !takenAt(blocks, { day: d, period, super: true })) {
+          const b = el("button", "tt-super-btn", "Super") as HTMLButtonElement;
+          b.type = "button";
+          b.dataset.day = d;
+          b.dataset.period = String(period);
+          b.dataset.super = "true";
+          const at = cellRange({ day: d, period, super: true });
+          b.setAttribute(
+            "aria-pressed",
+            String(state.slot?.day === d && state.slot.period === period && !!state.slot.super),
+          );
+          b.setAttribute(
+            "aria-label",
+            `Super ${clock(at.start)} to ${clock(at.end)}, ${formatPeriod(d, period)}: show super courses that fit`,
+          );
+          b.title = `${clock(at.start)} to ${clock(at.end)}`;
           td.appendChild(b);
         }
       }
@@ -415,11 +449,19 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   sheet.appendChild(table);
   inner.appendChild(sheet);
   // Lines sit over the table and under the blocks.
-  for (const [at, edge] of [...marks].sort((x, y) => x[0] - y[0])) {
+  for (const [at, { edge, days }] of [...marks].sort((x, y) => x[0] - y[0])) {
     const line = el("div", "tt-superline");
     line.dataset.edge = edge;
     line.style.top = `${HEAD + (at - shape.start) * px}px`;
     line.appendChild(el("span", "", clock(at)));
+    // The dashes cover only the day cells that hold a super class.
+    for (const d of days) {
+      const dash = el("i", "tt-superdash");
+      const width = `(100% - var(--tt-mark)) / ${shape.days.length}`;
+      dash.style.left = `calc(${width} * ${shape.days.indexOf(d)})`;
+      dash.style.width = `calc(${width})`;
+      line.appendChild(dash);
+    }
     inner.appendChild(line);
   }
   inner.appendChild(layer);
@@ -1097,8 +1139,10 @@ function wire() {
       const day = cell.dataset.day as Day;
       const period = Number(cell.dataset.period);
       // Tapping the picked cell again clears the time; any other cell picks it and shows the list.
-      const same = state.slot?.day === day && state.slot.period === period;
-      state.slot = same ? null : { day, period };
+      const isSuper = cell.dataset.super === "true";
+      const same =
+        state.slot?.day === day && state.slot.period === period && !!state.slot.super === isSuper;
+      state.slot = same ? null : { day, period, super: isSuper };
       state.shown = PAGE;
       renderPlan();
       renderList();

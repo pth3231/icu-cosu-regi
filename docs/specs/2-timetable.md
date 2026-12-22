@@ -73,7 +73,7 @@ Super periods, only on **Monday, Wednesday, Thursday and Friday** (none on Tuesd
 
 They are written `*4/M`, `*5/W`, `*7/F` in ICUMap. All times live in one table (`src/timetable/schedule.ts`), so a change is one edit. The validator rejects a super period on Tuesday or Saturday. The tests include the clashes this causes, for example a Super 5 course on Monday clashes with a period 5 or period 6 course on Monday, but not with period 4.
 
-**Grid drawing.** Because slots are time ranges, the grid places each block by its start and end time (rows are 5 minute units), so a super block is drawn taller and sits across the rows it overlaps. Lunch is shown as a shaded band.
+**Grid drawing.** Because slots are time ranges, the grid places each block by its start and end time (rows are 5 minute units), so a super block is drawn taller and sits across the rows it overlaps. Rows turn over in the middle of each break, so a class sits centred in its row. Dashes inside a super class's own day cell mark its start and end, with the times printed beside the table. Saturday is always shown. Lunch is shown as a shaded band.
 
 ## Catalog format
 
@@ -133,7 +133,7 @@ Lives in `src/timetable/` with no browser or Worker imports, so one set of unit 
 
 **Phone (one view at a time).** A two-way switch at the top: **Courses** and **Timetable**. Tapping a course card adds it and shows a short confirmation; the Timetable view shows the grid with course blocks. Term chips scroll sideways, with a fade on an edge only when more lies past it. The plan chips sit under them. The grid shows period numbers and day letters, a block shows the code (full title in a detail sheet on tap).
 
-**Slot-first mode.** Tapping an empty cell picks that slot (the cell is `aria-pressed="true"`, darker with an amber ring): the list shows only courses that meet that slot and do not clash, and the count says so. Tapping the picked cell again clears it. On a phone the tap switches to the Courses view with the slot picked. While a slot is picked, hovering or focusing a course card that is not in the plan draws its blocks on the grid with a dashed edge, without adding it. A plan change that covers the picked cell clears the pick.
+**Slot-first mode.** Tapping an empty cell picks that slot (the cell is `aria-pressed="true"`, darker with an amber ring): the list shows only courses that meet that slot and do not clash, and the count says so. Tapping the picked cell again clears it. Cells that have a super time (periods 4, 5 and 7 on Monday, Wednesday, Thursday and Friday) also carry a small "Super" strip, hidden once a placed course overlaps that time: picking it lists only the super classes of that time. On a phone the tap switches to the Courses view with the slot picked. While a slot is picked, hovering or focusing a course card that is not in the plan draws its blocks on the grid with a dashed edge, without adding it. A plan change that covers the picked cell clears the pick.
 
 **Course detail.** Tapping a placed block opens a sheet: title, instructors, slots, credits, Remove.
 

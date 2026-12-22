@@ -79,6 +79,12 @@ describe("searchCourses with a time slot", () => {
     c("5", { code: "EEE100", slots: [] }),
   ];
 
+  it("keeps only super classes when the super strip is picked", () => {
+    const slot = { ...slotRange({ day: "W", period: 4, super: true }), super: true };
+    const all = [c("1", { slots: ["*4/W"] }), c("2", { slots: ["4/W"] })];
+    expect(searchCourses(all, { slot }).map((x) => x.id)).toEqual(["1"]);
+  });
+
   it("keeps the courses that meet the slot", () => {
     expect(ids(searchCourses(pool, { slot: cell(3, "M") }))).toEqual(["1", "2"]);
     expect(ids(searchCourses(pool, { slot: cell(3, "TU") }))).toEqual([]);
