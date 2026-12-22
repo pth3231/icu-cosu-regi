@@ -292,10 +292,48 @@
     box-shadow: 0 6px 12px -8px rgb(43 29 18 / 0.6);
   }
   #tt-plans .tt-more-btn {
+    flex: none;
     background: transparent;
     box-shadow: none;
     text-decoration: underline;
     text-underline-offset: 3px;
+  }
+  #tt-plans .tt-more-btn:disabled {
+    text-decoration: none;
+    color: var(--color-ink-soft);
+  }
+  /* The plan bar never scrolls sideways: plan names shrink, the buttons next to them stay whole. */
+  #tt-plans {
+    overflow: hidden;
+  }
+  #tt-plans > button {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #tt-plans .tt-short {
+    display: none;
+  }
+  @media (max-width: 480px) {
+    #tt-plans {
+      gap: 0.15rem;
+      padding-inline: 0;
+    }
+    #tt-plans > button {
+      padding: 0 0.2rem;
+      font-size: 0.875rem;
+    }
+    #tt-plans > .tt-more-btn {
+      min-width: 44px;
+    }
+    #tt-plans .tt-long {
+      display: none;
+    }
+    #tt-plans .tt-short {
+      display: inline;
+    }
   }
   .tt-layout {
     display: grid;

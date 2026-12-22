@@ -65,8 +65,13 @@ plans.put("/:term/:slot", async (c) => {
     return bad(c);
   }
   if (typeof body !== "object" || body === null || Array.isArray(body)) return bad(c);
-  const { name, courseIds, base, ...extra } = body as Record<string, unknown>;
+  const { name, courseIds, base, position, ...extra } = body as Record<string, unknown>;
   if (Object.keys(extra).length > 0) return bad(c);
+  if (
+    position !== undefined &&
+    !(Number.isInteger(position) && (position as number) >= 0 && (position as number) <= 3)
+  )
+    return bad(c);
   if (base !== undefined && base !== null && typeof base !== "string") return bad(c);
   if (typeof name !== "string" || [...name.trim()].length > NAME_MAX || hasControlCharacter(name)) {
     return bad(c);
@@ -102,6 +107,7 @@ plans.put("/:term/:slot", async (c) => {
       where.slot,
       name.trim(),
       courseIds as string[],
+      (position as number | undefined) ?? null,
     ),
   );
 });

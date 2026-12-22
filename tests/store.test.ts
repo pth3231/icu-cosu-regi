@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  addPlan,
   adoptGuestPlans,
   cleanName,
   type Draft,
@@ -10,12 +11,16 @@ import {
   keepMine,
   markSaved,
   markSent,
+  movePlan,
   parseStore,
   pending,
   planKey,
   reconcile,
+  removePlan,
   type ServerPlan,
+  type Store,
   setActive,
+  slotsOf,
   useServer,
 } from "../src/timetable/store";
 
@@ -425,5 +430,189 @@ describe("the plan on screen at the first signed-in load", () => {
   it("stays the one the guest copy remembered", () => {
     const guest = { ...emptyStore(), active: { term: "2027S", slot: 2 } };
     expect(adoptGuestPlans(guest, emptyStore()).account.active).toEqual(guest.active);
+  });
+});
+
+describe("plan slots, at most three per term", () => {
+  const saved = (s: Store, slot: number, name: string, courseIds: string[]) =>
+    useServer(s, server(slot, { name, courseIds }));
+  const withThree = () =>
+    saved(saved(saved(emptyStore(), 1, "Autumn", ["1"]), 2, "Spring", ["2"]), 3, "Winter", ["3"]);
+  const must = <X>(x: X | null): X => {
+    if (x === null) throw new Error("expected a value");
+    return x;
+  };
+  const contents = (s: Store, slot: number) => {
+    const d = getPlan(s, T, slot);
+    return { name: d.name, courseIds: d.courseIds };
+  };
+
+  it("lists slot 1 and every slot with a plan, in slot order", () => {
+    expect(slotsOf(emptyStore(), T)).toEqual([1]);
+    expect(slotsOf(withThree(), T)).toEqual([1, 2, 3]);
+  });
+
+  it("orders the bar by position before slot", () => {
+    const s = withThree();
+    const moved = {
+      ...s,
+      plans: {
+        ...s.plans,
+        [planKey(T, 3)]: { ...getPlan(s, T, 3), position: 1 },
+        [planKey(T, 1)]: { ...getPlan(s, T, 1), position: 2 },
+      },
+    };
+    expect(slotsOf(moved, T)).toEqual([3, 1, 2]);
+  });
+
+  it("adds a plan in the lowest free slot at the end, named for the first unused Plan N", () => {
+    const one = saved(emptyStore(), 1, "Autumn", ["1"]);
+    const added = must(addPlan(one, T));
+    expect(added.slot).toBe(2);
+    expect(getPlan(added.store, T, 2)).toMatchObject({ name: "Plan 1", position: 2 });
+    expect(contents(added.store, 1)).toEqual({ name: "Autumn", courseIds: ["1"] });
+  });
+
+  it("refuses a fourth plan", () => {
+    expect(addPlan(withThree(), T)).toBeNull();
+  });
+
+  it("clearing a plan in slot 2 keeps it as an empty plan", () => {
+    const cleared = edit(saved(emptyStore(), 2, "", ["5"]), T, 2, { courseIds: [] });
+    expect(getPlan(cleared, T, 2)).toMatchObject({ name: "Plan 2", courseIds: [], dirty: true });
+  });
+
+  it("deletes a middle plan without touching the others' contents", () => {
+    const before = withThree();
+    const s = removePlan(before, T, 2);
+    expect(contents(s, 1)).toEqual(contents(before, 1));
+    expect(contents(s, 3)).toEqual(contents(before, 3));
+    expect(contents(s, 2)).toEqual({ name: "", courseIds: [] });
+    expect(getPlan(s, T, 3)).toMatchObject({ position: 2, dirty: true });
+    expect(getPlan(s, T, 2)).not.toHaveProperty("position");
+    expect(slotsOf(s, T)).toEqual([1, 3]);
+  });
+
+  it("deletes the first plan and closes up the bar", () => {
+    const s = removePlan(withThree(), T, 1);
+    expect(slotsOf(s, T)).toEqual([2, 3]);
+    expect(getPlan(s, T, 2)).toMatchObject({ name: "Spring", position: 1 });
+    expect(getPlan(s, T, 3)).toMatchObject({ name: "Winter", position: 2 });
+    expect(contents(s, 1)).toEqual({ name: "", courseIds: [] });
+  });
+
+  it("leaves the only plan alone", () => {
+    const one = saved(emptyStore(), 1, "Autumn", ["1"]);
+    expect(removePlan(one, T, 1)).toBe(one);
+  });
+
+  it("adds a plan after deleting plan 1", () => {
+    const added = must(addPlan(removePlan(withThree(), T, 1), T));
+    expect(added.slot).toBe(1);
+    expect(getPlan(added.store, T, 1)).toMatchObject({ name: "Plan 1", position: 3 });
+    expect(slotsOf(added.store, T)).toEqual([2, 3, 1]);
+  });
+
+  it("moves a plan both ways without changing any name or courses, and does nothing at the ends", () => {
+    const before = withThree();
+    const s = movePlan(before, T, 1, 1);
+    expect(slotsOf(s, T)).toEqual([2, 1, 3]);
+    expect(contents(s, 1)).toEqual(contents(before, 1));
+    expect(contents(s, 2)).toEqual(contents(before, 2));
+    expect(contents(s, 3)).toEqual(contents(before, 3));
+    expect(getPlan(s, T, 3).position ?? 3).toBe(3);
+    expect(movePlan(before, T, 3, 1)).toBe(before);
+    expect(movePlan(before, T, 1, -1)).toBe(before);
+  });
+
+  it("keeps both plans when an empty new plan is moved", () => {
+    const added = must(addPlan(saved(emptyStore(), 1, "Autumn", ["1"]), T)).store;
+    const s = movePlan(added, T, 2, -1);
+    expect(slotsOf(s, T)).toEqual([2, 1]);
+    expect(contents(s, 1)).toEqual({ name: "Autumn", courseIds: ["1"] });
+  });
+
+  it("does not mark slots that keep their place as changed", () => {
+    const s = movePlan(withThree(), T, 2, -1);
+    expect(getPlan(s, T, 3).dirty).toBe(false);
+  });
+
+  it("a position-only difference from the server is not a conflict", () => {
+    const s = movePlan(saved(saved(emptyStore(), 1, "A", ["1"]), 2, "B", ["2"]), T, 2, -1);
+    const local = {
+      ...s,
+      plans: { ...s.plans, [planKey(T, 1)]: { ...getPlan(s, T, 1), dirty: false } },
+    };
+    const r = reconcile(local, [server(1, { name: "A", courseIds: ["1"], position: 2 })]);
+    expect(r.conflicts).toEqual([]);
+    expect(getPlan(r.store, T, 1).position).toBe(2);
+  });
+
+  it("uploads a dirty local order without asking when only the position differs", () => {
+    const s = movePlan(saved(saved(emptyStore(), 1, "A", ["1"]), 2, "B", ["2"]), T, 2, -1);
+    const r = reconcile(s, [server(1, { name: "A", courseIds: ["1"], position: 1 })]);
+    expect(r.conflicts).toEqual([]);
+    expect(r.upload).toContainEqual({ term: T, slot: 1 });
+  });
+
+  it("markSaved keeps the plan dirty when only its position changed during the save", () => {
+    const s = movePlan(saved(saved(emptyStore(), 1, "A", ["1"]), 2, "B", ["2"]), T, 2, -1);
+    const sent = getPlan(s, T, 1);
+    const later = movePlan(s, T, 1, -1);
+    const out = markSaved(
+      later,
+      T,
+      1,
+      server(1, { name: "A", courseIds: ["1"], position: 2 }),
+      sent,
+    );
+    expect(getPlan(out, T, 1).dirty).toBe(true);
+  });
+});
+
+describe("an order change made on a device that is behind", () => {
+  const at = "2026-04-02T00:00:00.000Z";
+  const later = "2026-04-03T00:00:00.000Z";
+  const clean = (name: string, id: string): Draft => ({
+    name,
+    courseIds: [id],
+    savedAt: at,
+    dirty: false,
+  });
+  const moved = movePlan(
+    { ...emptyStore(), plans: { "2026A/1": clean("a", "1"), "2026A/2": clean("b", "2") } },
+    "2026A",
+    2,
+    -1,
+  );
+
+  it("does not bring back a plan that another device deleted", () => {
+    const r = reconcile(moved, [server(1, { name: "a", courseIds: ["1"], updatedAt: at })]);
+    expect(r.store.plans["2026A/2"]).toBeUndefined();
+    expect(r.upload).toEqual([{ term: "2026A", slot: 1 }]);
+  });
+
+  it("takes the courses another device added, without asking, and keeps the new order", () => {
+    const r = reconcile(moved, [server(2, { name: "b", courseIds: ["2", "9"], updatedAt: later })]);
+    expect(r.conflicts).toEqual([]);
+    expect(getPlan(r.store, "2026A", 2)).toMatchObject({ courseIds: ["2", "9"], position: 1 });
+    expect(r.upload).toContainEqual({ term: "2026A", slot: 2 });
+  });
+
+  it("still keeps an offline course change of a plan deleted elsewhere", () => {
+    const s = edit(moved, "2026A", 2, { courseIds: ["2", "7"] });
+    expect(reconcile(s, []).upload).toContainEqual({ term: "2026A", slot: 2 });
+  });
+});
+
+describe("an untouched new plan against a saved one", () => {
+  it("gives way to the saved plan without asking", () => {
+    const made = addPlan(emptyStore(), "2026A");
+    const r = reconcile(
+      (made as { store: typeof emptyStore extends () => infer S ? S : never }).store,
+      [server(1, { name: "n1", courseIds: ["1"] })],
+    );
+    expect(r.conflicts).toEqual([]);
+    expect(getPlan(r.store, "2026A", 1).name).toBe("n1");
   });
 });
