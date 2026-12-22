@@ -423,7 +423,17 @@ test.describe("timetable page: drag and drop", () => {
     await page.mouse.down();
     const grid = (await page.locator("#tt-gridwrap").boundingBox()) as { x: number; y: number };
     await page.mouse.move(grid.x + 200, grid.y + 200, { steps: 8 });
-    await expect(page.locator(".tt-ghost-bad").first()).toHaveText("Clash");
+    await expect(page.locator(".tt-ghost-bad").first()).toHaveText("");
+    await expect(page.locator(".tt-pop")).toContainText(a.code);
+    await expect(page.locator("#tt-gridwrap")).toHaveClass(/tt-clashing/);
+    await expect
+      .poll(() =>
+        page
+          .locator(".tt-block")
+          .first()
+          .evaluate((el) => Number(getComputedStyle(el).opacity)),
+      )
+      .toBeLessThan(0.6);
     await page.mouse.up();
     await expect(page.locator("#tt-toast")).toContainText(`Clashes with ${a.code}`);
     await expect(page.locator("#tt-summary")).toContainText("1 course");
@@ -1282,19 +1292,111 @@ test.describe("timetable page: time markers (#135)", () => {
     await expect(first).toContainText("8:45");
     await expect(first).toContainText("10:00");
     const block = page.locator(`[data-block="${one.id}"]`).first();
-    await expect(block).toHaveAttribute("data-start", "13:20");
-    await expect(block).toHaveAttribute("data-end", "15:15");
     await expect(block).toHaveAttribute("title", "13:20 to 15:15");
     await expect(block).toHaveAttribute(
       "aria-label",
-      new RegExp(`^13:20 ${one.code} Super 15:15 `),
+      new RegExp(`^${one.code} Super 13:20 to 15:15 `),
     );
-    const shown = await block.evaluate((e) => [
-      getComputedStyle(e, "::before").content,
-      getComputedStyle(e, "::after").content,
-    ]);
-    expect(shown).toEqual(['"13:20"', '"15:15"']);
+    // Dashed lines across the whole table mark the super times; each carries its own time.
+    await expect(page.locator(".tt-superline")).toHaveText(["13:20", "15:15"]);
+    const line = await page
+      .locator(".tt-superline")
+      .first()
+      .evaluate((e) => ({
+        style: getComputedStyle(e).borderTopStyle,
+        left: e.getBoundingClientRect().left,
+        right: e.getBoundingClientRect().right,
+        monday: (document.querySelector(".tt-day") as HTMLElement).getBoundingClientRect().left,
+        end: (document.querySelector(".tt-grid") as HTMLElement).getBoundingClientRect().right,
+      }));
+    expect(line.style).toBe("dashed");
+    expect(Math.abs(line.left - line.monday)).toBeLessThanOrEqual(2);
+    expect(line.right).toBeGreaterThanOrEqual(line.end - 1);
     await block.click();
     await expect(page.locator("#tt-detail-body")).toContainText("13:20 to 15:15");
   });
+});
+
+test.describe("timetable page: grid design", () => {
+  test("courses differ in colour and headers are bold", async ({ page }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a, free } = await pickPair(page);
+    await add(page, a);
+    await add(page, free);
+    await showPlan(page, info);
+    const colour = (id: string) =>
+      page
+        .locator(`[data-block="${id}"]`)
+        .first()
+        .evaluate((e) => getComputedStyle(e).backgroundImage);
+    // The grid can be redrawn while we read, so poll.
+    await expect.poll(() => colour(a.id)).toContain("gradient");
+    await expect.poll(async () => (await colour(a.id)) === (await colour(free.id))).toBe(false);
+    for (const sel of [".tt-day", ".tt-period b"]) {
+      const weight = await page
+        .locator(sel)
+        .first()
+        .evaluate((e) => Number(getComputedStyle(e).fontWeight));
+      expect(weight).toBeGreaterThanOrEqual(800);
+    }
+    // Without a super class there are no dashed lines.
+    if (![a, free].some((c) => c.slots.some((x) => x.startsWith("*"))))
+      await expect(page.locator(".tt-superline")).toHaveCount(0);
+  });
+
+  test("a refused drop or tap on a clash shows the small pop-up, not a big message", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "laptop", "list and grid are side by side on laptop");
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a, clash } = await pickPair(page);
+    await add(page, a);
+    await page.getByLabel("Search courses").fill((clash as Course).code);
+    const card = page.locator(`li[data-id="${(clash as Course).id}"]`);
+    await card.dragTo(page.locator("#tt-gridwrap"));
+    await expect(page.locator(".tt-pop")).toContainText(a.code);
+    await expect(page.locator("#tt-toast")).toHaveClass(/sr-only/);
+    await expect(page.locator(".tt-pop")).toHaveCount(0); // gone by itself
+  });
+
+  test("super times sit outside the table, and a time on a row line gets no extra line", async ({
+    page,
+  }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const late = (await catalog(page)).find((c) => c.slots.some((s) => s === "*5/M")) as Course;
+    test.skip(!late, "this catalog has no Monday super period 5");
+    await add(page, late);
+    await showPlan(page, info);
+    // 15:25 is already the line between periods 4 and 5.
+    await expect(page.locator(".tt-superline")).toHaveText(["17:20"]);
+    await expect(page.locator(".tt-grid thead tr > *")).toHaveCount(6);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const box = (sel: string) =>
+            (document.querySelector(sel) as HTMLElement).getBoundingClientRect();
+          return box(".tt-superline span").left - box(".tt-grid").right;
+        }),
+      )
+      .toBeGreaterThanOrEqual(-1);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+});
+
+test("on a phone the page footer reaches the tab bar with no stray strip", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "phone", "the tab bar shows on phones");
+  await page.goto("/");
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const gap = await page.evaluate(
+    () =>
+      document.documentElement.scrollHeight -
+      ((document.querySelector("footer") as HTMLElement).getBoundingClientRect().bottom +
+        window.scrollY),
+  );
+  expect(gap).toBeLessThanOrEqual(1);
 });

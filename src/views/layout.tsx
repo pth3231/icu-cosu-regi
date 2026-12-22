@@ -53,7 +53,7 @@ export const Layout = ({
         </head>
         <body
           class={`flex flex-col bg-paper text-ink antialiased ${
-            fixed ? "h-dvh overflow-hidden pb-[4.5rem]" : "min-h-screen pb-24 md:pb-0"
+            fixed ? "h-dvh overflow-hidden pb-[4.5rem]" : "min-h-screen"
           } ${fixed ? "md:pb-0" : ""}`}
         >
           <header class="sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur">
@@ -119,7 +119,7 @@ export const Layout = ({
             {children}
           </main>
           {!fixed && (
-            <footer class="site-footer mt-8">
+            <footer class="site-footer mt-8 pb-[5.5rem] md:pb-0">
               <div class="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-5 text-sm text-ink-soft md:px-6">
                 <span>ICU Course Registration</span>
                 <a class="underline underline-offset-4" href="/privacy">

@@ -510,6 +510,15 @@
     }
   }
   @media (max-width: 1023px) {
+    .tt-gridinner {
+      --tt-side: 2.6rem;
+      --tt-mark: 2rem;
+    }
+    .tt-gridwrap:has(.tt-marked) {
+      margin-right: -0.75rem;
+    }
+  }
+  @media (max-width: 1023px) {
     #timetable[data-view="courses"] #tt-plans {
       display: none;
     }
@@ -591,13 +600,12 @@
     min-height: 0;
     overflow-x: hidden;
     overflow-y: auto;
-    border-radius: 1rem;
-    background: var(--color-surface);
-    box-shadow:
-      inset 0 0 0 1px var(--color-line),
-      var(--shadow-card);
+    padding: 1px 1px 5px; /* room for the sheet's edge and shadow */
   }
+  /* The two side columns. Blocks and lines are placed from these, so nothing can drift. */
   .tt-gridinner {
+    --tt-side: 2.9rem;
+    --tt-mark: 2.4rem;
     position: relative;
   }
   .tt-grid {
@@ -618,17 +626,18 @@
   }
   .tt-grid thead th {
     border-top: 0;
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    color: var(--color-ink-soft);
+    background: var(--color-sunken);
+    font-size: 0.8125rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: var(--color-ink);
   }
   .tt-grid tbody tr:last-child > * {
     border-bottom: 0;
   }
   .tt-corner,
   .tt-period {
-    width: 2.9rem;
+    width: var(--tt-side);
   }
   .tt-time {
     display: block;
@@ -637,25 +646,28 @@
     line-height: 1.15;
     font-variant-numeric: tabular-nums;
   }
-  /* A super period does not follow the rows: mark where it starts and ends. */
-  .tt-block-super::before,
-  .tt-block-super::after {
+  /* A super period does not follow the rows: dashed lines mark its start and end. */
+  /* From the first day column on, so a line never runs through the period labels. */
+  .tt-superline {
     position: absolute;
-    inset-inline: 0;
-    background: var(--color-ink);
+    left: var(--tt-side);
+    right: 0;
+    border-top: 1.5px dashed color-mix(in srgb, var(--color-line) 70%, var(--color-ink-soft));
+    pointer-events: none;
+  }
+  .tt-superline span {
+    position: absolute;
+    right: 0;
+    width: var(--tt-mark);
+    text-align: center;
     font-size: 0.625rem;
     font-weight: 700;
-    line-height: 0.85rem;
-    color: var(--color-surface);
+    line-height: 0.8rem;
     font-variant-numeric: tabular-nums;
   }
-  .tt-block-super::before {
-    content: attr(data-start);
-    top: 0;
-  }
-  .tt-block-super::after {
-    content: attr(data-end);
-    bottom: 0;
+  /* A start sits under its line and an end above it, so 15:15 and 15:25 never collide. */
+  .tt-superline[data-edge="end"] span {
+    bottom: 1.5px;
   }
   .tt-period {
     font-size: 0.7rem;
@@ -663,6 +675,16 @@
     color: var(--color-ink-soft);
     text-align: center;
     vertical-align: middle;
+  }
+  .tt-period b {
+    display: block;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--color-ink);
+  }
+  tbody .tt-period,
+  .tt-corner {
+    background: color-mix(in srgb, var(--color-sunken) 60%, var(--color-surface));
   }
   .tt-lunch {
     background: repeating-linear-gradient(
@@ -688,10 +710,25 @@
   }
   .tt-blocks {
     position: absolute;
-    left: 2.9rem;
+    left: var(--tt-side);
     right: 0;
     bottom: 0;
     pointer-events: none;
+  }
+  /* Super times sit beside the table, not in a column of it. */
+  .tt-gridinner.tt-marked {
+    padding-right: var(--tt-mark);
+  }
+  .tt-marked .tt-blocks {
+    right: var(--tt-mark);
+  }
+  .tt-sheet {
+    overflow: hidden;
+    border-radius: 1rem;
+    background: var(--color-surface);
+    box-shadow:
+      0 0 0 1px var(--color-line),
+      var(--shadow-card);
   }
   .tt-block {
     position: absolute;
@@ -719,6 +756,48 @@
     transform: translateY(-1px);
     filter: drop-shadow(0 5px 6px rgb(43 29 18 / 0.18));
   }
+  .tt-blocks .tt-block {
+    background-image: linear-gradient(
+      150deg,
+      oklch(calc(var(--light) + 0.05) calc(var(--chroma) * 0.7) var(--hue)),
+      oklch(var(--light) var(--chroma) var(--hue)) 55%,
+      oklch(calc(var(--light) - 0.07) calc(var(--chroma) * 1.2) var(--hue))
+    );
+    background-size: 160% 160%;
+    background-clip: padding-box;
+    transition:
+      transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      filter 0.2s,
+      opacity 0.2s,
+      background-position 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .tt-blocks .tt-block:hover {
+    background-position: 100% 100%;
+  }
+  .tt-clashing .tt-blocks .tt-block {
+    opacity: 0.3;
+  }
+  .tt-pop {
+    position: absolute;
+    z-index: 4;
+    width: max-content;
+    max-width: 11rem;
+    transform: translate(-50%, calc(-100% - 6px));
+    border-radius: 0.6rem;
+    background: var(--color-danger);
+    padding: 0.3rem 0.6rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--color-surface);
+    box-shadow: 0 8px 18px -8px rgb(43 29 18 / 0.5);
+    animation: fade 0.18s ease-out both;
+  }
+  .tt-pop[data-edge="start"] {
+    transform: translate(-30%, calc(-100% - 6px));
+  }
+  .tt-pop[data-edge="end"] {
+    transform: translate(-70%, calc(-100% - 6px));
+  }
   .tt-block.tt-out,
   .tt-toast.tt-out {
     animation: out 0.19s ease-in both;
@@ -730,14 +809,46 @@
   .tt-gridinner.tt-swap {
     animation: fade 0.28s ease-out both;
   }
-  .tt-block-E {
-    background-color: #f6d98f;
+  /* One colour per course (see courseColours), with a soft diagonal shade. */
+  .tt-c0 {
+    --hue: 88;
+    --chroma: 0.1;
+    --light: 0.89;
   }
-  .tt-block-J {
-    background-color: #bfd9c6;
+  .tt-c1 {
+    --hue: 160;
+    --chroma: 0.07;
+    --light: 0.87;
   }
-  .tt-block-O {
-    background-color: #d9c9e4;
+  .tt-c2 {
+    --hue: 300;
+    --chroma: 0.07;
+    --light: 0.86;
+  }
+  .tt-c3 {
+    --hue: 235;
+    --chroma: 0.06;
+    --light: 0.87;
+  }
+  .tt-c4 {
+    --hue: 25;
+    --chroma: 0.08;
+    --light: 0.85;
+  }
+  .tt-c5 {
+    --hue: 120;
+    --chroma: 0.09;
+    --light: 0.89;
+  }
+  .tt-c6 {
+    --hue: 350;
+    --chroma: 0.07;
+    --light: 0.87;
+  }
+  .tt-c7 {
+    --hue: 55;
+    --chroma: 0.1;
+    --light: 0.85;
   }
   .tt-block-tag {
     border-radius: 999px;
@@ -778,11 +889,12 @@
     color: var(--color-ok);
   }
   .tt-ghost-bad {
-    border: 2px solid var(--color-danger);
+    z-index: 3;
+    border: 2px dashed var(--color-danger);
     background: rgb(163 38 31 / 0.14);
     color: var(--color-danger);
   }
-  .tt-gridwrap.tt-over {
+  .tt-gridwrap.tt-over .tt-sheet {
     box-shadow:
       inset 0 0 0 3px var(--color-amber-deep),
       var(--shadow-card);
