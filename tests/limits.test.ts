@@ -1,6 +1,6 @@
 // What the app may cost. Lower a limit when a change makes something cheaper; raising one needs a reason.
 // `npm run measure` prints the current numbers.
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -43,7 +43,7 @@ const ROWS: Record<string, [number, number]> = {
 };
 
 // Gzip bytes a page loads, with up to 0.1 KB to spare: compressed sizes differ a little between computers.
-const STYLE = 9_100;
+const STYLE = 8_750;
 const SCRIPT: Record<string, number> = { "/timetable": 20_150 }; // no script on any other page
 
 let actions: Record<string, Use>;
@@ -73,6 +73,13 @@ describe("page size", () => {
     // Otherwise a page would pass every limit with 0 bytes.
     expect(weigh(pages["/timetable"] ?? "", dir).script).toBeGreaterThan(1000);
     expect(weigh(pages["/timetable"] ?? "", dir).style).toBeGreaterThan(1000);
+  });
+
+  it("takes styles from the app source only", () => {
+    // This file names a class the app does not use. Text outside src must not change the stylesheet.
+    const css = readFileSync(join(dir, "app.css"), "utf8");
+    expect(css).not.toContain("mt-\\[1234px\\]"); // mt-[1234px]
+    expect(css).toContain(".text-ink-soft");
   });
 
   it("stays within the limits", () => {
