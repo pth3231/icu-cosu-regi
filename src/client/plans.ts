@@ -23,6 +23,8 @@ import {
 import { jstDate } from "../timetable/terms";
 
 const GUEST_KEY = "icu:timetable:v1";
+/** Where this browser keeps the plans of one account. */
+export const accountKey = (userId: string) => `${GUEST_KEY}:u${userId}`;
 const AUTOSAVE_MS = 1000;
 
 let store: Store = emptyStore();
@@ -103,7 +105,7 @@ function forgetAccounts() {
   const kept = browserUser(); // its session ended with no sign-out: another tab may still show it
   let waits = false;
   for (const k of Object.keys(localStorage)) {
-    const [, kind, id] = /^icu:(timetable|seen):v1:u(\d+)$/.exec(k) ?? [];
+    const [, kind, id] = /^icu:(timetable|seen|graduation):v1:u(\d+)$/.exec(k) ?? [];
     if (!id) continue;
     const copy = kind === "timetable" ? unsavedOnly(parseStore(localStorage.getItem(k))) : null;
     if (copy && pending(copy).length > 0) waits = true;
@@ -138,7 +140,7 @@ export function init(opts: {
   onData = opts.onData;
   ask = opts.ask;
   const userId = document.getElementById("timetable")?.dataset.user;
-  key = signedIn && userId ? `${GUEST_KEY}:u${userId}` : GUEST_KEY;
+  key = signedIn && userId ? accountKey(userId) : GUEST_KEY;
   who = signedIn && userId ? { "x-plan-user": userId } : {};
   mine = signedIn ? userId : undefined;
   // A page from the browser's cache may be older than the last sign-out. One reload settles it.

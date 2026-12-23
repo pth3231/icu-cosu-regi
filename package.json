@@ -6,7 +6,7 @@
     "dev": "npm run build && wrangler d1 migrations apply DB --local && wrangler dev",
     "build": "npm run build:css && npm run build:js",
     "build:css": "tailwindcss -i src/client/styles.css -o public/app.css --minify",
-    "build:js": "esbuild src/client/timetable.ts --bundle --minify --outfile=public/timetable.js",
+    "build:js": "esbuild src/client/timetable.ts src/client/graduation.ts --bundle --minify --outdir=public/",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:preview": "wrangler d1 migrations apply DB --remote --config wrangler.preview.jsonc",
     "lint": "biome check --error-on-warnings .",

@@ -29,6 +29,9 @@ privacy.get("/", (c) =>
           We do not store your name, your photo, Google tokens or your IP address. Sign-in asks
           Google only for your email.
         </p>
+        <p class="mt-2 leading-relaxed">
+          Your choices on the graduation check stay in your browser. We never receive them.
+        </p>
         <h2 class="mt-8 text-lg font-semibold">Ratings are anonymous</h2>
         <p class="mt-2 leading-relaxed">
           Nobody sees who wrote a rating except the site admin, who can see it to deal with abuse.
@@ -45,11 +48,12 @@ privacy.get("/", (c) =>
           every device.
         </p>
         <p class="mt-2 leading-relaxed">
-          Your timetable is also kept in the browser. After you press Sign out in this browser, that
-          copy goes the next time the timetable is opened here with nobody signed in. On your other
-          devices the copy can stay for up to 30 days after you signed in there, and then goes in
-          the same way. Changes not yet saved to your account and your list of terms stay, so that
-          you do not lose them. On a shared computer, clear the site data to remove everything.
+          Your timetable is also kept in the browser, and so are your choices on the graduation
+          check. After you press Sign out in this browser, those copies go the next time the
+          timetable is opened here with nobody signed in. On your other devices they can stay for up
+          to 30 days after you signed in there, and then go in the same way. Changes not yet saved
+          to your account and your list of terms stay, so that you do not lose them. On a shared
+          computer, clear the site data to remove everything.
         </p>
         <h2 class="mt-8 text-lg font-semibold">No advertising, no selling</h2>
         <p class="mt-2 leading-relaxed">

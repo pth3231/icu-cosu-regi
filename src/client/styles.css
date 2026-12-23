@@ -1,5 +1,7 @@
 /* Only src/ names classes. Without this, words in docs, tests and the catalog add rules too. */
 @import "tailwindcss" source("../");
+/* Both are words in the code, never class names, and each adds a long rule. */
+@source not inline("{filter,transform}");
 
 /* Warm paper and cocoa, from the ICUrriculum screenshots, with a deeper amber for contrast. */
 @theme {
@@ -248,7 +250,8 @@
     gap: 0.75rem;
     padding-block: 1rem;
   }
-  .record-row + .record-row {
+  .record-row + .record-row,
+  .grad-line + .grad-line {
     border-top: 1px solid var(--color-line);
   }
   .record-row > * {
@@ -321,6 +324,21 @@
     .record-head > :is(:nth-child(4), :nth-child(6)) {
       text-align: center;
     }
+  }
+}
+
+/* Graduation check. One disclosure per line. */
+@layer components {
+  .grad-name::before {
+    content: "+" / "";
+    display: inline-block;
+    width: 1.1rem;
+  }
+  [open] > summary .grad-name::before {
+    content: "\2212" / "";
+  }
+  .grad-line ::-webkit-details-marker {
+    display: none;
   }
 }
 

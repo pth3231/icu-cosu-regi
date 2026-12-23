@@ -46,6 +46,7 @@ const ROWS: Record<string, [number, number]> = {
   "open /account": [1, 0],
   "open /records": [36, 0],
   "open /records/2025A": [2, 0],
+  "open /graduation": [4, 0],
   "open /professor": [2, 0],
   "open /privacy": [0, 0],
   "open /admin/requests": [17, 0],
@@ -54,7 +55,7 @@ const ROWS: Record<string, [number, number]> = {
 
 // Gzip bytes a page loads, with up to 0.1 KB to spare: compressed sizes differ a little between computers.
 const STYLE = 8_750;
-const SCRIPT: Record<string, number> = { "/timetable": 20_750 }; // no script on any other page
+const SCRIPT: Record<string, number> = { "/timetable": 20_750, "/graduation": 5_300 }; // no script on any other page
 
 let actions: Record<string, Use>;
 let pages: Record<string, string>;

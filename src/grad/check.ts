@@ -68,6 +68,12 @@ export function parseProfile(text: string | null): Partial<Profile> {
   return out;
 }
 
+/** Codes that count more than once, in code order. The thesis runs over several terms, so it is left out. */
+export function repeatedCodes(passed: Completed[], thesis: string[]): string[] {
+  const codes = passed.filter((c) => c.counted && !thesis.includes(c.code)).map((c) => c.code);
+  return [...new Set(codes.filter((code, i) => codes.indexOf(code) !== i))].sort();
+}
+
 export function check(passed: Completed[], rules: Rules, profile: Profile): Report {
   const counted = passed.filter((c) => c.counted);
   const parts = rules.patterns[profile.pattern];

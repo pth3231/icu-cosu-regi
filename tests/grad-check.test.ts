@@ -6,6 +6,7 @@ import {
   type Profile,
   parseProfile,
   type Report,
+  repeatedCodes,
 } from "../src/grad/check";
 import type { Pattern, Rules } from "../src/grad/rules";
 
@@ -600,5 +601,32 @@ describe("parseProfile", () => {
     '{"majors":["bio",5]}',
   ])("gives {} for %j", (text) => {
     expect(parseProfile(text)).toEqual({});
+  });
+});
+
+describe("repeatedCodes", () => {
+  const c = (code: string, term: string, counted = true): Completed => ({
+    code,
+    title: code,
+    term,
+    credits: 3,
+    counted,
+  });
+
+  it("names a code that counts more than once, except the thesis", () => {
+    const passed = [
+      c("STH391", "2025S"),
+      c("BIO101", "2025S"),
+      c("STH391", "2025A"),
+      c("BIO101", "2025A"),
+      c("BIO101", "2025W"),
+      c("CHM101", "2025W"),
+    ];
+    expect(repeatedCodes(passed, ["STH391"])).toEqual(["BIO101"]);
+    expect(repeatedCodes(passed, [])).toEqual(["BIO101", "STH391"]);
+  });
+
+  it("is silent once only one of the passes counts", () => {
+    expect(repeatedCodes([c("ELA030", "2025S", false), c("ELA030", "2025A")], [])).toEqual([]);
   });
 });

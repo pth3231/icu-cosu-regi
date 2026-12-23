@@ -1,3 +1,5 @@
+import type { Completed } from "../src/grad/check";
+import type { Rules } from "../src/grad/rules";
 import { type Browser, expect, type Page, test } from "./test";
 
 const run = Math.random().toString(36).slice(2, 8);
@@ -265,6 +267,303 @@ test.describe("leaving an account", () => {
     await page.goForward().catch(() => undefined);
     await expect(page).not.toHaveURL("/timetable");
     await expect(page.getByText(email)).toHaveCount(0);
+  });
+});
+
+test.describe("graduation check", () => {
+  type Data = {
+    rules: { entryYear: number; body: string; sourceUrl: string }[];
+    passed: Completed[];
+  };
+  const DATA = /(<script type="application\/json" id="grad-data">)(.*?)(<\/script>)/s;
+  const line = (page: Page, name: string) =>
+    page.getByRole("listitem").filter({ has: page.locator("summary", { hasText: name }) });
+
+  /** Signs in, saves the courses in the 2025 Spring record, and returns the user's id. */
+  async function student(page: Page, name: string, courses: [string, string, string, string?][]) {
+    await devLogin(page, `${name}@icu.ac.jp`, "student");
+    await page.goto("/graduation");
+    const user = (await page.locator("#graduation").getAttribute("data-user")) ?? "";
+    if (courses.length > 0) {
+      const rows = courses.map(([code, title, credits, counted = "on"], i) => [
+        [`code.${i}`, code],
+        [`title.${i}`, title],
+        [`credits.${i}`, credits],
+        [`result.${i}`, "passed"],
+        ...(counted ? [[`counted.${i}`, counted]] : []),
+      ]);
+      const res = await page.request.post("/records/2025S", {
+        headers: { origin: new URL(page.url()).origin },
+        form: Object.fromEntries([
+          ["user", user],
+          ["base", ""],
+          ["intent", "save"],
+          ...rows.flat(),
+        ]),
+      });
+      expect(res.status()).toBe(200);
+    }
+    return user;
+  }
+
+  /** Changes what the next pages carry. The database is shared with tests running at the same time. */
+  const serve = (page: Page, edit: (data: Data) => void) =>
+    page.route("**/graduation", async (route) => {
+      const res = await route.fetch();
+      const body = (await res.text()).replace(DATA, (_, open, json, close) => {
+        const data = JSON.parse(json) as Data;
+        edit(data);
+        return open + JSON.stringify(data).replaceAll("<", "\\u003c") + close;
+      });
+      await route.fulfill({ response: res, body });
+    });
+  const editRules = (data: Data, edit: (rules: Rules) => unknown) => {
+    for (const row of data.rules) {
+      const rules = JSON.parse(row.body) as Rules;
+      edit(rules);
+      row.body = JSON.stringify(rules);
+    }
+  };
+
+  async function expectGoodLayout(page: Page) {
+    const found = await page.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      small: [...document.querySelectorAll("main :is(a, input, select, summary)")]
+        .map((el) => (el.matches("[type=radio]") ? (el.closest("label") ?? el) : el))
+        .filter((el) => {
+          const { width, height } = el.getBoundingClientRect();
+          return width > 0 && (height < 43.5 || width < 43.5);
+        })
+        .map((el) => el.textContent),
+    }));
+    expect(found).toEqual({ overflow: 0, small: [] });
+  }
+
+  test("choices give a result without a request and survive a reload", async ({ page }, info) => {
+    const messages: string[] = [];
+    page.on("console", (m) => messages.push(m.text()));
+    page.on("pageerror", (e) => messages.push(e.message));
+    await student(page, `g1-${run}-${info.project.name}`, [
+      ["GEX001", "Introduction to Christianity", "3"],
+      ["HPE101", "Sample sport", "2"],
+      ["ELA030", "A long course over several terms", "9", ""],
+    ]);
+    await page.goto("/");
+    await page.getByRole("link", { name: /^Graduation check/ }).click();
+    const status = page.locator("#grad-status");
+    await expect(page.getByText("Not an official check. Confirm with ICU")).toBeVisible();
+    await expect(status).toHaveText("Choose your entry year.");
+    await expect(page.getByLabel("Language program")).toBeHidden();
+    await page.waitForLoadState("networkidle");
+
+    const requests: string[] = [];
+    page.on("request", (r) => requests.push(r.url()));
+    await page.getByLabel("Entry year").selectOption("2025");
+    await expect(status).toContainText("Not checked until you choose: language program, major.");
+    await page.getByLabel("Language program").selectOption("English for Liberal Arts, Stream 3");
+    // The keyboard alone changes the radios.
+    await page.getByRole("radio", { name: "One major" }).focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("radio", { name: "Major and minor" })).toBeChecked();
+    await page.getByRole("combobox", { name: "Major", exact: true }).selectOption("Biology");
+    await page
+      .getByRole("combobox", { name: "Minor", exact: true })
+      .selectOption("Media, Communication, and Culture");
+
+    const check = async () => {
+      await expect(status).toContainText("5 of 130 credits");
+      await expect(line(page, "Total")).toContainText("125 more");
+      await expect(line(page, "Health and Physical Education")).toContainText("2 of 2 creditsMet");
+      await expect(line(page, "General Education")).toContainText("3 of 18 credits15 more");
+      await expect(line(page, "Area, Biology")).toContainText("0 of 21 creditsNot checked");
+      await expect(line(page, "Area, Media")).toContainText("0 of 15 creditsNot checked");
+      await expect(page.locator("#grad-notes")).toContainText(
+        "9 credits are marked not counted and are left out. For a course over several terms, tick Counts in total in its last term.",
+      );
+    };
+    await check();
+    await line(page, "General Education").locator("summary").press("Enter");
+    await expect(
+      line(page, "General Education").getByText("Introduction to Christianity"),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: "Source of the 2025 rules" })).toHaveAttribute(
+      "href",
+      /^https:\/\/www\.icu\.ac\.jp\//,
+    );
+    await expectGoodLayout(page);
+    expect(requests).toEqual([]);
+
+    await page.reload();
+    await expect(page.getByLabel("Entry year")).toHaveValue("2025");
+    await expect(page.getByRole("radio", { name: "Major and minor" })).toBeChecked();
+    await expect(page.getByRole("combobox", { name: "Minor", exact: true })).toHaveValue(
+      "media-communication-culture",
+    );
+    await check();
+    await page.getByRole("radio", { name: "Double major" }).check();
+    await expect(page.getByLabel("Second major")).toBeVisible();
+    await expect(line(page, "Area, Media")).toContainText("0 of 30 credits");
+    expect(messages).toEqual([]);
+  });
+
+  test("filled course lists: short lines, repeats and one major twice", async ({ page }, info) => {
+    const title = "</script><b>Cells</b>";
+    await student(page, `g2-${run}-${info.project.name}`, [
+      ["BIO101", title, "2"],
+      ["BIO201", "Area course", "1/3"],
+    ]);
+    await serve(page, (data) => {
+      const again = (code: string) =>
+        data.passed.push({ code, title: "Again", term: "2025A", credits: 3, counted: true });
+      for (const code of ["BIO201", "STH391", "STH391"]) again(code);
+      editRules(data, (rules) => {
+        for (const m of rules.majors) {
+          m.foundation = [m.id === "biology" ? "BIO101" : "CHM101"];
+          m.area = [m.id === "biology" ? "BIO201" : "CHM201"];
+        }
+      });
+    });
+    await page.goto("/graduation");
+    await page.getByLabel("Entry year").selectOption("2025");
+    await page.getByRole("radio", { name: "Double major" }).check();
+    await page.getByLabel("First major").selectOption("Biology");
+    const second = page.getByLabel("Second major");
+    await expect(second.locator("option", { hasText: /^Biology$/ })).toBeDisabled();
+    await second.selectOption("Chemistry");
+
+    await expect(line(page, "Area, Biology")).toContainText("3 1/3 of 21 credits17 2/3 more");
+    await line(page, "Foundation, Biology").locator("summary").click();
+    await expect(line(page, "Foundation, Biology")).toContainText(title);
+    const notes = page.locator("#grad-notes");
+    await expect(notes).toContainText("Passed more than once and counted each time: BIO201.");
+    await expect(notes).not.toContainText("STH391");
+    await expect(page.locator("#grad-status")).toContainText(
+      "Required and not in your passed courses: GEX001.",
+    );
+    await expect(notes).toContainText("because of how your courses were placed");
+    await expectGoodLayout(page);
+
+    // A major picked while the second list is hidden may be the one kept there.
+    await page.getByRole("radio", { name: "One major" }).check();
+    await expect(second).toBeHidden();
+    await page.getByRole("combobox", { name: "Major", exact: true }).selectOption("Chemistry");
+    await page.getByRole("radio", { name: "Double major" }).check();
+    await expect(second).toHaveValue("");
+  });
+
+  test("the entry year follows the timetable, and every empty state speaks", async ({
+    page,
+  }, info) => {
+    const user = await student(page, `g3-${run}-${info.project.name}`, []);
+    const status = page.locator("#grad-status");
+    const enrol = (enrolled: string) =>
+      page.evaluate(
+        ([key, enrolled]) =>
+          localStorage.setItem(
+            key as string,
+            JSON.stringify({
+              v: 1,
+              active: null,
+              plans: {},
+              terms: { added: [], removed: [], enrolled },
+            }),
+          ),
+        [`icu:timetable:v1:u${user}`, enrolled],
+      );
+    await enrol("2025A");
+    await page.reload();
+    await expect(page.getByLabel("Entry year")).toHaveValue("2025");
+    await expect(status).toContainText("0 of 130 credits");
+    await expect(page.locator("#grad-notes")).toContainText("No passed courses in your records");
+    await page.getByLabel("Language program").selectOption("Another stream or level");
+    await expect(status).toContainText(
+      "Credits that depend on the language program are not checked for this choice.",
+    );
+    // Another choice must not freeze a year that was never picked here.
+    await enrol("2024S");
+    await page.reload();
+    await expect(page.getByLabel("Entry year")).toHaveValue("2024");
+    await expect(status).toContainText("No rules for your year yet.");
+    await expect(status.getByRole("link")).toHaveAttribute("href", /\/requirements\/$/);
+    await expect(line(page, "Total")).toBeHidden();
+    await expectGoodLayout(page);
+
+    await serve(page, (data) => {
+      for (const row of data.rules) row.body = "{}";
+    });
+    await page.reload();
+    await page.getByLabel("Entry year").selectOption("2025");
+    await expect(status).toContainText("The rules for 2025 cannot be read");
+    await expect(page.locator("#grad-result")).toBeHidden();
+  });
+
+  test("an empty list of required courses is not checked", async ({ page }, info) => {
+    await student(page, `g4-${run}-${info.project.name}`, []);
+    await serve(page, (data) => editRules(data, (rules) => rules.required.splice(0)));
+    await page.goto("/graduation");
+    await page.getByLabel("Entry year").selectOption("2025");
+    await expect(page.locator("#grad-status")).toContainText("Required courses are not checked.");
+  });
+
+  test("the summary never reads as complete while something is open", async ({ page }, info) => {
+    await student(page, `g7-${run}-${info.project.name}`, []);
+    await serve(page, (data) => {
+      const credits = 200;
+      for (const code of ["HPE101", "STH391", "BIO101"])
+        data.passed.push({ code, title: "Sample", term: "2025A", credits, counted: true });
+      editRules(data, (rules) => {
+        for (const m of rules.majors) m.foundation = ["BIO101"];
+      });
+    });
+    await page.goto("/graduation");
+    await page.getByLabel("Entry year").selectOption("2025");
+    const status = page.getByRole("status");
+    await expect(status).toContainText("3 met, 0 with credits to go, 0 not checked.");
+    await expect(status).toContainText("Not checked until you choose: language program, major.");
+    await expect(status).toContainText("Required and not in your passed courses: GEX001.");
+  });
+
+  test("another account in the same browser starts without these choices", async ({
+    page,
+  }, info) => {
+    const first = await student(page, `g8-${run}-${info.project.name}`, []);
+    await page.getByLabel("Entry year").selectOption("2025");
+    const second = await student(page, `g9-${run}-${info.project.name}`, []);
+    expect(second).not.toBe(first);
+    await expect(page.locator("#grad-status")).toHaveText("Choose your entry year.");
+  });
+
+  test("works when the browser blocks storage", async ({ page }, info) => {
+    const problems: string[] = [];
+    page.on("pageerror", (e) => problems.push(e.message));
+    await student(page, `g5-${run}-${info.project.name}`, []);
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "localStorage", {
+        get: () => {
+          throw new DOMException("blocked", "SecurityError");
+        },
+      });
+    });
+    await page.goto("/graduation");
+    await expect(page.getByText("This browser will not remember your choices.")).toBeVisible();
+    await page.getByLabel("Entry year").selectOption("2025");
+    await expect(page.locator("#grad-status")).toContainText("0 of 130 credits");
+    expect(problems).toEqual([]);
+  });
+
+  test("says what is needed when scripts are off", async ({ browser }, info) => {
+    const context = await browser.newContext({
+      javaScriptEnabled: false,
+      baseURL: info.project.use.baseURL,
+    });
+    const page = await context.newPage();
+    await devLogin(page, `g6-${run}-${info.project.name}@icu.ac.jp`, "student");
+    await page.goto("/graduation");
+    // Text search skips a noscript element.
+    await expect(page.locator("noscript p")).toHaveText("Turn on JavaScript to use this page.");
+    await expect(page.locator("noscript p")).toBeVisible();
+    await expect(page.getByLabel("Entry year")).toBeHidden();
+    await context.close();
   });
 });
 

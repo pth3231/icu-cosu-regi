@@ -260,6 +260,7 @@ export async function measureActions() {
       "/account",
       "/records",
       "/records/2025A",
+      "/graduation",
       "/professor",
       "/privacy",
     ];

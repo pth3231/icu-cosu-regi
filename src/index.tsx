@@ -7,6 +7,7 @@ import type { Env } from "./env";
 import { admin } from "./routes/admin";
 import { auth } from "./routes/auth";
 import { dev } from "./routes/dev";
+import { graduation } from "./routes/graduation";
 import { account, home } from "./routes/home";
 import { plans } from "./routes/plans";
 import { privacy } from "./routes/privacy";
@@ -47,7 +48,8 @@ app.use(
   }),
 );
 // Personal pages and answers are never cached.
-for (const path of ["/account/*", "/admin/*", "/api/*", "/professor/*", "/records/*"]) {
+const personal = ["account", "admin", "api", "graduation", "professor", "records"];
+for (const path of personal.map((p) => `/${p}/*`)) {
   app.use(path, async (c, next) => {
     await next();
     c.header("Cache-Control", "private, no-store");
@@ -59,6 +61,7 @@ app.use(sessionMiddleware);
 app.route("/admin", admin);
 app.route("/auth", auth);
 app.route("/dev", dev);
+app.route("/graduation", graduation);
 app.route("/api/plans", plans);
 app.route("/privacy", privacy);
 app.route("/professor", professor);
