@@ -223,6 +223,20 @@ describe("renderCrossCheck", () => {
     expect(text).toMatch(/and \d+ more/);
     expect(text.length).toBeLessThan(10_000);
   });
+
+  it("keeps all page text inside code spans", () => {
+    const hostile = "X` outside `";
+    const text = renderCrossCheck({
+      entries: 1,
+      checked: 1,
+      agree: 0,
+      notChecked: { [hostile]: 1 },
+      flags: [{ kind: "missing", regNo: hostile, code: hostile }],
+      unlisted: [{ regNo: hostile, code: hostile }],
+    });
+    expect(text.match(/outside/g)).toHaveLength(5);
+    expect(text.replace(/`[^`\n]*`/g, "")).not.toContain("outside");
+  });
 });
 
 describe("in the update report", () => {

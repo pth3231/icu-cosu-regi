@@ -1,11 +1,11 @@
 // Runs the catalog update: sign in, read the course offerings, check, report, and write the files.
 // With --dry-run (or a rejected run) it writes no catalog files. It never prints course data or the login.
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { type Catalog, validateCatalog } from "../../src/timetable/catalog";
-import { readForms } from "./html";
-import { ParseError } from "./parse";
-import { academicYear, buildUpdate } from "./run";
-import { SignInError, signIn } from "./signin";
+import { type Catalog, validateCatalog } from "../../src/timetable/catalog.ts";
+import { readForms } from "./html.ts";
+import { ParseError } from "./parse.ts";
+import { academicYear, buildUpdate } from "./run.ts";
+import { SignInError, signIn } from "./signin.ts";
 
 const SEARCH = "https://campus.icu.ac.jp/icumap/ehb/SearchCO.aspx";
 const CHANGES = "https://campus.icu.ac.jp/icumap/ehb/COChangeHistory.aspx";

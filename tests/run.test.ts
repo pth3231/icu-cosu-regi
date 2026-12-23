@@ -6,6 +6,7 @@ import type { Catalog, Course } from "../src/timetable/catalog";
 import { validateCatalog } from "../src/timetable/catalog";
 
 const html = readFileSync("tests/fixtures/courses-sample.html", "utf8");
+const html2027 = html.replaceAll('_lbl_ay">2026<', '_lbl_ay">2027<');
 const DATE = "2026-12-20";
 const base = () => parseCatalogs(html, "2026-11-01");
 const page = (over: Partial<{ year: number; html: string; optional: boolean }> = {}) => ({
@@ -95,13 +96,13 @@ describe("buildUpdate", () => {
     const past: Catalog[] = base();
     const next: Catalog[] = buildUpdate({
       prev: [],
-      pages: [page({ year: 2027 })],
+      pages: [page({ year: 2027, html: html2027 })],
       date: "2027-04-06",
     }).files.flatMap((f) => (f.path.endsWith("index.json") ? [] : [JSON.parse(f.content)]));
     expect(courses.length).toBeGreaterThan(0);
     const r = buildUpdate({
       prev: [...past, ...next],
-      pages: [page({ year: 2027 })],
+      pages: [page({ year: 2027, html: html2027 })],
       date: "2027-04-06",
     });
     expect(r.verdict).toBe("unchanged");
@@ -123,7 +124,7 @@ describe("buildUpdate", () => {
       ...base(),
       { term: "2027A", season: "Autumn", updated: "2027-10-01", courses: base()[0]?.courses ?? [] },
     ];
-    expect(buildUpdate({ prev, pages: [page()], date: DATE }).verdict).toBe("reject");
+    expect(buildUpdate({ prev, pages: [page()], date: "2027-12-20" }).verdict).toBe("reject");
   });
 
   it("skips an optional year that has no results yet, but says so", () => {
@@ -159,7 +160,14 @@ describe("buildUpdate", () => {
 
   it("refuses the same term on two pages", () => {
     expect(() =>
-      buildUpdate({ prev: [], pages: [page(), page({ year: 2027, optional: true })], date: DATE }),
+      buildUpdate({ prev: [], pages: [page(), page({ optional: true })], date: DATE }),
+    ).toThrow(ParseError);
+  });
+
+  it.each([false, true])("refuses a course of another year (optional page: %s)", (optional) => {
+    const mixed = html.replace('_lbl_ay">2026<', '_lbl_ay">9999<');
+    expect(() =>
+      buildUpdate({ prev: [], pages: [page({ html: mixed, optional })], date: DATE }),
     ).toThrow(ParseError);
   });
 });

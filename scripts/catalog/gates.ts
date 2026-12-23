@@ -1,24 +1,32 @@
 // Decides whether a freshly scraped catalog may be published. One bad gate rejects the run.
-import { type Catalog, validateCatalog } from "../../src/timetable/catalog";
-import { parseSlot } from "../../src/timetable/schedule";
-import { diffCatalogs } from "./diff";
+import { type Catalog, validateCatalog } from "../../src/timetable/catalog.ts";
+import { parseSlot } from "../../src/timetable/schedule.ts";
+import { currentTerm, termOrder } from "../../src/timetable/terms.ts";
+import { diffCatalogs } from "./diff.ts";
 
-export const LIMITS = { minKeepRatio: 0.7, maxChangedRatio: 0.4, maxRemoved: 25 };
+export const LIMITS = { minKeepRatio: 0.7, maxChangedRatio: 0.4, maxRemoved: 25, maxTimesLost: 10 };
 
 export type Level = "pass" | "review" | "fail";
 export type GateResult = { gate: string; term: string; level: Level; detail: string };
 export type Verdict = "publish" | "review" | "reject" | "unchanged";
 
+export const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
+
 // Patterns that would mean personal data or page markup leaked into the catalog.
 // Matches are counted, never shown, because the match itself might be personal.
 const PERSONAL: [string, RegExp][] = [
-  ["login line", /login\s*id/i],
+  // As the page header writes it. In lower case it is ordinary in a comment ("Zoom login ID").
+  ["login line", /Login\s*ID|Name：/],
   ["student id", /\bc\d{6}[a-z]\b/i],
-  ["email address", /[\w.+-]+@[\w-]+\.[\w.-]+/],
+  ["email address", EMAIL],
   ["markup leftover", /lbl_|__VIEWSTATE/i],
 ];
 
-function termGates(prev: Catalog | undefined, next: Catalog): GateResult[] {
+/** A term that has not started may still shrink or disappear, so the owner decides instead of the run failing. */
+const lossLevel = (term: string, date: string): Level =>
+  termOrder(term) > termOrder(currentTerm(date)) ? "review" : "fail";
+
+function termGates(prev: Catalog | undefined, next: Catalog, date: string): GateResult[] {
   const r = (gate: string, level: Level, detail: string): GateResult => ({
     gate,
     term: next.term,
@@ -51,8 +59,12 @@ function termGates(prev: Catalog | undefined, next: Catalog): GateResult[] {
     ),
   );
 
-  const text = JSON.stringify(next);
-  const hits = PERSONAL.filter(([, re]) => re.test(text)).map(([name]) => name);
+  const hits = PERSONAL.flatMap(([name, re]) => {
+    const found = next.courses.filter((c) => re.test(JSON.stringify(c)));
+    if (!found.length) return [];
+    const more = found.length > 1 ? ` and ${found.length - 1} more` : "";
+    return [`${name} (course ${found[0]?.id}${more})`];
+  });
   out.push(
     r(
       "no-personal-data",
@@ -65,6 +77,7 @@ function termGates(prev: Catalog | undefined, next: Catalog): GateResult[] {
     out.push(
       r("size", "pass", "new term, nothing to compare"),
       r("churn", "pass", "new term, nothing to compare"),
+      r("times-kept", "pass", "new term, nothing to compare"),
     );
     return out;
   }
@@ -74,7 +87,7 @@ function termGates(prev: Catalog | undefined, next: Catalog): GateResult[] {
       ? r("size", "pass", `${next.courses.length} courses, at least ${need} needed`)
       : r(
           "size",
-          "fail",
+          lossLevel(next.term, date),
           `${next.courses.length} courses, at least ${need} needed (was ${prev.courses.length})`,
         ),
   );
@@ -90,12 +103,23 @@ function termGates(prev: Catalog | undefined, next: Catalog): GateResult[] {
       `${d.changed.length} changed, ${d.removed.length} removed, ${d.added.length} added of ${prev.courses.length}`,
     ),
   );
+  const hadTimes = new Set(prev.courses.filter((c) => c.slots.length).map((c) => c.id));
+  const lost = next.courses.filter((c) => !c.slots.length && hadTimes.has(c.id)).length;
+  out.push(
+    r(
+      "times-kept",
+      lost > LIMITS.maxTimesLost ? "review" : "pass",
+      `${lost} courses lost all their times`,
+    ),
+  );
   return out;
 }
 
+/** `date` is the day of the run (YYYY-MM-DD). */
 export function checkRun(
   prev: Catalog[],
   next: Catalog[],
+  date: string,
 ): { verdict: Verdict; results: GateResult[] } {
   const results: GateResult[] = [];
   if (next.length === 0)
@@ -108,12 +132,12 @@ export function checkRun(
       results.push({
         gate: "terms-kept",
         term: p.term,
-        level: "fail",
+        level: lossLevel(p.term, date),
         detail: "term is missing from this run",
       });
   }
   const before = new Map(prev.map((c) => [c.term, c]));
-  for (const c of next) results.push(...termGates(before.get(c.term), c));
+  for (const c of next) results.push(...termGates(before.get(c.term), c, date));
 
   let verdict: Verdict = "publish";
   if (results.some((x) => x.level === "fail")) verdict = "reject";

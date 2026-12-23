@@ -1,8 +1,9 @@
 // The text of the pull request: verdict first, then the gate results, then what changed.
 // Everything that came from the page goes in code spans, so a title cannot ping anyone or inject markup.
-import type { Catalog, Course } from "../../src/timetable/catalog";
-import { type Diff, diffCatalogs } from "./diff";
-import type { GateResult, Verdict } from "./gates";
+import type { Catalog, Course } from "../../src/timetable/catalog.ts";
+import { type Diff, diffCatalogs } from "./diff.ts";
+import type { GateResult, Verdict } from "./gates.ts";
+import { code } from "./html.ts";
 
 const LIST_MAX = 40;
 const VALUE_MAX = 80;
@@ -13,7 +14,6 @@ const HEADLINE: Record<Verdict, string> = {
   unchanged: "no change",
 };
 
-const code = (s: string) => `\`${s.replace(/`/g, "'").replace(/\s+/g, " ")}\``;
 const short = (v: unknown) => {
   // A field that one side of the diff does not have is undefined, which JSON.stringify cannot print.
   const s = v === undefined ? "(none)" : typeof v === "string" ? v : JSON.stringify(v);
