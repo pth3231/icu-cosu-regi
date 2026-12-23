@@ -17,8 +17,15 @@ import { Layout } from "./views/layout";
 
 const app = new Hono<Env>();
 
-// First, so refusals and errors carry them too. Static files never reach the Worker: they get the
-// same headers from public/_headers, and a test keeps the two equal.
+// The address of the sign-in answer holds sign-in values, so its links must not pass it on.
+// Registered before secureHeaders, which writes its own value on the way out. Only its error page
+// can show forms (the header of a signed-in student); csrf() accepts those by Sec-Fetch-Site.
+app.use("/auth/callback", async (c, next) => {
+  await next();
+  c.header("Referrer-Policy", "no-referrer");
+});
+// Before the rest, so refusals and errors carry them too. Static files never reach the Worker: they
+// get the same headers from public/_headers, and a test keeps the two equal.
 app.use(
   secureHeaders({
     contentSecurityPolicy: {

@@ -72,6 +72,16 @@ describe("security headers", () => {
     expect((await get("/")).headers.get("referrer-policy")).toBe("same-origin");
   });
 
+  // Its address holds sign-in values, and its links would pass that address on.
+  it("keeps the address of the sign-in answer page to itself, also on errors", async () => {
+    const broken = { ...env, SESSION_SECRET: undefined } as unknown as Bindings;
+    const path = "/auth/callback?code=abc&state=x";
+    const responses = [await get(path), await get(path, admin), await get(path, admin, broken)];
+    expect(responses.map((r) => r.status)).toEqual([400, 400, 500]);
+    for (const res of responses)
+      expect(res.headers.get("referrer-policy"), String(res.status)).toBe("no-referrer");
+  });
+
   it("sends the same headers from the Worker, on pages, refusals and errors, and with static files", async () => {
     const broken = { ...env, DB: undefined } as unknown as Bindings;
     const responses = [
