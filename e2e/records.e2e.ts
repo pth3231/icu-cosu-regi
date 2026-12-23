@@ -14,6 +14,8 @@ async function devLogin(page: Page, email: string) {
 
 /** No sideways scroll, and every control (a check box with its label) is at least 44px tall. */
 async function expectGoodLayout(page: Page) {
+  // A heading can be found before the stylesheet has arrived, and unstyled controls are small.
+  await page.waitForLoadState();
   const found = await page.evaluate(() => ({
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     small: [...document.querySelectorAll("main :is(a, button, input, select, summary)")]
