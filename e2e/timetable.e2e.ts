@@ -1873,11 +1873,15 @@ test.describe("timetable page: visual polish (#122)", () => {
   test("course cards have roomy vertical padding", async ({ page }) => {
     await signIn(page, "student");
     await openPlanPage(page);
-    const pad = await page
-      .locator(".tt-card")
-      .first()
-      .evaluate((e) => Number.parseFloat(getComputedStyle(e).paddingTop));
-    expect(pad).toBeGreaterThanOrEqual(13);
+    // Polled: the list is redrawn while the term loads, and a replaced card has no style.
+    await expect
+      .poll(() =>
+        page
+          .locator(".tt-card")
+          .first()
+          .evaluate((e) => Number.parseFloat(getComputedStyle(e).paddingTop)),
+      )
+      .toBeGreaterThanOrEqual(13);
   });
 
   test("the top nav is a pill tray with pill links", async ({ page }, info) => {
@@ -2396,7 +2400,7 @@ test.describe("timetable page: saved period times (#138)", () => {
       const r = await page.locator(`[data-block="${c.id}"][aria-label*=", Mon."]`).boundingBox();
       return r as NonNullable<typeof r>;
     };
-    await expect.poll(async () => (await box(a)).height).toBeGreaterThanOrEqual(43.5);
+    await expect.poll(async () => (await box(a))?.height ?? 0).toBeGreaterThanOrEqual(43.5);
     const [left, right] = [await box(a), await box(b)].sort((x, y) => x.x - y.x);
     expect((left?.x ?? 0) + (left?.width ?? 0)).toBeLessThanOrEqual((right?.x ?? 0) + 0.5);
     expect(Math.min(left?.width ?? 0, right?.width ?? 0)).toBeGreaterThanOrEqual(23.9);
@@ -2876,25 +2880,28 @@ test.describe("timetable page: registration sheet (#170)", () => {
     await showPlan(page, info);
     await open(page).click();
     // For each period, the lines it is on.
-    const lines = await rows(page)
-      .locator("td:nth-child(4)")
-      .evaluate((cell) => {
-        const text = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
-        const tops: number[][] = [];
-        while (text.nextNode()) {
-          const node = text.currentNode as Text;
-          for (const m of node.data.matchAll(/[^,]+,?/g)) {
-            const range = document.createRange();
-            range.setStart(node, m.index);
-            range.setEnd(node, m.index + m[0].length);
-            tops.push([...new Set([...range.getClientRects()].map((r) => Math.round(r.top)))]);
+    // Retried: the rows are rebuilt while the page is still loading, and a replaced cell has no lines.
+    await expect(async () => {
+      const lines = await rows(page)
+        .locator("td:nth-child(4)")
+        .evaluate((cell) => {
+          const text = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+          const tops: number[][] = [];
+          while (text.nextNode()) {
+            const node = text.currentNode as Text;
+            for (const m of node.data.matchAll(/[^,]+,?/g)) {
+              const range = document.createRange();
+              range.setStart(node, m.index);
+              range.setEnd(node, m.index + m[0].length);
+              tops.push([...new Set([...range.getClientRects()].map((r) => Math.round(r.top)))]);
+            }
           }
-        }
-        return tops;
-      });
-    expect(lines).toHaveLength(long.slots.length);
-    expect(lines.filter((tops) => tops.length > 1)).toEqual([]);
-    if (isPhone(info)) expect(new Set(lines.flat()).size).toBe(2);
+          return tops;
+        });
+      expect(lines).toHaveLength(long.slots.length);
+      expect(lines.filter((tops) => tops.length > 1)).toEqual([]);
+      if (isPhone(info)) expect(new Set(lines.flat()).size).toBe(2);
+    }).toPass();
     expect(
       await sheet(page).evaluate((box) => box.scrollWidth - box.clientWidth),
     ).toBeLessThanOrEqual(0);

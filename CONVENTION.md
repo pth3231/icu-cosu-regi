@@ -62,6 +62,8 @@ The full suite (`npm run test:e2e`) takes minutes, so it runs once, at the very 
 5. Skip it locally when the change cannot affect the app in a browser, such as docs. CI still runs it.
 6. CI runs the full suite on every push to a pull request. Open the pull request when the work is finished, and push fixes together, not one by one.
 
+One run at a time on a machine: a lock in `playwright.config.ts` refuses a second one, from any checkout or agent. Wait for the first to finish; do not delete the lock or work around it.
+
 Fewer runs never means skipping the last one. Do not report app work as done until the full suite has passed on the final code.
 
 **Git**

@@ -1,16 +1,48 @@
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism, freemem } from "node:os";
 import { defineConfig } from "@playwright/test";
 
-// Picked at start from the free cores and memory: each worker needs about 0.5 GB, and the server and
-// build need 1.5 GB. Past 6 the run gets little faster. E2E_WORKERS overrides.
+// One browser run at a time on this machine, from any checkout or agent: runs that pile up exhaust
+// memory and the kernel then kills whatever is largest.
+const LOCK = "/tmp/icu-cosu-regi-e2e.lock";
+
+function alive(pid: number) {
+  try {
+    return pid > 0 && process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+}
+
+// shortcut: two runs taking over a dead run's lock at the same instant both pass; use flock if seen.
+function takeLock() {
+  try {
+    writeFileSync(LOCK, String(process.pid), { flag: "wx" });
+  } catch {
+    const owner = Number(readFileSync(LOCK, "utf8"));
+    if (owner === process.pid) return;
+    if (alive(owner))
+      throw new Error(
+        `Another browser test run is in progress (process ${owner}). Wait for it to finish.`,
+      );
+    writeFileSync(LOCK, String(process.pid));
+  }
+  process.on("exit", () => rmSync(LOCK, { force: true }));
+}
+
+// Workers load this file too; only the run itself takes the lock.
+if (process.env.TEST_WORKER_INDEX === undefined) takeLock();
+
+// Measured: the server, build and runner take about 1.3 GB and each worker 0.4 GB (2.5 GB at 3).
+// Keep about 1 GB spare. More than 3 saves under a minute and makes layout tests fail under load.
 const workers =
   Number(process.env.E2E_WORKERS) ||
   Math.max(
     1,
     Math.min(
-      6,
+      3,
       Math.floor(availableParallelism() / 2),
-      Math.floor((freemem() / 1024 ** 3 - 1.5) / 0.5),
+      Math.floor((freemem() / 1024 ** 3 - 2.3) / 0.4),
     ),
   );
 
