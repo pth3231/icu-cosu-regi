@@ -1,14 +1,28 @@
 import { Hono } from "hono";
+import { readTimeRows } from "../db/period-times";
 import type { Env } from "../env";
+import { timesFrom } from "../timetable/schedule";
 import { jstDate } from "../timetable/terms";
 import { Layout } from "../views/layout";
 
 export const timetable = new Hono<Env>();
 
+/** The period times as JSON. Empty when they cannot be read: the page then uses the official table. */
+async function timesJson(db: D1Database) {
+  try {
+    return JSON.stringify(timesFrom(await readTimeRows(db)));
+  } catch (err) {
+    const cause = err instanceof Error ? err.message : String(err);
+    console.error(`GET /timetable: period times not read: ${cause.slice(0, 300)}`);
+    return "";
+  }
+}
+
 // Open to everyone. Saving to an account is the only part that needs sign-in (see /api/plans).
-timetable.get("/", (c) => {
+timetable.get("/", async (c) => {
   const session = c.get("session");
   const user = session && { role: session.role };
+  const times = await timesJson(c.env.DB);
   return c.html(
     <Layout title="Timetable" user={user} tab="timetable" script="/timetable.js" fixed>
       <div
@@ -17,6 +31,7 @@ timetable.get("/", (c) => {
         data-signed-in={user ? "true" : "false"}
         data-user={user ? String(session?.id) : undefined}
         data-today={jstDate(Date.now())}
+        data-times={times}
         data-view="courses"
       >
         <h1 class="sr-only">Timetable</h1>
@@ -42,6 +57,7 @@ timetable.get("/", (c) => {
             <legend class="sr-only">Plan</legend>
           </fieldset>
         </div>
+        <div id="tt-notice" class="tt-notice" role="status" />
         <div class="tt-layout">
           <section class="tt-courses" aria-label="Courses">
             <div class="tt-search">
