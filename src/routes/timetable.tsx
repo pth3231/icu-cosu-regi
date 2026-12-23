@@ -103,6 +103,9 @@ timetable.get("/", async (c) => {
               <button type="button" id="tt-save-now" class="btn btn-quiet" hidden>
                 Save now
               </button>
+              <button type="button" id="tt-open-calendar" class="btn btn-quiet" disabled>
+                Calendar
+              </button>
               {!user && <p class="tt-note">Sign in to keep this plan on all your devices.</p>}
               <div id="tt-trash" class="tt-trash" hidden>
                 Drop here to remove
@@ -110,6 +113,32 @@ timetable.get("/", async (c) => {
             </div>
           </section>
         </div>
+        <dialog id="tt-calendar" class="tt-dialog" aria-labelledby="tt-calendar-title">
+          <h2 id="tt-calendar-title" class="text-lg font-bold">
+            Calendar file
+          </h2>
+          <p id="tt-cal-dates" class="mt-2 text-sm" />
+          <p id="tt-cal-blocked" class="mt-2 text-sm" hidden />
+          <ul id="tt-cal-left" class="mt-2 space-y-2 text-sm" />
+          <div id="tt-cal-help" class="mt-3 space-y-2 text-sm text-ink-soft">
+            <p>
+              The file does not update itself. Holidays follow ICU's calendar; check any course that
+              does not run all term.
+            </p>
+            <p>
+              To import on a computer, use Google Calendar, Settings, Import and export. Import it
+              into a new calendar so it can be removed in one step.
+            </p>
+          </div>
+          <div class="mt-5 flex gap-3">
+            <button type="button" id="tt-cal-download" class="btn btn-primary flex-1">
+              Download file
+            </button>
+            <button type="button" id="tt-cal-close" class="btn btn-quiet">
+              Close
+            </button>
+          </div>
+        </dialog>
         <p id="tt-toast" class="tt-toast" role="status" aria-live="polite" hidden />
         <p id="tt-error" class="tt-error" role="alert" hidden />
         <dialog id="tt-menu" class="tt-dialog" aria-labelledby="tt-menu-title">
