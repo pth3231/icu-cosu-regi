@@ -1854,18 +1854,19 @@ test.describe("timetable page: visual polish (#122)", () => {
     expect(bar.shadow).toBe("none");
     if (info.project.name !== "laptop") return;
     const grid = (await page.locator("#tt-gridwrap").boundingBox()) as { x: number; width: number };
-    const sum = (await page.locator("#tt-summary").boundingBox()) as { x: number };
-    // The right-most visible item in the bar (the save state, or the Save now button) ends at the grid's edge.
-    const right = await page.locator(".tt-bar").evaluate((bar) =>
-      Math.max(
-        ...[...bar.children]
-          .map((c) => c.getBoundingClientRect())
-          .filter((r) => r.width > 0)
-          .map((r) => r.right),
-      ),
+    // The visible items (summary first) stand side by side, and the last one ends at the grid's edge.
+    const items = await page.locator(".tt-bar").evaluate((bar) =>
+      [...bar.children]
+        .filter((c) => c.getBoundingClientRect().width > 0)
+        .map((c) => {
+          const r = c.getBoundingClientRect();
+          return { id: c.id, left: r.left, right: r.right };
+        }),
     );
-    expect(sum.x).toBeGreaterThan(grid.x + grid.width * 0.5);
-    expect(grid.x + grid.width - right).toBeLessThanOrEqual(16);
+    expect(items[0]?.id).toBe("tt-summary");
+    const gaps = items.slice(1).map((item, i) => item.left - (items[i]?.right ?? 0));
+    expect(gaps.every((gap) => gap >= 0 && gap <= 16)).toBe(true);
+    expect(grid.x + grid.width - (items.at(-1)?.right ?? 0)).toBeLessThanOrEqual(16);
   });
 
   test("course cards have roomy vertical padding", async ({ page }) => {
