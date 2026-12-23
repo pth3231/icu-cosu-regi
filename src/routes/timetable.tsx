@@ -97,6 +97,32 @@ timetable.get("/", async (c) => {
           </section>
           <section class="tt-plan" aria-label="Timetable" id="tt-plan">
             <div id="tt-gridwrap" class="tt-gridwrap" />
+            <section id="tt-sheet" class="tt-regsheet" aria-label="Registration sheet" hidden>
+              <div class="tt-regsheet-bar">
+                <h2 id="tt-sheet-title" class="text-lg font-bold" tabindex={-1}>
+                  Registration sheet
+                </h2>
+                <button type="button" id="tt-sheet-print" class="btn btn-primary">
+                  Print
+                </button>
+                <button type="button" id="tt-sheet-back" class="btn btn-quiet">
+                  Back
+                </button>
+              </div>
+              <table class="tt-regtable" aria-labelledby="tt-sheet-title">
+                <thead>
+                  <tr>
+                    <th scope="col">Course no.</th>
+                    <th scope="col">Course</th>
+                    <th scope="col">Title</th>
+                    <th scope="col">Periods</th>
+                    <th scope="col">Credits</th>
+                  </tr>
+                </thead>
+                <tbody id="tt-sheet-rows" />
+              </table>
+              <p id="tt-sheet-total" class="tt-regsheet-total font-bold" />
+            </section>
             <div class="tt-bar">
               <p id="tt-summary" class="tt-summary" />
               <p id="tt-save" class="tt-save" role="status" aria-live="polite" />
@@ -105,6 +131,9 @@ timetable.get("/", async (c) => {
               </button>
               <button type="button" id="tt-open-calendar" class="btn btn-quiet" disabled>
                 Calendar
+              </button>
+              <button type="button" id="tt-open-sheet" class="btn btn-quiet" disabled>
+                Sheet
               </button>
               {!user && <p class="tt-note">Sign in to keep this plan on all your devices.</p>}
               <div id="tt-trash" class="tt-trash" hidden>

@@ -655,6 +655,90 @@
     table-layout: fixed;
     border-collapse: collapse;
   }
+  /* The registration sheet replaces the grid and the course list while it is open. */
+  #timetable[data-sheet] .tt-courses,
+  #timetable[data-sheet] #tt-gridwrap {
+    display: none;
+  }
+  #timetable[data-sheet] .tt-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tt-regsheet {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.25rem 0.25rem 1.25rem;
+  }
+  .tt-regsheet-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.6rem;
+  }
+  .tt-regsheet-bar h2 {
+    flex: 1 1 8.5rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .tt-regtable {
+    width: 100%;
+    margin-top: 0.75rem;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    white-space: nowrap; /* a code or number broken over two lines is easily copied wrong */
+  }
+  .tt-regtable th,
+  .tt-regtable td {
+    padding: 0.5rem 0.6rem;
+    border-bottom: 1px solid var(--color-line);
+    text-align: left;
+    vertical-align: top;
+  }
+  .tt-regtable [data-label="Title"] {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .tt-regtable wbr {
+    white-space: normal;
+  }
+  .tt-regsheet-total {
+    margin-top: 0.8rem;
+    text-align: right;
+  }
+  /* Screen only: paper is this narrow too, and there the table fits. */
+  @media screen and (max-width: 1023px) {
+    #timetable[data-sheet] .tt-bar {
+      display: none; /* the room goes to the courses; the sheet has its own total */
+    }
+    .tt-regtable thead {
+      display: none;
+    }
+    .tt-regtable,
+    .tt-regtable tbody,
+    .tt-regtable tr {
+      display: block;
+    }
+    .tt-regtable tr {
+      padding: 0.5rem 0;
+      border-bottom: 1px solid var(--color-line);
+    }
+    .tt-regtable td {
+      position: relative;
+      display: block;
+      border: 0;
+      padding: 0.1rem 0 0.1rem 5.5rem;
+    }
+    .tt-regtable td:empty {
+      display: none;
+    }
+    .tt-regtable td::before {
+      content: attr(data-label);
+      position: absolute;
+      left: 0;
+      color: var(--color-ink-soft);
+    }
+  }
   .tt-grid th,
   .tt-grid td {
     border: 1px solid var(--color-line);
@@ -1192,5 +1276,34 @@ main > * {
   .tt-gridinner.tt-swap {
     animation: none;
     transition: none;
+  }
+}
+
+/* While the registration sheet is open, print shows only that. Outside a layer, so it wins over the utility classes. */
+@media print {
+  html:has([data-sheet]),
+  body:has([data-sheet]),
+  [data-sheet],
+  body *:has([data-sheet]),
+  [data-sheet] *:has(#tt-sheet) {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    background: #fff;
+  }
+  body:has([data-sheet]) *:not(:has(#tt-sheet)):not(#tt-sheet, #tt-sheet *) {
+    display: none;
+  }
+  #tt-sheet {
+    height: auto;
+    overflow: visible;
+    padding: 0;
+    color: #000;
+  }
+  .tt-regsheet-bar .btn {
+    display: none;
+  }
+  .tt-regtable tr {
+    break-inside: avoid;
   }
 }

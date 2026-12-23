@@ -2,7 +2,14 @@ import { calendarFile, TERM_DATES } from "../timetable/calendar";
 import { type Catalog, type Course, validateCatalog } from "../timetable/catalog";
 import { searchCourses } from "../timetable/filter";
 import { blocksOf, clock, gridShape, lanes, periodRows, refusalMessage } from "../timetable/grid";
-import { canAdd, clashes, formatCredits, planClashes, totalCredits } from "../timetable/plan";
+import {
+  canAdd,
+  clashes,
+  formatCredits,
+  planClashes,
+  sheetRows,
+  totalCredits,
+} from "../timetable/plan";
 import { type Day, OFFICIAL, parseSlot, readTimes, slotRange } from "../timetable/schedule";
 import {
   addPlan,
@@ -287,6 +294,14 @@ function renderNotice(plan: Course[]) {
 /** The grid. While a card is dragged, `ghost` also shows where it would land, in green or red. */
 function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const plan = planCourses();
+  const saved = planIds().length; // with the courses the list does not know
+  if (root.dataset.sheet) {
+    if (saved) renderSheet();
+    else {
+      closeSheet(); // first: the grid gets its room back
+      rescueFocus();
+    }
+  }
   renderNotice(plan); // first: it takes room from the grid
   const blocks = blocksOf(plan, times);
   const at = plans.current().active;
@@ -311,6 +326,7 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   px = Math.max(PX_MIN, Math.min(PX_MAX, fit));
   const n = plan.length;
   $<HTMLButtonElement>("tt-open-calendar").disabled = n === 0;
+  $<HTMLButtonElement>("tt-open-sheet").disabled = saved === 0;
   const summary = $("tt-summary");
   if (n) {
     const credits = el("span", "tt-credits");
@@ -321,7 +337,6 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
       credits,
     );
   } else {
-    const saved = planIds().length;
     summary.textContent = state.catalogTerms.includes(state.term)
       ? "No courses yet. Add one from the list."
       : saved
@@ -565,7 +580,7 @@ function addCourse(c: Course) {
 /** The button that opened the details can go with its course, which leaves the focus nowhere useful. */
 function rescueFocus() {
   const at = document.activeElement;
-  if (!at || at === document.body || at.closest("dialog:not([open])"))
+  if (!at || at === document.body || at.closest("dialog:not([open]), [hidden]"))
     $("tt-plans").querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
 }
 
@@ -1003,6 +1018,7 @@ function clearEnrolled() {
 }
 
 function setView(view: "courses" | "plan") {
+  closeSheet();
   root.dataset.view = view;
   for (const b of root.querySelectorAll<HTMLButtonElement>("[data-view-button]")) {
     b.setAttribute("aria-pressed", String(b.dataset.viewButton === view));
@@ -1140,6 +1156,12 @@ function wireDraft() {
     downloadFile(`icu-${state.term}-plan${slotNo()}.ics`, calendarText, "text/calendar"),
   );
   $("tt-cal-close").addEventListener("click", closeCalendar);
+  $("tt-open-sheet").addEventListener("click", openSheet);
+  $("tt-sheet-print").addEventListener("click", () => window.print());
+  $("tt-sheet-back").addEventListener("click", () => {
+    closeSheet();
+    $("tt-open-sheet").focus();
+  });
   const cal = $<HTMLDialogElement>("tt-calendar");
   cal.addEventListener("click", (e) => {
     if (e.target === cal) closeCalendar(); // a tap on the backdrop
@@ -1187,6 +1209,54 @@ function openCalendar() {
 
 function closeCalendar() {
   closeDialog($<HTMLDialogElement>("tt-calendar"), () => $("tt-open-calendar").focus());
+}
+
+// The registration sheet: the plan as a printable table. It replaces the grid and the course list.
+function renderSheet() {
+  const term = state.term;
+  const slot = slotNo();
+  const plan = planCourses();
+  const rows = sheetRows(planIds(), state.catalogs.get(term)?.courses ?? []);
+  $("tt-sheet-title").textContent =
+    `${termLabel(term)} · ${displayName(slot, getPlan(plans.current(), term, slot).name)}`;
+  $("tt-sheet-rows").replaceChildren(
+    ...rows.map((r) => {
+      const tr = el("tr");
+      for (const [label, text] of [
+        ["Course no.", r.id],
+        ["Course", r.code],
+        ["Title", r.title],
+        ["Periods", r.periods],
+        ["Credits", r.credits],
+      ] as const) {
+        const td = el("td");
+        // The periods may wrap after a comma, never inside one such as "1/TU".
+        if (label === "Periods")
+          td.replaceChildren(...(text.match(/[^,]+,?/g) ?? []).flatMap((s) => [s, el("wbr")]));
+        else td.textContent = text;
+        td.dataset.label = label;
+        tr.appendChild(td);
+      }
+      return tr;
+    }),
+  );
+  const partial = rows.length > plan.length ? ", without the courses not in the list" : "";
+  $("tt-sheet-total").textContent = plan.length
+    ? `${formatCredits(totalCredits(plan))} credits${partial}`
+    : "Credits not known";
+}
+
+function openSheet() {
+  setView("plan"); // paper is as narrow as a phone, where the other view hides the sheet
+  renderSheet();
+  root.dataset.sheet = "open";
+  $("tt-sheet").hidden = false;
+  $("tt-sheet-title").focus();
+}
+
+function closeSheet() {
+  delete root.dataset.sheet;
+  $("tt-sheet").hidden = true;
 }
 
 function wire() {
