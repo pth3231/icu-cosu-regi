@@ -28,7 +28,8 @@ beforeAll(async () => {
     env,
   );
   cookie =
-    (res.headers.getSetCookie().find((c) => c.startsWith("session=")) ?? "").split(";")[0] ?? "";
+    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
+    "";
   // The database is now behind on migrations: the plans tables are gone.
   await t.db.batch([t.db.prepare("DROP TABLE plan_courses"), t.db.prepare("DROP TABLE plans")]);
 });

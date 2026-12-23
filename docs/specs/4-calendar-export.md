@@ -93,7 +93,7 @@ Browser only (`localStorage`): key `icu:seen:v1`, or `icu:seen:v1:u<id>` when si
 | Method and path | Who | Input and limits | Responses |
 |---|---|---|---|
 | GET `/admin/times` | admin | `done` = `saved` or `reset`; anything else is ignored | 200 form; 302 `/auth/login` signed out; 403 not admin; 500 read error (no fallback) |
-| POST `/admin/times` | admin | urlencoded, at most 2048 characters. Exactly 22 fields, once each: `n1_start`, `n1_end` to `n8_end`, and `s4_*`, `s5_*`, `s7_*`. Each `HH:MM` | 303 `/admin/times?done=saved`; 400 missing, unknown or repeated field; 413; 422 form again with the typed values and errors, nothing stored; 401; 403 not admin or cross-site; 500 |
+| POST `/admin/times` | admin | urlencoded, at most 2048 characters. Exactly 22 fields, once each: `n1_start`, `n1_end` to `n8_end`, and `s4_*`, `s5_*`, `s7_*`. Each `HH:MM` | 303 `/admin/times?done=saved`; 400 missing, unknown or repeated field; 413; 422 form again with the typed values and errors, nothing stored; 401 form again with the typed values and a sign-in link; 403 not admin or cross-site; 500 |
 | POST `/admin/times/reset` | admin | urlencoded, `confirm=yes` only, at most 64 characters | 303 `/admin/times?done=reset`; 400; 413; 401; 403; 500 |
 | GET `/timetable` | anyone | none | 200 always. `data-times` is the JSON of `Times`, or empty after a read error |
 | PUT `/api/plans/:term/:slot` | signed in | unchanged | Unchanged codes. Clashes use the saved times (422 `invalid_plan`); times unreadable gives 500 |

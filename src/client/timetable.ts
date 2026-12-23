@@ -173,6 +173,7 @@ function paintButton(li: HTMLElement, c: Course) {
 /** `quiet`: read out by screen readers only, when the grid's own pop-up already shows it. */
 function say(message: string, quiet = false) {
   const t = $("tt-toast");
+  if (message && plans.takenByOther()) message = "Nothing changed. Sign in again to edit.";
   clearTimeout(toastTimer);
   clearTimeout(toastHide);
   if (message) {
@@ -720,6 +721,10 @@ function renderPlanBar() {
   line.textContent = s.text;
   line.dataset.kind = s.kind;
   $("tt-save-now").hidden = !(s.kind === "dirty" || s.kind === "refused");
+  const signIn = $<HTMLAnchorElement>("tt-sign-in");
+  signIn.hidden = s.kind !== "ended";
+  // Without storage the plan lives in this page only, so the page must stay open.
+  signIn.target = plans.storageWorks() ? "" : "_blank";
 }
 
 /** Everything that depends on which plan is open or what the account sent. */
@@ -1511,6 +1516,10 @@ async function start() {
       }
     },
     ask,
+    onWaiting: () => {
+      $("tt-signin-note").textContent =
+        "This device holds unsaved changes to an account. Sign in again to save them.";
+    },
     onObsolete: (terms) =>
       say(
         `${terms.join(", ")}: schedule obsolete (over ${KEEP_YEARS} years old), so it was removed.`,

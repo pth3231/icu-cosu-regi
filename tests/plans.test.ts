@@ -32,7 +32,8 @@ async function signInAs(email: string, role: string) {
     body: new URLSearchParams({ email, role }).toString(),
   });
   return (
-    (res.headers.getSetCookie().find((c) => c.startsWith("session=")) ?? "").split(";")[0] ?? ""
+    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
+    ""
   );
 }
 const put = (cookie: string, term: string, slot: string | number, body: unknown) =>

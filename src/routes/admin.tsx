@@ -1,6 +1,7 @@
 import { type Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
-import { requireUser, requireUserPage } from "../auth/session";
+import { guard, requireUser, requireUserPage } from "../auth/session";
 import { readTimeRows, resetTimes, saveTimes } from "../db/period-times";
 import { decide, listPending } from "../db/professor-requests";
 import type { Env } from "../env";
@@ -15,6 +16,7 @@ import {
   timesFrom,
 } from "../timetable/schedule";
 import { Layout } from "../views/layout";
+import { SignInAgain } from "../views/sign-in-again";
 
 const adminOnly = createMiddleware<Env>(async (c, next) =>
   c.get("user").role === "admin" ? next() : c.text("Admins only", 403),
@@ -135,8 +137,9 @@ const TimesPage = ({
   errors = [],
   done,
 }: {
-  user: Env["Variables"]["user"];
-  edited: boolean;
+  /** Absent when the session ended before the form was sent, and then so is `edited`. */
+  user?: Env["Variables"]["user"];
+  edited?: boolean;
   form: URLSearchParams;
   errors?: TimeError[];
   done?: string;
@@ -148,9 +151,13 @@ const TimesPage = ({
         {done}
       </p>
     )}
-    <p class="mt-2 text-ink-soft">
-      {edited ? "Edited times are in use." : "The official times are in use."}
-    </p>
+    {user ? (
+      <p class="mt-2 text-ink-soft">
+        {edited ? "Edited times are in use." : "The official times are in use."}
+      </p>
+    ) : (
+      <SignInAgain />
+    )}
     <a href="/admin/requests" class="btn btn-quiet mt-3">
       Professor requests
     </a>
@@ -237,7 +244,15 @@ admin.get("/times", requireUserPage, adminOnly, async (c) => {
   );
 });
 
-admin.post("/times", requireUser, adminOnly, async (c) => {
+const requireUserKeepTyped = guard(async (c) => {
+  const form = await readForm(c, TIME_FIELDS, MAX_TIMES);
+  return form instanceof Response
+    ? c.text("Sign in required", 401)
+    : c.html(<TimesPage form={form} />, 401);
+});
+const timesLimit = bodyLimit({ maxSize: MAX_TIMES, onError: (c) => c.text("Too large", 413) });
+
+admin.post("/times", timesLimit, requireUserKeepTyped, adminOnly, async (c) => {
   const form = await readForm(c, TIME_FIELDS, MAX_TIMES);
   if (form instanceof Response) return form;
   // A text that is not a time becomes NaN, which `checkTimes` reports as out of range.
