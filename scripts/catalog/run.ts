@@ -58,23 +58,21 @@ export function buildUpdate(input: {
   }
 
   const before = new Map(prev.map((c) => [c.term, c]));
-  const files =
+  const written =
     verdict === "publish" || verdict === "review"
-      ? next
-          .filter((c) => {
-            const d = diffCatalogs(before.get(c.term) ?? null, c);
-            return d.added.length + d.removed.length + d.changed.length > 0;
-          })
-          .map((c) => ({
-            path: `public/catalog/${c.term}.json`,
-            content: `${JSON.stringify(c, null, 1)}\n`,
-          }))
+      ? next.filter((c) => {
+          const d = diffCatalogs(before.get(c.term) ?? null, c);
+          return d.added.length + d.removed.length + d.changed.length > 0;
+        })
       : [];
-  // The timetable page reads this list to know which terms exist. Older terms not fetched in this run stay listed.
+  const files = written.map((c) => ({
+    path: `public/catalog/${c.term}.json`,
+    content: `${JSON.stringify(c, null, 1)}\n`,
+  }));
+  // The timetable page reads this list to know which terms exist. A term not written now keeps its entry.
   if (files.length > 0) {
-    const nextTerms = new Set(next.map((c) => c.term));
-    const kept = prev.filter((c) => !nextTerms.has(c.term));
-    const all = [...kept, ...next].sort((a, b) => a.term.localeCompare(b.term));
+    const kept = prev.filter((c) => !written.some((w) => w.term === c.term));
+    const all = [...kept, ...written].sort((a, b) => a.term.localeCompare(b.term));
     files.push({ path: INDEX_PATH, content: renderIndex(all) });
   }
   return { verdict, results, report, files, skipped };

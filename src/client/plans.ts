@@ -200,7 +200,8 @@ async function refusalText(res: Response): Promise<string> {
     if (body.error === "obsolete_term") return "this term's schedule is obsolete, reload the page";
     const reasons = new Set((body.errors ?? []).map((e) => e.reason));
     if (reasons.has("unknown")) return "a course is no longer offered";
-    if (reasons.has("clash")) return "two courses overlap in time";
+    if (reasons.has("clash"))
+      return "two courses overlap in time; reload the page if no overlap is shown";
     if (reasons.has("duplicate")) return "the same course is in the plan twice";
     if (reasons.has("no_time")) return "a course has no set time";
     if (reasons.has("too_many")) return "a plan holds at most 20 courses";

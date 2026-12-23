@@ -1,15 +1,17 @@
+import { calendarFile, TERM_DATES } from "../timetable/calendar";
 import { type Catalog, type Course, validateCatalog } from "../timetable/catalog";
 import { searchCourses } from "../timetable/filter";
+import { blocksOf, clock, gridShape, lanes, periodRows, refusalMessage } from "../timetable/grid";
 import {
-  blocksOf,
-  clock,
-  gridShape,
-  HALF_BREAK,
-  periodRows,
-  refusalMessage,
-} from "../timetable/grid";
-import { canAdd, clashes, formatCredits, totalCredits } from "../timetable/plan";
-import { type Day, parseSlot, slotRange } from "../timetable/schedule";
+  canAdd,
+  clashes,
+  formatCredits,
+  planClashes,
+  sheetRows,
+  totalCredits,
+} from "../timetable/plan";
+import { type Day, OFFICIAL, parseSlot, readTimes, slotRange } from "../timetable/schedule";
+import type { Change } from "../timetable/seen";
 import {
   addPlan,
   addTerm,
@@ -36,12 +38,18 @@ import {
   termAge,
   termLabel,
 } from "../timetable/terms";
+import * as seen from "./changes";
 import { makeDraggable } from "./drag";
+import { downloadFile } from "./export";
 import * as plans from "./plans";
 
 const PAGE = 40;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const root = $("timetable");
+
+/** The period times the server put in the page, or the official ones when it could not read them. */
+const loadTimes = () => readTimes(root.dataset.times) ?? OFFICIAL;
+const times = loadTimes();
 
 const state = {
   terms: [] as string[], // what the chips show: shownTerms of the plans store
@@ -54,7 +62,12 @@ const state = {
   slot: null as { day: Day; period: number; super?: boolean } | null,
 };
 
-const PX_MIN = 0.6; // a 75 minute block stays 45px tall, the smallest comfortable tap target
+// The shortest period stays 45px tall, the smallest comfortable tap target.
+const PX_MIN =
+  45 /
+  Math.min(
+    ...[...Object.values(times.normal), ...Object.values(times.super)].map(([s, e]) => e - s),
+  );
 const PX_MAX = 1.3;
 let lastGrid = { key: "", ids: new Set<string>() }; // what the grid showed last, to animate only what is new
 let px = 0.75; // pixels per minute on the grid, fitted to the space by renderPlan
@@ -62,7 +75,7 @@ let dragging = false;
 let previewId = ""; // the course card hovered while a time is picked: its blocks show where it would go
 const HEAD = 36; // height of the day header row, px
 const cellRange = (s: { day: Day; period: number; super?: boolean }) => ({
-  ...slotRange({ day: s.day, period: s.period, super: !!s.super }),
+  ...slotRange({ day: s.day, period: s.period, super: !!s.super }, times),
   super: !!s.super,
 });
 /** True when a placed block overlaps the cell, so it cannot be picked. */
@@ -142,9 +155,9 @@ const slotNo = () => {
 const draft = () => getPlan(plans.current(), state.term, slotNo());
 const planIds = () => draft().courseIds;
 
-const planCourses = (): Course[] => {
+const planCourses = (ids = planIds()): Course[] => {
   const catalog = state.catalogs.get(state.term);
-  return planIds().flatMap((id) => catalog?.courses.find((c) => c.id === id) ?? []);
+  return ids.flatMap((id) => catalog?.courses.find((c) => c.id === id) ?? []);
 };
 
 function paintButton(li: HTMLElement, c: Course) {
@@ -217,12 +230,16 @@ function renderList() {
     return;
   }
   const slot = state.slot ? cellRange(state.slot) : null;
-  const found = searchCourses(catalog.courses, {
-    text: state.text,
-    lang: state.lang,
-    slot,
-    plan: planCourses(),
-  });
+  const found = searchCourses(
+    catalog.courses,
+    {
+      text: state.text,
+      lang: state.lang,
+      slot,
+      plan: planCourses(),
+    },
+    times,
+  );
   const list = $("tt-list");
   list.replaceChildren(...found.slice(0, state.shown).map(card));
   $("tt-more").hidden = found.length <= state.shown;
@@ -252,13 +269,59 @@ function courseColours(plan: Course[]) {
   );
 }
 
+/** Names the first pair of the plan that overlaps, and says how many courses changed since they were last dismissed. */
+function renderNotice(plan: Course[]) {
+  const [pair] = planClashes(plan, times);
+  const changed = seen.changes(state.term, state.catalogs.get(state.term)?.courses ?? []);
+  const box = $("tt-notice");
+  const key = JSON.stringify([state.term, pair?.map((c) => c.id), changed.map((c) => c.id)]);
+  if ((box.dataset.key ?? "") === key) return; // unchanged: not announced again, and focus stays
+  box.dataset.key = key;
+  if (!pair && !changed.length) return box.replaceChildren();
+  const open = (c: Course) => {
+    const btn = el("button", "tt-notice-course", c.code) as HTMLButtonElement;
+    btn.type = "button";
+    btn.dataset.course = c.id;
+    return btn;
+  };
+  const signedIn = root.dataset.signedIn === "true";
+  const parts: (Node | string)[] = [];
+  if (pair)
+    parts.push(
+      open(pair[0]),
+      " and ",
+      open(pair[1]),
+      el("span", "", " now overlap. Remove one."),
+      ...(signedIn ? [el("span", "", " Changes are not saved until then.")] : []),
+    );
+  if (changed.length) {
+    const btn = el("button", "btn btn-quiet", "See changes") as HTMLButtonElement;
+    btn.type = "button";
+    btn.dataset.changes = "";
+    parts.push(
+      el("span", "", `${changed.length} ${changed.length === 1 ? "course" : "courses"} changed`),
+      btn,
+    );
+  }
+  box.replaceChildren(...parts);
+}
+
 /** The grid. While a card is dragged, `ghost` also shows where it would land, in green or red. */
 function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const plan = planCourses();
-  const blocks = blocksOf(plan);
+  const saved = planIds().length; // with the courses the list does not know
+  if (root.dataset.sheet) {
+    if (saved) renderSheet();
+    else {
+      closeSheet(); // first: the grid gets its room back
+      rescueFocus();
+    }
+  }
+  renderNotice(plan); // first: it takes room from the grid
+  const blocks = blocksOf(plan, times);
   const at = plans.current().active;
   const key = `${state.term}/${at?.slot ?? 1}`;
-  const ghostBlocks = ghost ? blocksOf([ghost.course]) : [];
+  const ghostBlocks = ghost ? blocksOf([ghost.course], times) : [];
   // A placed course that now covers the picked cell ends the filter: there is no other way to clear it.
   if (state.slot && takenAt(blocks, state.slot)) {
     state.slot = null;
@@ -269,16 +332,16 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
     !ghost && state.slot && previewId && !plan.some((c) => c.id === previewId)
       ? courseById(previewId)
       : undefined;
-  const previewBlocks = preview ? blocksOf([preview]) : [];
-  const shape = gridShape([...blocks, ...ghostBlocks, ...previewBlocks]);
-  const rows = periodRows(shape.end);
+  const previewBlocks = preview ? blocksOf([preview], times) : [];
+  const shape = gridShape([...blocks, ...ghostBlocks, ...previewBlocks], times);
+  const rows = periodRows(times, shape);
   // Fit the grid to the room it has, so the frame does not scroll. It scrolls inside only on tiny screens.
   const room = $("tt-gridwrap").clientHeight;
-  px =
-    room > 0
-      ? Math.min(PX_MAX, Math.max(PX_MIN, (room - HEAD - 12) / (shape.end - shape.start)))
-      : 0.75;
+  const fit = room > 0 ? (room - HEAD - 12) / (shape.end - shape.start) : 0.75;
+  px = Math.max(PX_MIN, Math.min(PX_MAX, fit));
   const n = plan.length;
+  $<HTMLButtonElement>("tt-open-calendar").disabled = n === 0;
+  $<HTMLButtonElement>("tt-open-sheet").disabled = saved === 0;
   const summary = $("tt-summary");
   if (n) {
     const credits = el("span", "tt-credits");
@@ -289,7 +352,6 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
       credits,
     );
   } else {
-    const saved = planIds().length;
     summary.textContent = state.catalogTerms.includes(state.term)
       ? "No courses yet. Add one from the list."
       : saved
@@ -316,7 +378,7 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
     }
   }
   // A time that is already a row line (15:25, 18:15) needs no line of its own.
-  for (const row of rows) marks.delete(row.start + HALF_BREAK);
+  for (const [start] of Object.values(times.normal)) marks.delete(start);
   for (const d of shape.days) {
     const th = el("th", "tt-day", DAY_LABEL[d]);
     th.setAttribute("scope", "col");
@@ -333,7 +395,7 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
     th.appendChild(el(row.label === "Lunch" ? "span" : "b", "", row.label));
     if (row.label !== "Lunch") {
       // The row also covers the break after the class, so print the class times, not the row's.
-      const at = slotRange({ day: "M", period: Number(row.label), super: false });
+      const at = slotRange({ day: "M", period: Number(row.label), super: false }, times);
       th.appendChild(el("span", "tt-time", clock(at.start)));
       th.appendChild(el("span", "tt-time", clock(at.end)));
     }
@@ -384,13 +446,15 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const layer = el("div", "tt-blocks");
   layer.style.top = `${HEAD}px`;
   const colours = courseColours(plan);
-  for (const b of blocks) {
+  const side = lanes(blocks);
+  for (const [i, b] of blocks.entries()) {
     const course = plan.find((c) => c.id === b.id) as Course;
     const btn = el("button", `tt-block tt-c${colours.get(b.id)}`) as HTMLButtonElement;
     if (lastGrid.key === key && !lastGrid.ids.has(b.id)) btn.classList.add("tt-new");
     btn.type = "button";
     btn.dataset.block = b.id;
-    place(btn, b, shape);
+    place(btn, b, shape, side[i]);
+    if ((side[i]?.of ?? 1) > 1) btn.classList.add("tt-shared");
     // The name starts with the visible text (code, and "Super" when shown), as WCAG label-in-name asks.
     const shownText = b.super
       ? `${course.code} Super ${clock(b.start)} to ${clock(b.end)}`
@@ -432,7 +496,7 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const clash = ghost && !ghost.ok ? ghostBlocks[0] : undefined;
   $("tt-gridwrap").classList.toggle("tt-clashing", !!clash);
   if (clash && ghost) {
-    const codes = clashes(plan, ghost.course).map((c) => c.code);
+    const codes = clashes(plan, ghost.course, times).map((c) => c.code);
     const pop = el("div", "tt-pop", `Overlaps ${codes.join(", ")}`);
     pop.setAttribute("aria-hidden", "true"); // the toast announces it
     const col = shape.days.indexOf(clash.day);
@@ -465,18 +529,30 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
     inner.appendChild(line);
   }
   inner.appendChild(layer);
-  $("tt-gridwrap").replaceChildren(inner);
+  // The grid is rebuilt (also when its size changes): the focused course or cell stays focused.
+  const wrap = $("tt-gridwrap");
+  const held = wrap.contains(document.activeElement) ? document.activeElement?.ariaLabel : null;
+  wrap.replaceChildren(inner);
+  if (held)
+    [...wrap.querySelectorAll("button")]
+      .find((b) => b.ariaLabel === held)
+      ?.focus({ preventScroll: true });
 }
 
 function place(
   node: HTMLElement,
   b: { day: Day; start: number; end: number },
   shape: { days: Day[]; start: number },
+  { lane, of } = { lane: 0, of: 1 },
 ) {
   node.style.top = `${(b.start - shape.start) * px}px`;
   node.style.height = `${(b.end - b.start) * px}px`;
-  node.style.left = `${(shape.days.indexOf(b.day) / shape.days.length) * 100}%`;
-  node.style.width = `${100 / shape.days.length}%`;
+  // The first of several lanes is held by its right edge, so its minimum width grows away from the next.
+  const first = lane === 0 && of > 1;
+  const edge = ((shape.days.indexOf(b.day) + (first ? 1 : lane) / of) / shape.days.length) * 100;
+  if (first) node.style.right = `${100 - edge}%`;
+  else node.style.left = `${edge}%`;
+  node.style.width = `${100 / shape.days.length / of}%`;
 }
 
 function syncButtons() {
@@ -504,10 +580,10 @@ let clashTimer = 0;
 
 function addCourse(c: Course) {
   const plan = planCourses();
-  const result = canAdd(plan, c);
+  const result = canAdd(plan, c, times);
   if (!result.ok) {
     const shown = result.reason === "clash" && $("tt-plan").offsetParent !== null;
-    say(refusalMessage(c, result, plan), shown);
+    say(refusalMessage(c, result, plan, times), shown);
     if (shown) {
       renderPlan({ course: c, ok: false }); // show where it would have gone, briefly
       clearTimeout(clashTimer);
@@ -523,11 +599,19 @@ function addCourse(c: Course) {
   afterChange(`Added ${c.code}.`);
 }
 
+/** The button that opened the details can go with its course, which leaves the focus nowhere useful. */
+function rescueFocus() {
+  const at = document.activeElement;
+  if (!at || at === document.body || at.closest("dialog:not([open]), [hidden]"))
+    $("tt-plans").querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+}
+
 function removeCourse(c: Course) {
   const blocks = document.querySelectorAll(`[data-block="${c.id}"]`);
   const finish = () => {
     setCourses(planIds().filter((id) => id !== c.id));
     afterChange(`Removed ${c.code}.`);
+    rescueFocus();
   };
   if (!blocks.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return finish();
   for (const b of blocks) b.classList.add("tt-out"); // fade out first, then really remove
@@ -563,7 +647,7 @@ function openDetail(c: Course) {
     ["Times", formatSlots(c.slots, c.practice)],
     [
       "Hours",
-      blocksOf([c])
+      blocksOf([c], times)
         .map((b) => `${DAY_LABEL[b.day]} ${clock(b.start)} to ${clock(b.end)}`)
         .join(", "),
     ],
@@ -722,11 +806,63 @@ function pruneUnknown(term: string) {
     removed += ids.length - keep.length;
     plans.change((s) => edit(s, term, n, { courseIds: keep }));
   }
-  if (removed) {
+  // Storage that works shows the courses in the change notice instead.
+  if (removed && !seen.works()) {
     say(
       `${removed} ${removed === 1 ? "course" : "courses"} in your plans ${removed === 1 ? "is" : "are"} no longer offered and ${removed === 1 ? "was" : "were"} removed.`,
     );
   }
+}
+
+/** Every course in any plan of the term: its changes are kept, whichever plan it is in. */
+function termPlanned(term: string): string[] {
+  const s = plans.current();
+  return slotsOf(s, term).flatMap((n) => getPlan(s, term, n).courseIds);
+}
+
+/** Takes the snapshot of the term's plans. Only with its course list loaded, so a failed load keeps the old one. */
+function trackChanges(term: string) {
+  const catalog = state.catalogs.get(term);
+  if (catalog) seen.track(term, termPlanned(term), catalog.courses);
+}
+
+const CHANGE_LABEL: Record<Change["fields"][number]["field"], string> = {
+  time: "Time",
+  room: "Room",
+  instructors: "Instructors",
+  credits: "Credits",
+};
+
+/** Codes that overlap the course inside a plan. Courses of different plans may overlap: they are options. */
+function overlapping(id: string): string[] {
+  const s = plans.current();
+  const codes = slotsOf(s, state.term)
+    .flatMap((n) => planClashes(planCourses(getPlan(s, state.term, n).courseIds), times))
+    .flatMap(([a, b]) => (a.id === id ? b.code : b.id === id ? a.code : []));
+  return [...new Set(codes)];
+}
+
+function changeItem(ch: Change): HTMLLIElement {
+  const li = el("li", "tt-change") as HTMLLIElement;
+  const lines = [el("p", "font-bold", ch.code ? `${ch.code} ${ch.title}` : `Course no. ${ch.id}`)];
+  if (ch.removed) lines.push(el("p", "", "No longer offered"));
+  for (const f of ch.fields) {
+    const show = (v: string) =>
+      f.field === "time" ? formatSlots(v ? v.split(",") : []) : v || "none";
+    const text = `${CHANGE_LABEL[f.field]}: Was ${show(f.before)}. Now ${show(f.after)}.`;
+    lines.push(el("p", "", text));
+  }
+  const overlap = overlapping(ch.id);
+  if (overlap.length) lines.push(el("p", "", `Now overlaps ${overlap.join(", ")}`));
+  li.replaceChildren(...lines);
+  return li;
+}
+
+// The Course changes dialog: what changed in the open term's plans since the notice was dismissed.
+function openChanges() {
+  const catalog = state.catalogs.get(state.term)?.courses ?? [];
+  $("tt-changes-list").replaceChildren(...seen.changes(state.term, catalog).map(changeItem));
+  $<HTMLDialogElement>("tt-changes").showModal();
 }
 
 function renderTerms() {
@@ -807,6 +943,7 @@ async function pickTerm(term: string) {
     if (pick !== picks) return; // a later click won
     listed = term;
     $("tt-error").hidden = true;
+    trackChanges(term); // before pruneUnknown: a course it removes is still reported
     pruneUnknown(term);
     refreshAll();
   } catch {
@@ -956,6 +1093,7 @@ function clearEnrolled() {
 }
 
 function setView(view: "courses" | "plan") {
+  closeSheet();
   root.dataset.view = view;
   for (const b of root.querySelectorAll<HTMLButtonElement>("[data-view-button]")) {
     b.setAttribute("aria-pressed", String(b.dataset.viewButton === view));
@@ -981,7 +1119,7 @@ function wireDrag() {
         kind = "add";
         course = courseById(item.dataset.id);
         if ($("tt-plan").offsetParent === null) return false; // the grid is not on screen (phone)
-        const verdict = course ? canAdd(planCourses(), course) : null;
+        const verdict = course ? canAdd(planCourses(), course, times) : null;
         // Only a time clash has a place on the grid to show; a duplicate or a full plan is told on drop.
         if (course && verdict && (verdict.ok || verdict.reason === "clash")) {
           renderPlan({ course, ok: verdict.ok });
@@ -1088,6 +1226,112 @@ function wireDraft() {
     say("Plan deleted.");
   });
   $("tt-save-now").addEventListener("click", () => void plans.flush());
+  $("tt-open-calendar").addEventListener("click", openCalendar);
+  $("tt-cal-download").addEventListener("click", () =>
+    downloadFile(`icu-${state.term}-plan${slotNo()}.ics`, calendarText, "text/calendar"),
+  );
+  $("tt-cal-close").addEventListener("click", closeCalendar);
+  $("tt-open-sheet").addEventListener("click", openSheet);
+  $("tt-sheet-print").addEventListener("click", () => window.print());
+  $("tt-sheet-back").addEventListener("click", () => {
+    closeSheet();
+    $("tt-open-sheet").focus();
+  });
+  const cal = $<HTMLDialogElement>("tt-calendar");
+  cal.addEventListener("click", (e) => {
+    if (e.target === cal) closeCalendar(); // a tap on the backdrop
+  });
+  cal.addEventListener("cancel", (e) => {
+    e.preventDefault(); // Esc fades out too
+    closeCalendar();
+  });
+}
+
+// The Calendar dialog: the plan as a calendar file. The file is built when the dialog opens.
+let calendarText = "";
+
+function openCalendar() {
+  const dates = TERM_DATES[state.term];
+  const saved = readTimes(root.dataset.times);
+  const plan = planCourses();
+  const made = saved && calendarFile(plan, state.term, saved, new Date());
+  const ready = !!made && made.left.length < plan.length; // else the file would hold no class
+  calendarText = ready ? made.text : "";
+  $("tt-cal-dates").hidden = !ready;
+  if (dates)
+    $("tt-cal-dates").textContent =
+      `${termLabel(state.term)} classes: ${dates.first} to ${dates.last}`;
+  const left = $("tt-cal-left");
+  left.replaceChildren(
+    ...(made?.left ?? []).map(({ course, why }) =>
+      el(
+        "li",
+        "",
+        `${course.code} ${course.title}: not in the file, ${why === "recess" ? "meets in a recess" : "no class time"}`,
+      ),
+    ),
+  );
+  left.hidden = !made?.left.length;
+  $("tt-cal-help").hidden = !ready;
+  $("tt-cal-download").hidden = !ready;
+  const blocked = $("tt-cal-blocked");
+  blocked.hidden = ready;
+  if (!saved) blocked.textContent = "Period times could not be loaded. Reload to export.";
+  else if (!made) blocked.textContent = `${termLabel(state.term)} has no class dates yet.`;
+  else blocked.textContent = "No course in this plan has a weekly class to export.";
+  $<HTMLDialogElement>("tt-calendar").showModal();
+}
+
+function closeCalendar() {
+  closeDialog($<HTMLDialogElement>("tt-calendar"), () => $("tt-open-calendar").focus());
+}
+
+// The registration sheet: the plan as a printable table. It replaces the grid and the course list.
+function renderSheet() {
+  const term = state.term;
+  const slot = slotNo();
+  const plan = planCourses();
+  const rows = sheetRows(planIds(), state.catalogs.get(term)?.courses ?? []);
+  $("tt-sheet-title").textContent =
+    `${termLabel(term)} · ${displayName(slot, getPlan(plans.current(), term, slot).name)}`;
+  $("tt-sheet-rows").replaceChildren(
+    ...rows.map((r) => {
+      const tr = el("tr");
+      for (const [label, text] of [
+        ["Course no.", r.id],
+        ["Course", r.code],
+        ["Title", r.title],
+        ["Periods", r.periods],
+        ["Credits", r.credits],
+      ] as const) {
+        const td = el("td");
+        // The periods may wrap after a comma, never inside one such as "1/TU".
+        if (label === "Periods")
+          td.replaceChildren(...(text.match(/[^,]+,?/g) ?? []).flatMap((s) => [s, el("wbr")]));
+        else td.textContent = text;
+        td.dataset.label = label;
+        tr.appendChild(td);
+      }
+      return tr;
+    }),
+  );
+  const partial = rows.length > plan.length ? ", without the courses not in the list" : "";
+  $("tt-sheet-total").textContent = plan.length
+    ? `${formatCredits(totalCredits(plan))} credits${partial}`
+    : "Credits not known";
+}
+
+function openSheet() {
+  setView("plan"); // paper is as narrow as a phone, where the other view hides the sheet
+  renderSheet();
+  root.dataset.sheet = "open";
+  $("tt-sheet").hidden = false;
+  $("tt-sheet-title").focus();
+}
+
+function closeSheet() {
+  delete root.dataset.sheet;
+  $("tt-sheet").hidden = true;
 }
 
 function wire() {
@@ -1153,11 +1397,37 @@ function wire() {
     const c = courseById(b?.dataset.block);
     if (c) openDetail(c);
   });
+  $("tt-notice").addEventListener("click", (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>("button");
+    if (btn?.dataset.changes !== undefined) return openChanges();
+    const c = courseById(btn?.dataset.course);
+    if (c) openDetail(c);
+  });
+  const changesDlg = $<HTMLDialogElement>("tt-changes");
+  const closeChanges = () =>
+    closeDialog(changesDlg, () => {
+      const btn = $("tt-notice").querySelector<HTMLElement>("[data-changes]");
+      if (btn) btn.focus();
+      else focusChip(); // dismissed: the button is gone
+    });
+  $("tt-changes-close").addEventListener("click", closeChanges);
+  $("tt-changes-dismiss").addEventListener("click", () => {
+    seen.dismissChanges(state.term, state.catalogs.get(state.term)?.courses ?? []);
+    closeChanges();
+    renderNotice(planCourses());
+  });
+  changesDlg.addEventListener("click", (e) => {
+    if (e.target === changesDlg) closeChanges(); // a tap on the backdrop
+  });
+  changesDlg.addEventListener("cancel", (e) => {
+    e.preventDefault(); // Esc fades out too
+    closeChanges();
+  });
   const dlg = $<HTMLDialogElement>("tt-detail");
   $("tt-detail-close").addEventListener("click", () => closeDialog(dlg));
   $("tt-detail-remove").addEventListener("click", () => {
     const c = courseById(dlg.dataset.id);
-    closeDialog(dlg);
+    closeDialog(dlg, rescueFocus); // it may close before or after the block is gone
     if (!c) return;
     if (planIds().includes(c.id)) removeCourse(c);
     else addCourse(c);
@@ -1221,10 +1491,12 @@ function wire() {
 
 async function start() {
   wire();
+  seen.open(root.dataset.signedIn === "true" ? root.dataset.user : undefined);
   plans.init({
     signedIn: root.dataset.signedIn === "true",
     onChange: () => {
       refreshTerms();
+      trackChanges(state.term); // a course added now is known on the next visit
       renderPlanBar();
     },
     onData: () => {
@@ -1232,8 +1504,11 @@ async function start() {
       const gone = state.term && state.catalogTerms.length && !state.terms.includes(state.term);
       // Removed or hidden elsewhere: move on rather than keep adding to it.
       if (gone) void pickTerm(state.terms.at(-1) as string);
-      else if (state.catalogs.has(state.term) || !state.catalogTerms.includes(state.term))
+      else if (state.catalogs.has(state.term) || !state.catalogTerms.includes(state.term)) {
+        trackChanges(state.term);
+        pruneUnknown(state.term);
         refreshAll();
+      }
     },
     ask,
     onObsolete: (terms) =>

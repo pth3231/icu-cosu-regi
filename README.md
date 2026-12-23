@@ -17,11 +17,13 @@ A separate app that upgrades the course-registration experience of [ICUrriculum]
 |---|---|---|
 | 1. Auth and verification | Sign-in, professor requests, admin approval | Done |
 | 2. Catalog and timetable | Automated catalog update, interactive timetable | Done |
-| 3. Timetable depth | Safer saving, managing terms and plans, catalog updates across academic years | In progress |
-| 4. Calendar export | Put a plan on a calendar, notices when a planned course changes, registration-day sheet | Planned |
+| 3. Timetable depth | Safer saving, managing terms and plans, catalog updates across academic years | Done |
+| 4. Calendar export | Period times an admin can adjust, a plan on a calendar, notices when a planned course changes, registration-day sheet | Planned |
 | 5. Past-term records | Completed courses and credits | Planned |
-| 6. Graduation check | Major, Major-Minor and Double Major, driven by rules stored as data | Planned |
-| 7. Ratings and replies | Anonymous 1–10 ratings with discussion, professor replies, moderation | Planned |
+| 6. Optimization and hardening | Fewer requests, writes and code for the same features, security testing and fixes, a new home page, icons and look | Planned |
+| 7. Graduation check | Major, Major-Minor and Double Major, driven by rules stored as data | Planned |
+| 8. Ratings and replies | Anonymous 1–10 ratings with discussion, professor replies, moderation, course change reports | Planned |
+| 9. Admin tools | One place for every admin task, manual corrections to course schedules | Planned |
 
 Full scope: [docs/ideas/1-overview-ideas.md](docs/ideas/1-overview-ideas.md).
 

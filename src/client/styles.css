@@ -213,6 +213,116 @@
   }
 }
 
+/* Records pages. One line per course on a laptop, stacked on a phone. */
+@layer components {
+  .record-table {
+    margin-top: 0.75rem;
+    width: 100%;
+    text-align: left;
+  }
+  .record-table th {
+    padding-block: 0.4rem;
+    font-size: 0.8125rem;
+    color: var(--color-ink-soft);
+  }
+  .record-table td {
+    padding-block: 0.5rem;
+    border-top: 1px solid var(--color-line);
+    overflow-wrap: anywhere;
+    vertical-align: top;
+  }
+  .record-table :is(th, td):not(:last-child) {
+    padding-right: 1rem;
+  }
+  .record-table :is(th, td):not(:nth-child(2)) {
+    white-space: nowrap;
+  }
+  .record-head {
+    display: none;
+  }
+  .record-row {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+    padding-block: 1rem;
+  }
+  .record-row + .record-row {
+    border-top: 1px solid var(--color-line);
+  }
+  .record-row > * {
+    min-width: 0;
+  }
+  .record-wide {
+    grid-column: 1 / -1;
+  }
+  /* Links from the error list must not leave the field under the sticky header. */
+  .record-row .field {
+    scroll-margin-top: 7rem;
+  }
+  .record-check {
+    position: relative;
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    align-self: end;
+    gap: 0.6rem;
+  }
+  @media (max-width: 767px) {
+    .record-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .record-table tbody,
+    .record-table td {
+      display: block;
+    }
+    .record-table tbody tr {
+      display: block;
+      border-top: 1px solid var(--color-line);
+      padding-block: 0.6rem;
+    }
+    .record-table td {
+      border-top: 0;
+      padding-block: 0;
+    }
+  }
+  @media (min-width: 768px) {
+    .record-head,
+    .record-row {
+      display: grid;
+      grid-template-columns: 9rem minmax(0, 1fr) 6rem 4.5rem 9rem 4.5rem;
+      gap: 0.6rem;
+    }
+    .record-head {
+      align-items: end;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--color-ink-soft);
+    }
+    .record-row {
+      position: relative;
+      padding-block: 0.3rem;
+    }
+    .record-row + .record-row {
+      border-top: 0;
+    }
+    .record-wide {
+      grid-column: auto;
+    }
+    .record-check {
+      align-self: start;
+      justify-content: center;
+    }
+    .record-head > :is(:nth-child(4), :nth-child(6)) {
+      text-align: center;
+    }
+  }
+}
+
 /* Timetable page. Warm paper tokens; state is shown by text and shape, never by colour alone. */
 @layer components {
   .tt-frame {
@@ -366,6 +476,27 @@
     #tt-plans .tt-short {
       display: inline;
     }
+  }
+  /* One line above the grid and the list. It stays in the page when empty, so its text is announced. */
+  .tt-notice {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.3rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-danger);
+  }
+  .tt-notice:empty {
+    margin-top: -0.7rem; /* takes back the frame's gap */
+  }
+  .tt-notice-course {
+    min-width: 44px;
+    min-height: 44px;
+    font-weight: 800;
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   .tt-layout {
     display: grid;
@@ -633,6 +764,90 @@
     width: 100%;
     table-layout: fixed;
     border-collapse: collapse;
+  }
+  /* The registration sheet replaces the grid and the course list while it is open. */
+  #timetable[data-sheet] .tt-courses,
+  #timetable[data-sheet] #tt-gridwrap {
+    display: none;
+  }
+  #timetable[data-sheet] .tt-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tt-regsheet {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.25rem 0.25rem 1.25rem;
+  }
+  .tt-regsheet-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.6rem;
+  }
+  .tt-regsheet-bar h2 {
+    flex: 1 1 8.5rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .tt-regtable {
+    width: 100%;
+    margin-top: 0.75rem;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    white-space: nowrap; /* a code or number broken over two lines is easily copied wrong */
+  }
+  .tt-regtable th,
+  .tt-regtable td {
+    padding: 0.5rem 0.6rem;
+    border-bottom: 1px solid var(--color-line);
+    text-align: left;
+    vertical-align: top;
+  }
+  .tt-regtable [data-label="Title"] {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .tt-regtable wbr {
+    white-space: normal;
+  }
+  .tt-regsheet-total {
+    margin-top: 0.8rem;
+    text-align: right;
+  }
+  /* Screen only: paper is this narrow too, and there the table fits. */
+  @media screen and (max-width: 1023px) {
+    #timetable[data-sheet] .tt-bar {
+      display: none; /* the room goes to the courses; the sheet has its own total */
+    }
+    .tt-regtable thead {
+      display: none;
+    }
+    .tt-regtable,
+    .tt-regtable tbody,
+    .tt-regtable tr {
+      display: block;
+    }
+    .tt-regtable tr {
+      padding: 0.5rem 0;
+      border-bottom: 1px solid var(--color-line);
+    }
+    .tt-regtable td {
+      position: relative;
+      display: block;
+      border: 0;
+      padding: 0.1rem 0 0.1rem 5.5rem;
+    }
+    .tt-regtable td:empty {
+      display: none;
+    }
+    .tt-regtable td::before {
+      content: attr(data-label);
+      position: absolute;
+      left: 0;
+      color: var(--color-ink-soft);
+    }
   }
   .tt-grid th,
   .tt-grid td {
@@ -934,6 +1149,19 @@
     font-size: 0.58rem;
     color: var(--color-surface);
   }
+  /* Half a phone column is too narrow for a code, so it reads downwards. Its spoken name still says Super. */
+  @media (max-width: 1023px) {
+    .tt-shared {
+      min-width: 24px; /* the smallest target that is still easy to hit */
+      border-width: 2px;
+      border-radius: 0.6rem;
+      writing-mode: vertical-rl;
+      font-size: 0.625rem;
+    }
+    .tt-shared .tt-block-tag {
+      display: none;
+    }
+  }
   .tt-pulse {
     animation: pulse 0.9s ease-out 1;
     outline: 3px solid var(--color-danger);
@@ -1158,5 +1386,34 @@ main > * {
   .tt-gridinner.tt-swap {
     animation: none;
     transition: none;
+  }
+}
+
+/* While the registration sheet is open, print shows only that. Outside a layer, so it wins over the utility classes. */
+@media print {
+  html:has([data-sheet]),
+  body:has([data-sheet]),
+  [data-sheet],
+  body *:has([data-sheet]),
+  [data-sheet] *:has(#tt-sheet) {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    background: #fff;
+  }
+  body:has([data-sheet]) *:not(:has(#tt-sheet)):not(#tt-sheet, #tt-sheet *) {
+    display: none;
+  }
+  #tt-sheet {
+    height: auto;
+    overflow: visible;
+    padding: 0;
+    color: #000;
+  }
+  .tt-regsheet-bar .btn {
+    display: none;
+  }
+  .tt-regtable tr {
+    break-inside: avoid;
   }
 }

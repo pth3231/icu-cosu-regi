@@ -57,6 +57,96 @@ test.describe("layout", () => {
   });
 });
 
+test.describe("Records in the main navigation", () => {
+  const mainNav = 'nav[aria-label="Main"]:visible';
+
+  test("a guest sees no Records link", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator(mainNav)).toBeVisible();
+    await expect(page.locator(mainNav).getByRole("link", { name: "Records" })).toHaveCount(0);
+  });
+
+  for (const [role, tabs] of [
+    ["student", 5],
+    ["professor", 4],
+    ["admin", 5],
+  ] as const) {
+    test(`opens Records as ${role}`, async ({ page }, info) => {
+      await devLogin(page, `nav-${role}-${run}-${info.project.name}@icu.ac.jp`, role);
+      // Until the stylesheet applies, both navigations are visible.
+      await page.waitForLoadState();
+      await page.locator(mainNav).getByRole("link", { name: "Records", exact: true }).click();
+      await expect(page).toHaveURL("/records");
+    });
+
+    test(`the ${role} header stays on one line on a tablet`, async ({ page }, info) => {
+      test.skip(info.project.name !== "laptop", "the header navigation shows from 768 px");
+      await devLogin(page, `head-${role}-${run}@icu.ac.jp`, role);
+      for (const width of [768, 820, 1024]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto("/records");
+        const wrapped = await page
+          .locator("header :is(a, button)")
+          .evaluateAll((all) =>
+            all.filter((el) => el.getBoundingClientRect().height > 45).map((el) => el.textContent),
+          );
+        expect(wrapped, `${width} px`).toEqual([]);
+      }
+    });
+
+    test(`the ${role} tab bar fits at 360 px and 375 px`, async ({ page }, info) => {
+      test.skip(info.project.name !== "phone", "the tab bar shows on phones");
+      await devLogin(page, `bar-${role}-${run}@icu.ac.jp`, role);
+      for (const width of [360, 375]) {
+        await page.setViewportSize({ width, height: 812 });
+        await page.goto("/records");
+        const found = await page.locator(mainNav).evaluate((bar, width) => {
+          const links = [...bar.querySelectorAll("a")];
+          const inside = (r: DOMRect, box: DOMRect) =>
+            r.left >= box.left - 0.5 &&
+            r.right <= box.right + 0.5 &&
+            r.top >= box.top - 0.5 &&
+            r.bottom <= box.bottom + 0.5;
+          // The text itself is measured, so a label that wraps, or is clipped by its tab, is found.
+          const cutOff = (tab: Element) => {
+            const walker = document.createTreeWalker(tab, NodeFilter.SHOW_TEXT);
+            const lines: DOMRect[] = [];
+            while (walker.nextNode()) {
+              if (walker.currentNode.parentElement?.closest("svg")) continue;
+              const range = document.createRange();
+              range.selectNodeContents(walker.currentNode);
+              lines.push(...range.getClientRects());
+            }
+            const box = tab.getBoundingClientRect();
+            return lines.length !== 1 || !lines.every((line) => inside(line, box));
+          };
+          return {
+            tabs: links.length,
+            sideways: Math.max(document.documentElement.scrollWidth, bar.scrollWidth) > width,
+            small: links
+              .filter((a) => {
+                const r = a.getBoundingClientRect();
+                return r.width < 44 || r.height < 44;
+              })
+              .map((a) => a.textContent),
+            outside: links
+              .filter((a) => !inside(a.getBoundingClientRect(), bar.getBoundingClientRect()))
+              .map((a) => a.textContent),
+            cutOff: links.filter(cutOff).map((a) => a.textContent),
+          };
+        }, width);
+        expect(found, `${width} px`).toEqual({
+          tabs,
+          sideways: false,
+          small: [],
+          outside: [],
+          cutOff: [],
+        });
+      }
+    });
+  }
+});
+
 test.describe("flows", () => {
   test("a student signs in and out", async ({ page }, info) => {
     await devLogin(page, `s1-${run}-${info.project.name}@icu.ac.jp`, "student");
@@ -96,7 +186,48 @@ test.describe("flows", () => {
   });
 });
 
+test.describe("admin period times", () => {
+  // The database is shared with tests running at the same time, so only unchanged times are saved.
+  test("the admin fixes a wrong time, saves and resets", async ({ page }, info) => {
+    const problems: string[] = [];
+    page.on("pageerror", (e) => problems.push(e.message));
+    await devLogin(page, `t-${run}-${info.project.name}@icu.ac.jp`, "admin");
+    await page.goto("/admin/requests");
+    await page.getByRole("link", { name: "Period times" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Period times" })).toBeVisible();
+
+    const end = page.getByRole("group", { name: "Super 4" }).getByLabel("End");
+    await expect(end).toHaveValue("15:15");
+    await end.fill("13:30");
+    await page.getByRole("button", { name: "Save times" }).click();
+    const summary = page.getByRole("alert");
+    await expect(summary).toContainText("Nothing was saved");
+    await expect(end).toHaveValue("13:30");
+    await expect(end).toHaveAccessibleDescription(/at least 30 minutes after the start/);
+    await summary.getByRole("link", { name: /^Super 4/ }).click();
+    await expect(page.getByRole("group", { name: "Super 4" })).toBeInViewport();
+
+    const layout = await page.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      small: [...document.querySelectorAll("main a, main button, main input")]
+        .map((e) => (e.matches("[type=checkbox]") ? (e.closest("label") as Element) : e))
+        .filter((e) => e.getBoundingClientRect().height < 43.5)
+        .map((e) => e.textContent),
+    }));
+    expect(layout).toEqual({ overflow: 0, small: [] });
+
+    await end.fill("15:15");
+    await page.getByRole("button", { name: "Save times" }).click();
+    await expect(page.getByRole("status")).toHaveText("Times saved.");
+
+    await page.getByLabel("I want the official times back").check();
+    await page.getByRole("button", { name: "Reset times" }).click();
+    await expect(page.getByRole("status")).toHaveText("The official times are back.");
+    expect(problems).toEqual([]);
+  });
+});
+
 async function newPage(browser: Browser) {
-  const context = await browser.newContext({ baseURL: `http://localhost:8790` });
+  const context = await browser.newContext();
   return context.newPage();
 }

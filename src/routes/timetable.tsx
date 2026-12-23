@@ -1,14 +1,28 @@
 import { Hono } from "hono";
+import { readTimeRows } from "../db/period-times";
 import type { Env } from "../env";
+import { timesFrom } from "../timetable/schedule";
 import { jstDate } from "../timetable/terms";
 import { Layout } from "../views/layout";
 
 export const timetable = new Hono<Env>();
 
+/** The period times as JSON. Empty when they cannot be read: the page then uses the official table. */
+async function timesJson(db: D1Database) {
+  try {
+    return JSON.stringify(timesFrom(await readTimeRows(db)));
+  } catch (err) {
+    const cause = err instanceof Error ? err.message : String(err);
+    console.error(`GET /timetable: period times not read: ${cause.slice(0, 300)}`);
+    return "";
+  }
+}
+
 // Open to everyone. Saving to an account is the only part that needs sign-in (see /api/plans).
-timetable.get("/", (c) => {
+timetable.get("/", async (c) => {
   const session = c.get("session");
   const user = session && { role: session.role };
+  const times = await timesJson(c.env.DB);
   return c.html(
     <Layout title="Timetable" user={user} tab="timetable" script="/timetable.js" fixed>
       <div
@@ -17,6 +31,7 @@ timetable.get("/", (c) => {
         data-signed-in={user ? "true" : "false"}
         data-user={user ? String(session?.id) : undefined}
         data-today={jstDate(Date.now())}
+        data-times={times}
         data-view="courses"
       >
         <h1 class="sr-only">Timetable</h1>
@@ -42,6 +57,7 @@ timetable.get("/", (c) => {
             <legend class="sr-only">Plan</legend>
           </fieldset>
         </div>
+        <div id="tt-notice" class="tt-notice" role="status" />
         <div class="tt-layout">
           <section class="tt-courses" aria-label="Courses">
             <div class="tt-search">
@@ -81,11 +97,43 @@ timetable.get("/", (c) => {
           </section>
           <section class="tt-plan" aria-label="Timetable" id="tt-plan">
             <div id="tt-gridwrap" class="tt-gridwrap" />
+            <section id="tt-sheet" class="tt-regsheet" aria-label="Registration sheet" hidden>
+              <div class="tt-regsheet-bar">
+                <h2 id="tt-sheet-title" class="text-lg font-bold" tabindex={-1}>
+                  Registration sheet
+                </h2>
+                <button type="button" id="tt-sheet-print" class="btn btn-primary">
+                  Print
+                </button>
+                <button type="button" id="tt-sheet-back" class="btn btn-quiet">
+                  Back
+                </button>
+              </div>
+              <table class="tt-regtable" aria-labelledby="tt-sheet-title">
+                <thead>
+                  <tr>
+                    <th scope="col">Course no.</th>
+                    <th scope="col">Course</th>
+                    <th scope="col">Title</th>
+                    <th scope="col">Periods</th>
+                    <th scope="col">Credits</th>
+                  </tr>
+                </thead>
+                <tbody id="tt-sheet-rows" />
+              </table>
+              <p id="tt-sheet-total" class="tt-regsheet-total font-bold" />
+            </section>
             <div class="tt-bar">
               <p id="tt-summary" class="tt-summary" />
               <p id="tt-save" class="tt-save" role="status" aria-live="polite" />
               <button type="button" id="tt-save-now" class="btn btn-quiet" hidden>
                 Save now
+              </button>
+              <button type="button" id="tt-open-calendar" class="btn btn-quiet" disabled>
+                Calendar
+              </button>
+              <button type="button" id="tt-open-sheet" class="btn btn-quiet" disabled>
+                Sheet
               </button>
               {!user && <p class="tt-note">Sign in to keep this plan on all your devices.</p>}
               <div id="tt-trash" class="tt-trash" hidden>
@@ -94,6 +142,50 @@ timetable.get("/", (c) => {
             </div>
           </section>
         </div>
+        <dialog id="tt-calendar" class="tt-dialog" aria-labelledby="tt-calendar-title">
+          <h2 id="tt-calendar-title" class="text-lg font-bold">
+            Calendar file
+          </h2>
+          <p id="tt-cal-dates" class="mt-2 text-sm" />
+          <p id="tt-cal-blocked" class="mt-2 text-sm" hidden />
+          <ul id="tt-cal-left" class="mt-2 space-y-2 text-sm" />
+          <div id="tt-cal-help" class="mt-3 space-y-2 text-sm text-ink-soft">
+            <p>
+              The file does not update itself. Holidays follow ICU's calendar; check any course that
+              does not run all term.
+            </p>
+            <p>
+              To import on a computer, use Google Calendar, Settings, Import and export. Import it
+              into a new calendar so it can be removed in one step.
+            </p>
+          </div>
+          <div class="mt-5 flex gap-3">
+            <button type="button" id="tt-cal-download" class="btn btn-primary flex-1">
+              Download file
+            </button>
+            <button type="button" id="tt-cal-close" class="btn btn-quiet">
+              Close
+            </button>
+          </div>
+        </dialog>
+        <dialog id="tt-changes" class="tt-dialog" aria-labelledby="tt-changes-title">
+          <h2 id="tt-changes-title" class="text-lg font-bold" tabindex={-1} autofocus>
+            Course changes
+          </h2>
+          <p class="mt-2 text-sm text-ink-soft">
+            Changes since you last looked at this term's plans. Dismiss clears them until the next
+            change.
+          </p>
+          <ul id="tt-changes-list" class="mt-3 space-y-3 text-sm" />
+          <div class="mt-5 flex gap-3">
+            <button type="button" id="tt-changes-dismiss" class="btn btn-primary flex-1">
+              Dismiss
+            </button>
+            <button type="button" id="tt-changes-close" class="btn btn-quiet">
+              Close
+            </button>
+          </div>
+        </dialog>
         <p id="tt-toast" class="tt-toast" role="status" aria-live="polite" hidden />
         <p id="tt-error" class="tt-error" role="alert" hidden />
         <dialog id="tt-menu" class="tt-dialog" aria-labelledby="tt-menu-title">
