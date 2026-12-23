@@ -529,7 +529,14 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
     inner.appendChild(line);
   }
   inner.appendChild(layer);
-  $("tt-gridwrap").replaceChildren(inner);
+  // The grid is rebuilt (also when its size changes): the focused course or cell stays focused.
+  const wrap = $("tt-gridwrap");
+  const held = wrap.contains(document.activeElement) ? document.activeElement?.ariaLabel : null;
+  wrap.replaceChildren(inner);
+  if (held)
+    [...wrap.querySelectorAll("button")]
+      .find((b) => b.ariaLabel === held)
+      ?.focus({ preventScroll: true });
 }
 
 function place(

@@ -1,10 +1,10 @@
 import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
 import type { Role } from "../db/users";
-import { CalendarIcon, CapIcon, HomeIcon, Logo, ShieldIcon, UserIcon } from "./icons";
+import { CalendarIcon, CapIcon, HomeIcon, Logo, RecordsIcon, ShieldIcon, UserIcon } from "./icons";
 
 type Viewer = { role: Role } | null;
-type Tab = "home" | "timetable" | "role" | "account";
+type Tab = "home" | "timetable" | "records" | "role" | "account";
 
 const navLink = (active: boolean) => `nav-link${active ? " nav-link-on" : ""}`;
 
@@ -62,7 +62,7 @@ export const Layout = ({
             >
               <a href="/" class="flex min-h-11 items-center gap-2 font-bold tracking-tight">
                 <Logo />
-                <span>ICU Course Registration</span>
+                <span class={user ? "md:max-lg:sr-only" : undefined}>ICU Course Registration</span>
               </a>
               <nav class="hidden items-center gap-3 md:flex" aria-label="Main">
                 <div class="nav-tray">
@@ -82,6 +82,15 @@ export const Layout = ({
                   >
                     Timetable
                   </a>
+                  {user && (
+                    <a
+                      href="/records"
+                      class={navLink(tab === "records")}
+                      aria-current={tab === "records" ? "page" : undefined}
+                    >
+                      Records
+                    </a>
+                  )}
                   {user && user.role !== "professor" && (
                     <a href={roleHref} class={navLink(tab === "role")}>
                       {roleLabel}
@@ -149,6 +158,18 @@ export const Layout = ({
               </span>
               Timetable
             </a>
+            {user && (
+              <a
+                href="/records"
+                class={tabLink(tab === "records")}
+                aria-current={tab === "records" ? "page" : undefined}
+              >
+                <span class="tab-ico">
+                  <RecordsIcon />
+                </span>
+                Records
+              </a>
+            )}
             {user && user.role !== "professor" && (
               <a href={roleHref} class={tabLink(tab === "role")}>
                 <span class="tab-ico">{user.role === "admin" ? <ShieldIcon /> : <CapIcon />}</span>

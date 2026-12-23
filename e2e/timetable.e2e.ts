@@ -1855,18 +1855,19 @@ test.describe("timetable page: visual polish (#122)", () => {
     expect(bar.shadow).toBe("none");
     if (info.project.name !== "laptop") return;
     const grid = (await page.locator("#tt-gridwrap").boundingBox()) as { x: number; width: number };
-    const sum = (await page.locator("#tt-summary").boundingBox()) as { x: number };
-    // The right-most visible item in the bar (the save state, or the Save now button) ends at the grid's edge.
-    const right = await page.locator(".tt-bar").evaluate((bar) =>
-      Math.max(
-        ...[...bar.children]
-          .map((c) => c.getBoundingClientRect())
-          .filter((r) => r.width > 0)
-          .map((r) => r.right),
-      ),
+    // The visible items (summary first) stand side by side, and the last one ends at the grid's edge.
+    const items = await page.locator(".tt-bar").evaluate((bar) =>
+      [...bar.children]
+        .filter((c) => c.getBoundingClientRect().width > 0)
+        .map((c) => {
+          const r = c.getBoundingClientRect();
+          return { id: c.id, left: r.left, right: r.right };
+        }),
     );
-    expect(sum.x).toBeGreaterThan(grid.x + grid.width * 0.5);
-    expect(grid.x + grid.width - right).toBeLessThanOrEqual(16);
+    expect(items[0]?.id).toBe("tt-summary");
+    const gaps = items.slice(1).map((item, i) => item.left - (items[i]?.right ?? 0));
+    expect(gaps.every((gap) => gap >= 0 && gap <= 16)).toBe(true);
+    expect(grid.x + grid.width - (items.at(-1)?.right ?? 0)).toBeLessThanOrEqual(16);
   });
 
   test("course cards have roomy vertical padding", async ({ page }) => {
@@ -2307,6 +2308,25 @@ async function useTimes(page: Page, times: Times | null) {
     await route.fulfill({ response: res, body });
   });
 }
+
+test("the grid keeps the focused course or cell when it redraws (#194)", async ({ page }, info) => {
+  await openPlanPage(page);
+  const { a } = await pickPair(page);
+  await add(page, a);
+  await showPlan(page, info);
+  const block = page.locator(`[data-block="${a.id}"]`).last();
+  const cell = page.locator(".tt-cell-btn").last();
+  const size = page.viewportSize() as { width: number; height: number };
+  for (const target of [block, cell]) {
+    await page.setViewportSize(size);
+    await expect(target).toBeVisible();
+    await target.evaluate((e) => e.setAttribute("data-old", ""));
+    await target.focus();
+    await page.setViewportSize({ ...size, height: size.height - 60 });
+    await expect(target).not.toHaveAttribute("data-old"); // it was rebuilt
+    await expect(target).toBeFocused();
+  }
+});
 
 test.describe("timetable page: saved period times (#138)", () => {
   // Period 3 runs into super period 4.
