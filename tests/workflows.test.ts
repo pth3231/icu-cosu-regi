@@ -90,6 +90,37 @@ describe("the catalog update workflow", () => {
   });
 });
 
+describe("the major import workflow", () => {
+  const text = source("catalog-majors.yml");
+
+  it("starts by hand only, as a dry run by default", () => {
+    const triggers = text.slice(text.indexOf("\non:"), text.indexOf("\npermissions:"));
+    expect(triggers.match(/^ {2}\w+:/gm)).toEqual(["  workflow_dispatch:"]);
+    expect(triggers).toMatch(/dry_run:[\s\S]*?default:\s*true/);
+    expect(text).toMatch(/DRY_RUN:\s*\$\{\{ inputs\.dry_run \}\}/);
+  });
+
+  it("never runs beside the weekly update, and stops after 30 minutes", () => {
+    expect(text).toMatch(
+      /concurrency:\s*\n\s+group:\s*catalog-update\s*\n\s+cancel-in-progress:\s*false/,
+    );
+    expect(text).toMatch(/timeout-minutes:\s*30\n/);
+  });
+
+  it("opens a pull request that never merges itself", () => {
+    expect(text).toMatch(/run: \.github\/scripts\/open-catalog-pr\.sh/);
+    expect(text).toMatch(/^\s+VERDICT: review$/m);
+    expect(text).not.toMatch(/merge|contents: write|pull-requests/);
+  });
+
+  it("keeps the two tokens apart, like the weekly update", () => {
+    expect(text).toMatch(/persist-credentials:\s*false/);
+    expect(text.match(/CATALOG_BOT_TOKEN/g)).toHaveLength(1);
+    expect(text.indexOf("CATALOG_BOT_TOKEN")).toBeGreaterThan(text.indexOf("Open pull request"));
+    expect(text.lastIndexOf("ICU_PASS")).toBeLessThan(text.indexOf("Open pull request"));
+  });
+});
+
 describe("CI", () => {
   // CI does not run again on develop, so these rules are what guarantees merged code was tested.
   it("tests every pull request before it can merge and does not repeat it on develop", () => {

@@ -6,14 +6,14 @@ import type { GateResult, Verdict } from "./gates";
 
 const LIST_MAX = 40;
 const VALUE_MAX = 80;
-const HEADLINE: Record<Verdict, string> = {
+export const HEADLINE: Record<Verdict, string> = {
   publish: "publish",
   review: "needs review (never auto-merged)",
   reject: "rejected, nothing is published",
   unchanged: "no change",
 };
 
-const code = (s: string) => `\`${s.replace(/`/g, "'").replace(/\s+/g, " ")}\``;
+export const code = (s: string) => `\`${s.replace(/`/g, "'").replace(/\s+/g, " ")}\``;
 const short = (v: unknown) => {
   // A field that one side of the diff does not have is undefined, which JSON.stringify cannot print.
   const s = v === undefined ? "(none)" : typeof v === "string" ? v : JSON.stringify(v);

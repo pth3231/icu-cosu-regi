@@ -16,8 +16,9 @@ export function academicYear(date: string): number {
 
 export const INDEX_PATH = "public/catalog/index.json";
 
-export const renderIndex = (catalogs: Catalog[]) =>
-  `${JSON.stringify({ terms: catalogs.map((c) => ({ term: c.term, season: c.season, updated: c.updated })) }, null, 1)}\n`;
+/** `majors` is the date of majors.json, when that file exists. */
+export const renderIndex = (catalogs: Catalog[], majors?: string) =>
+  `${JSON.stringify({ terms: catalogs.map((c) => ({ term: c.term, season: c.season, updated: c.updated })), majors }, null, 1)}\n`;
 
 export function buildUpdate(input: {
   prev: Catalog[];
@@ -25,8 +26,10 @@ export function buildUpdate(input: {
   date: string;
   /** The change list page, when it was fetched. Used only for the report. */
   changeListHtml?: string;
+  /** The date of majors.json, kept in the index. */
+  majors?: string;
 }) {
-  const { prev, pages, date, changeListHtml } = input;
+  const { prev, pages, date, changeListHtml, majors } = input;
   const next: Catalog[] = [];
   const skipped: number[] = [];
   for (const p of pages) {
@@ -75,7 +78,7 @@ export function buildUpdate(input: {
     const nextTerms = new Set(next.map((c) => c.term));
     const kept = prev.filter((c) => !nextTerms.has(c.term));
     const all = [...kept, ...next].sort((a, b) => a.term.localeCompare(b.term));
-    files.push({ path: INDEX_PATH, content: renderIndex(all) });
+    files.push({ path: INDEX_PATH, content: renderIndex(all, majors) });
   }
   return { verdict, results, report, files, skipped };
 }

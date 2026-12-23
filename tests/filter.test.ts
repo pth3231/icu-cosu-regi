@@ -124,3 +124,42 @@ describe("searchCourses with a time slot", () => {
     expect(ids(searchCourses(pool, { slot: cell(3, "M"), text: "bbb" }, OFFICIAL))).toEqual(["2"]);
   });
 });
+
+describe("searchCourses with majors", () => {
+  // Guesses: the major ids are made up. ELA101 has no major.
+  const majorsOf = { GEX001: ["ge"], BIO210: ["bio", "env"] };
+
+  it("keeps everything when no major is picked", () => {
+    expect(ids(searchCourses(list, { majorsOf }, OFFICIAL))).toEqual(["2", "3", "4", "1"]);
+    expect(ids(searchCourses(list, { majors: [], majorsOf }, OFFICIAL))).toEqual([
+      "2",
+      "3",
+      "4",
+      "1",
+    ]);
+  });
+
+  it("keeps the courses of one major and drops a course that has none", () => {
+    expect(ids(searchCourses(list, { majors: ["env"], majorsOf }, OFFICIAL))).toEqual(["2", "3"]);
+  });
+
+  it("keeps a course that has any of two majors", () => {
+    expect(ids(searchCourses(list, { majors: ["ge", "bio"], majorsOf }, OFFICIAL))).toEqual([
+      "2",
+      "3",
+      "1",
+    ]);
+  });
+
+  it("combines with text, language and slot", () => {
+    const majors = ["ge", "bio"];
+    expect(ids(searchCourses(list, { majors, majorsOf, text: "cell" }, OFFICIAL))).toEqual([
+      "2",
+      "3",
+    ]);
+    expect(ids(searchCourses(list, { majors, majorsOf, lang: "J" }, OFFICIAL))).toEqual(["3", "1"]);
+    const pool = [c("1", { code: "BIO210" }), c("2", { code: "GEX001", slots: ["4/M"] }), c("3")];
+    const slot = slotRange({ day: "M", period: 3, super: false }, OFFICIAL);
+    expect(ids(searchCourses(pool, { majors, majorsOf, slot }, OFFICIAL))).toEqual(["1"]);
+  });
+});

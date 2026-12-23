@@ -11,7 +11,7 @@ export type Verdict = "publish" | "review" | "reject" | "unchanged";
 
 // Patterns that would mean personal data or page markup leaked into the catalog.
 // Matches are counted, never shown, because the match itself might be personal.
-const PERSONAL: [string, RegExp][] = [
+export const PERSONAL: [string, RegExp][] = [
   ["login line", /login\s*id/i],
   ["student id", /\bc\d{6}[a-z]\b/i],
   ["email address", /[\w.+-]+@[\w-]+\.[\w.-]+/],

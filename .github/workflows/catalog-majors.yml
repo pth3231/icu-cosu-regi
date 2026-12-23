@@ -1,0 +1,44 @@
+name: Catalog majors
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Validate and report only, change nothing
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: catalog-update
+  cancel-in-progress: false
+jobs:
+  majors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: catalog
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Read, check and write the majors
+        id: scrape
+        run: npm run catalog:majors
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          ICU_USER: ${{ secrets.ICU_USER }}
+          ICU_PASS: ${{ secrets.ICU_PASS }}
+      - name: Open pull request
+        if: steps.scrape.outputs.changed == 'true'
+        run: .github/scripts/open-catalog-pr.sh
+        env:
+          GH_TOKEN: ${{ secrets.CATALOG_BOT_TOKEN }}
+          TARGET: ${{ vars.CATALOG_TARGET_BRANCH || 'main' }}
+          ISSUE: "127"
+          # Never "publish", so the owner always reads the run first.
+          VERDICT: review
+          REPO: ${{ github.repository }}
