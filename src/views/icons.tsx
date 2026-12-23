@@ -23,6 +23,13 @@ export const CalendarIcon = () => (
     <path d="M4 10h16M9 5v-2M15 5v-2M9 14h2M13 14h2M9 17h2" />
   </svg>
 );
+export const RecordsIcon = () => (
+  <svg {...base}>
+    <title>Records</title>
+    <path d="M7 4h10a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" />
+    <path d="M9 9h6M9 13h6M9 17h3" />
+  </svg>
+);
 export const CapIcon = () => (
   <svg {...base}>
     <title>Professor</title>

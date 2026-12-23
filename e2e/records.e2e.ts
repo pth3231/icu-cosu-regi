@@ -1,4 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
+import type { Course } from "../src/timetable/catalog";
+import { formatCredits } from "../src/timetable/plan";
+import { currentTerm, jstDate, termLabel, termOrder } from "../src/timetable/terms";
 
 const run = Math.random().toString(36).slice(2, 8);
 
@@ -32,7 +35,7 @@ test("a student records a past term by hand, edits a result and deletes it", asy
   page.on("pageerror", (e) => messages.push(e.message));
 
   await devLogin(page, `rec-${run}-${info.project.name}@icu.ac.jp`);
-  await page.getByRole("link", { name: /Records/ }).click();
+  await page.getByRole("link", { name: "Records: the courses you have taken" }).click();
   await expect(page.getByRole("heading", { name: "No records yet" })).toBeVisible();
   await expectGoodLayout(page);
 
@@ -140,4 +143,46 @@ test("the longest code stays inside its panel at every width", async ({ page }, 
     });
     expect(past, `${width}px`).toBeLessThanOrEqual(0);
   }
+});
+
+test("a student records a term from its plan", async ({ page }, info) => {
+  const messages: string[] = [];
+  page.on("console", (m) => messages.push(m.text()));
+  page.on("pageerror", (e) => messages.push(e.message));
+
+  await devLogin(page, `plan-${run}-${info.project.name}@icu.ac.jp`);
+  // Real catalog files: any term that has started, and any course that can be planned and counts.
+  const { terms } = await (await page.request.get("/catalog/index.json")).json();
+  const now = termOrder(currentTerm(jstDate(Date.now())));
+  const term = terms.map((t: { term: string }) => t.term).find((t: string) => termOrder(t) <= now);
+  const { courses } = await (await page.request.get(`/catalog/${term}.json`)).json();
+  const course: Course = courses.find(
+    (c: Course) => c.slots.length && c.creditsCounted && c.credits,
+  );
+  // The longest name a plan can have, without a space to break at.
+  const name = "W".repeat(24);
+  const put = await page.request.put(`/api/plans/${term}/1`, {
+    headers: { origin: new URL(page.url()).origin },
+    data: { name, courseIds: [course.id] },
+  });
+  expect(put.status()).toBe(200);
+
+  await page.goto("/records");
+  await expect(page.getByRole("heading", { name: "To record" })).toBeVisible();
+  await expectGoodLayout(page);
+  await page.getByRole("link", { name: `From ${name} ${termLabel(term)}` }).click();
+  const first = page.getByRole("group", { name: "Course 1" });
+  await expect(first.getByLabel("Code")).toHaveValue(course.code);
+  await expect(first.getByLabel("Title")).toHaveValue(course.title);
+  await expect(first.getByLabel("Result")).toHaveValue("passed");
+  await expectGoodLayout(page);
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(page.getByRole("status")).toHaveText(`${termLabel(term)} saved.`);
+  await expect(page.getByRole("heading", { name: "To record" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Recorded" })).toBeVisible();
+  const credits = formatCredits(course.credits ?? 0);
+  await expect(page.getByText(new RegExp(`^${credits} credits? passed$`)).first()).toBeVisible();
+  await expect(page.getByRole("row", { name: new RegExp(course.code) })).toContainText("Passed");
+  expect(messages).toEqual([]);
 });

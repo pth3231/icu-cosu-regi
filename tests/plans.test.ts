@@ -262,6 +262,23 @@ describe("invalid plans", () => {
     const c = await signInAs("ann@icu.ac.jp", "student");
     expect((await put(c, "2026W", 1, { name: "", courseIds: ["30001"] })).status).toBe(404);
   });
+
+  it("names a missing or unusable catalog in the answer, and stores nothing", async () => {
+    const c = await signInAs("ann@icu.ac.jp", "student");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const answer = async (status: number, text: string) => {
+      const ASSETS = { fetch: async () => new Response(text, { status }) } as unknown as Fetcher;
+      const init = json("PUT", c, { name: "", courseIds: ["30001"] });
+      const res = await app.request(`${ORIGIN}/api/plans/2026A/1`, init, { ...env, ASSETS });
+      return [res.status, await res.json()];
+    };
+    expect(await answer(404, "")).toEqual([404, { error: "unknown_term" }]);
+    for (const text of ["not json", '{"term":"2026A"}']) {
+      expect(await answer(200, text), text).toEqual([500, { error: "catalog_unavailable" }]);
+    }
+    log.mockRestore();
+    expect(await list(c)).toEqual([]);
+  });
 });
 
 describe("saved period times", () => {
