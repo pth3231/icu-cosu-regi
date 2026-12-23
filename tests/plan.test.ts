@@ -7,6 +7,7 @@ import {
   formatCredits,
   MAX_COURSES,
   planClashes,
+  sheetRows,
   totalCredits,
   validatePlan,
 } from "../src/timetable/plan";
@@ -323,5 +324,45 @@ describe("formatCredits", () => {
     expect(formatCredits(totalCredits([three, pe, pe]))).toBe("3 2/3");
     expect(formatCredits(totalCredits([pe, pe, pe]))).toBe("1");
     expect(formatCredits(totalCredits(Array(20).fill(pe)))).toBe("6 2/3");
+  });
+});
+
+describe("sheetRows", () => {
+  const lab = course(["3/M", "*4/W", "5/F"], {
+    id: "30102",
+    code: "PHY201",
+    section: "B",
+    title: "Physics",
+    practice: ["5/F"],
+  });
+  const art = course([], {
+    id: "30205",
+    code: "ART101",
+    title: "Drawing",
+    credits: 9,
+    creditsCounted: false,
+    creditsText: "(9)",
+  });
+  const math = course(["1/TU"], { id: "30001", code: "MTH101", title: "Algebra" });
+
+  it("lists the plan's courses in code order and leaves the plan's own order alone", () => {
+    const planned = [lab.id, art.id, math.id];
+    const rows = sheetRows(planned, [math, course(["2/M"]), lab, art]);
+    expect(rows.map((r) => r.id)).toEqual([art.id, math.id, lab.id]);
+    expect(planned).toEqual([lab.id, art.id, math.id]);
+  });
+
+  it("writes the section, the periods and the credits as the rest of the app does", () => {
+    expect(sheetRows([lab.id, art.id], [lab, art])).toEqual([
+      { id: "30205", code: "ART101", title: "Drawing", periods: "No set time", credits: "(9)" },
+      { id: "30102", code: "PHY201 B", title: "Physics", periods: "3/M,*4/W,(5/F)", credits: "3" },
+    ]);
+  });
+
+  it("keeps a course the list does not know, last, with its number", () => {
+    const rows = sheetRows(["10001", lab.id, math.id], [math, lab]);
+    expect(rows.map((r) => r.id)).toEqual([math.id, lab.id, "10001"]);
+    expect(rows[2]).toMatchObject({ code: "", periods: "", credits: "" });
+    expect(rows[2]?.title).toBe("Not in the course list");
   });
 });

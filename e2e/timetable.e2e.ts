@@ -3,8 +3,9 @@ import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import type { Course } from "../src/timetable/catalog";
 import { searchCourses } from "../src/timetable/filter";
 import { blocksOf } from "../src/timetable/grid";
-import { canAdd, clashes, formatCredits } from "../src/timetable/plan";
+import { canAdd, clashes, formatCredits, totalCredits } from "../src/timetable/plan";
 import { type Day, OFFICIAL, slotRange, type Times } from "../src/timetable/schedule";
+import { formatSlots } from "../src/timetable/terms";
 
 const run = Math.random().toString(36).slice(2, 8);
 
@@ -2623,5 +2624,707 @@ test.describe("timetable page: calendar file (#139)", () => {
     await calendar(page).click();
     await expect(page.locator("#tt-cal-blocked")).toContainText("2031 Spring");
     await expect(download(page)).toBeHidden();
+  });
+});
+
+test.describe("timetable page: registration sheet (#170)", () => {
+  const open = (page: Page) => page.getByRole("button", { name: "Sheet", exact: true });
+  const sheet = (page: Page) => page.locator("#tt-sheet");
+  const rows = (page: Page) => page.locator("#tt-sheet-rows tr");
+  const total = (page: Page) => page.locator("#tt-sheet-total");
+  const print = (page: Page) => sheet(page).getByRole("button", { name: "Print", exact: true });
+  const back = (page: Page) => sheet(page).getByRole("button", { name: "Back", exact: true });
+
+  /** A guest's page with eight 2026A courses in "Light term". Returns them in code order. */
+  async function openWithPlan(page: Page, info: TestInfo) {
+    const all = (
+      (await (await page.request.get("/catalog/2026A.json")).json()) as { courses: Course[] }
+    ).courses.filter((c) => c.slots.length > 0);
+    // Where the list has them: a practice slot, a section and credits that do not count.
+    const special = [
+      all.find((c) => c.practice),
+      all.find((c) => c.section),
+      all.find((c) => !c.creditsCounted),
+    ].filter((c) => c !== undefined);
+    const plan: Course[] = [];
+    for (const c of [...special, ...all])
+      if (plan.length < 8 && canAdd(plan, c, OFFICIAL).ok) plan.push(c);
+    expect(plan).toHaveLength(8);
+    plan.sort((a, b) => a.code.localeCompare(b.code));
+    await page.addInitScript((courseIds) => {
+      localStorage.setItem(
+        "icu:timetable:v1",
+        JSON.stringify({
+          v: 1,
+          active: { term: "2026A", slot: 1 },
+          plans: { "2026A/1": { name: "Light term", courseIds, savedAt: null, dirty: true } },
+        }),
+      );
+      window.print = () => {
+        document.documentElement.dataset.printed = "yes";
+      };
+    }, plan.map((c) => c.id).reverse());
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("8 courses");
+    return plan;
+  }
+
+  test("the sheet lists the whole plan with the network off, and Back returns", async ({
+    page,
+    context,
+  }, info) => {
+    const problems: string[] = [];
+    page.on("console", (m) => problems.push(m.text()));
+    page.on("pageerror", (e) => problems.push(e.message));
+    if (isPhone(info)) await page.setViewportSize({ width: 360, height: 640 });
+    const plan = await openWithPlan(page, info);
+    await expect(sheet(page)).toBeHidden();
+    const calls: string[] = [];
+    page.on("request", (r) => calls.push(r.url()));
+    await context.setOffline(true);
+    await open(page).click();
+
+    await expect(sheet(page)).toBeVisible();
+    await expect(page.locator("#tt-gridwrap")).toBeHidden();
+    await expect(page.locator("#tt-list")).toBeHidden();
+    const heading = sheet(page).getByRole("heading", { name: /2026 Autumn.*Light term/ });
+    await expect(heading).toBeFocused();
+    const cells = await rows(page).evaluateAll((trs) =>
+      trs.map((tr) => [...tr.children].map((cell) => cell.textContent)),
+    );
+    expect(cells).toEqual(
+      plan.map((c) => [
+        c.id,
+        c.section ? `${c.code} ${c.section}` : c.code,
+        c.title,
+        formatSlots(c.slots, c.practice),
+        c.creditsText,
+      ]),
+    );
+    await expect(total(page)).toContainText(`${formatCredits(totalCredits(plan))} credits`);
+
+    // Laptop: the five cells of a course share a line. Phone: they stack.
+    const lines = await rows(page)
+      .first()
+      .evaluate(
+        (tr) =>
+          new Set([...tr.children].map((cell) => Math.round(cell.getBoundingClientRect().top)))
+            .size,
+      );
+    if (isPhone(info)) expect(lines).toBeGreaterThan(1);
+    else {
+      expect(lines).toBe(1);
+      await expect(sheet(page).getByRole("columnheader")).toHaveCount(5);
+    }
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    expect(
+      await sheet(page).evaluate((box) => box.scrollWidth - box.clientWidth),
+    ).toBeLessThanOrEqual(0);
+    for (const button of [print(page), back(page)])
+      expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
+    // The page frame is fixed, so the sheet itself has to scroll down to its last line.
+    await rows(page).first().hover();
+    await page.mouse.wheel(0, 5000);
+    await expect(total(page)).toBeInViewport();
+
+    await print(page).click();
+    await expect(page.locator("html")).toHaveAttribute("data-printed", "yes");
+    await back(page).click();
+    await expect(sheet(page)).toBeHidden();
+    await expect(page.locator("#tt-gridwrap")).toBeVisible();
+    await expect(open(page)).toBeFocused();
+    expect((await open(page).boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
+    expect(calls).toEqual([]);
+
+    await page.locator("#tt-new-plan").click();
+    await expect(open(page)).toBeDisabled(); // an empty plan
+    expect(problems).toEqual([]);
+    await context.setOffline(false);
+  });
+
+  test("the sheet prints alone, black on white, with no course cut off", async ({
+    page,
+    context,
+  }, info) => {
+    await openWithPlan(page, info);
+    await context.setOffline(true);
+    await open(page).click();
+    await expect(rows(page)).toHaveCount(8);
+    await page.setViewportSize({ width: isPhone(info) ? 360 : 1280, height: 300 });
+    await page.emulateMedia({ media: "print" });
+
+    await expect(sheet(page).getByRole("heading")).toBeVisible();
+    await expect(rows(page).last()).toBeVisible();
+    await expect(total(page)).toBeVisible();
+    await expect(print(page)).toBeHidden();
+    await expect(back(page)).toBeHidden();
+    const others = await page.evaluate(() =>
+      [...document.body.querySelectorAll("*")]
+        .filter((e) => !e.closest("#tt-sheet") && e.checkVisibility({ visibilityProperty: true }))
+        .filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))
+        .map((e) => e.textContent),
+    );
+    expect(others).toEqual([]);
+
+    // Nothing around the sheet keeps the height of the window, which would cut the rows off.
+    const cut = await sheet(page).evaluate((box) => {
+      const names: string[] = [];
+      for (let e: Element | null = box; e && e !== document.documentElement; e = e.parentElement)
+        if (e.scrollHeight - e.clientHeight > 1) names.push(e.id || e.tagName);
+      return names;
+    });
+    expect(cut).toEqual([]);
+    const row = rows(page).first();
+    await expect(row).toHaveCSS("break-inside", "avoid");
+    await expect(row.locator("> *").first()).toHaveCSS("color", "rgb(0, 0, 0)");
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await context.setOffline(false);
+  });
+
+  test("on A4 paper the sheet is a table with five columns", async ({ page }, info) => {
+    await openWithPlan(page, info);
+    await open(page).click();
+    await page.setViewportSize({ width: 718, height: 1047 }); // A4 less the margins
+    await page.emulateMedia({ media: "print" });
+    await expect(sheet(page).getByRole("columnheader")).toHaveCount(5);
+    await expect(total(page)).toBeVisible();
+    const tops = await rows(page)
+      .first()
+      .evaluate((tr) => [...tr.children].map((cell) => cell.getBoundingClientRect().top));
+    expect(new Set(tops).size).toBe(1);
+    // A number or code broken over two lines is easily copied wrong.
+    const broken = await rows(page).evaluateAll((trs) =>
+      trs
+        .flatMap((tr) => [tr.children[0], tr.children[1], tr.children[4]])
+        .filter((cell) => {
+          const text = document.createRange();
+          text.selectNodeContents(cell as Element);
+          return text.getClientRects().length > 1;
+        })
+        .map((cell) => cell?.textContent),
+    );
+    expect(broken).toEqual([]);
+    await expect(page.locator("html")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  });
+
+  test("a page without an open sheet still prints", async ({ page }, info) => {
+    await openWithPlan(page, info);
+    await page.emulateMedia({ media: "print" });
+    await expect(page.locator("#tt-gridwrap")).toBeVisible();
+    await page.goto("/privacy");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  });
+
+  test("the open sheet follows the plan and closes when there is nothing to list", async ({
+    page,
+  }, info) => {
+    await openWithPlan(page, info);
+    await page.locator("#tt-new-plan").click(); // plan 2, empty
+    await page.locator('#tt-plans [data-slot="1"]').click();
+    await open(page).click();
+    await page.locator("#tt-open-menu").click();
+    await page.getByLabel("Plan name").fill("Renamed");
+    await page.getByRole("button", { name: "Save name" }).click();
+    await expect(sheet(page).getByRole("heading")).toHaveText("2026 Autumn · Renamed");
+
+    await page.locator('#tt-plans [data-slot="2"]').click();
+    await expect(sheet(page)).toBeHidden();
+    await expect(page.locator("#tt-gridwrap")).toBeVisible();
+
+    await page.locator('#tt-plans [data-slot="1"]').click();
+    await open(page).click();
+    await page.locator('#tt-terms [data-term="2026S"]').click();
+    await expect(sheet(page)).toBeHidden();
+    await expect(page.locator("#tt-gridwrap")).toBeVisible();
+  });
+
+  test("the sheet starts with its heading, and the first course fits a small phone", async ({
+    page,
+  }, info) => {
+    if (isPhone(info)) await page.setViewportSize({ width: 360, height: 640 });
+    await openWithPlan(page, info);
+    await open(page).click();
+    await expect(rows(page).first()).toBeInViewport({ ratio: 1 });
+    const [first, second] = [await print(page).boundingBox(), await back(page).boundingBox()];
+    expect(second?.y).toBe(first?.y); // the two buttons share a line
+    await page.keyboard.press("Tab");
+    await expect(print(page)).toBeFocused();
+    if (!isPhone(info)) return;
+    await showCourses(page, info);
+    await expect(sheet(page)).toBeHidden();
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+  });
+
+  test("many periods wrap after a comma, never inside one", async ({ page }, info) => {
+    if (isPhone(info)) await page.setViewportSize({ width: 360, height: 640 });
+    const list = (await (await page.request.get("/catalog/2026A.json")).json()) as {
+      courses: Course[];
+    };
+    const long = list.courses.find((c) => c.slots.length >= 10) as Course;
+    await page.addInitScript((id) => {
+      localStorage.setItem(
+        "icu:timetable:v1",
+        JSON.stringify({
+          v: 1,
+          active: { term: "2026A", slot: 1 },
+          plans: { "2026A/1": { name: "", courseIds: [id], savedAt: null, dirty: true } },
+        }),
+      );
+    }, long.id);
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await open(page).click();
+    // For each period, the lines it is on.
+    const lines = await rows(page)
+      .locator("td:nth-child(4)")
+      .evaluate((cell) => {
+        const text = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+        const tops: number[][] = [];
+        while (text.nextNode()) {
+          const node = text.currentNode as Text;
+          for (const m of node.data.matchAll(/[^,]+,?/g)) {
+            const range = document.createRange();
+            range.setStart(node, m.index);
+            range.setEnd(node, m.index + m[0].length);
+            tops.push([...new Set([...range.getClientRects()].map((r) => Math.round(r.top)))]);
+          }
+        }
+        return tops;
+      });
+    expect(lines).toHaveLength(long.slots.length);
+    expect(lines.filter((tops) => tops.length > 1)).toEqual([]);
+    if (isPhone(info)) expect(new Set(lines.flat()).size).toBe(2);
+    expect(
+      await sheet(page).evaluate((box) => box.scrollWidth - box.clientWidth),
+    ).toBeLessThanOrEqual(0);
+  });
+
+  test("a saved plan of a term with no course list still gives its course numbers", async ({
+    page,
+  }, info) => {
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        "icu:timetable:v1",
+        JSON.stringify({
+          v: 1,
+          active: { term: "2031S", slot: 1 },
+          plans: { "2031S/1": { name: "", courseIds: ["30101"], savedAt: null, dirty: true } },
+        }),
+      ),
+    );
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-count")).toHaveText("No course list for 2031 Spring yet.");
+    await showPlan(page, info);
+    await open(page).click();
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page)).toContainText("30101");
+    await expect(rows(page)).toContainText("Not in the course list");
+    await expect(total(page)).toHaveText("Credits not known");
+  });
+});
+
+test.describe("timetable page: changed courses (#169)", () => {
+  const notice = (page: Page) => page.locator("#tt-notice");
+  const see = (page: Page) => notice(page).getByRole("button", { name: "See changes" });
+  const dialog = (page: Page) => page.getByRole("dialog", { name: "Course changes" });
+  const items = (page: Page) => page.locator("#tt-changes-list > li");
+  const press = (page: Page, name: "Dismiss" | "Close") =>
+    dialog(page).getByRole("button", { name, exact: true }).click();
+  const seenKeys = (page: Page) =>
+    page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("icu:seen:")));
+
+  /** The page gets this 2026A list from now on, as after a weekly update. */
+  const serve = (page: Page, all: Course[], changed: Record<string, Partial<Course> | null>) =>
+    page.route("**/catalog/2026A.json", async (route) => {
+      const json = await (await route.fetch()).json();
+      const courses = all.flatMap((c) => {
+        const over = changed[c.id];
+        return over === null ? [] : [{ ...c, ...over }];
+      });
+      await route.fulfill({ json: { ...json, courses } });
+    });
+
+  /** The 2026A list, and three of its courses that fit in one plan. */
+  async function pickThree(page: Page) {
+    const { courses: all } = (await (await page.request.get("/catalog/2026A.json")).json()) as {
+      courses: Course[];
+    };
+    const three: Course[] = [];
+    for (const c of all)
+      if (three.length < 3 && c.slots.length && c.room && !c.practice)
+        if (canAdd(three, c, OFFICIAL).ok) three.push(c);
+    expect(three).toHaveLength(3);
+    const [a, b, c] = three as [Course, Course, Course];
+    return { all, a, b, c };
+  }
+
+  test("a guest is told what changed, until the notice is dismissed", async ({ page }, info) => {
+    const problems: string[] = [];
+    page.on("console", (m) => problems.push(m.text()));
+    page.on("pageerror", (e) => problems.push(e.message));
+    const calls: string[] = [];
+    page.on("request", (r) => calls.push(new URL(r.url()).pathname));
+    if (isPhone(info)) await page.setViewportSize({ width: 360, height: 640 });
+    const { all, a, b, c } = await pickThree(page);
+    // The plan is stored once. 00000 left the list before this browser ever saw it.
+    await page.addInitScript(
+      (courseIds) => {
+        if (localStorage.getItem("icu:timetable:v1")) return;
+        localStorage.setItem(
+          "icu:timetable:v1",
+          JSON.stringify({
+            v: 1,
+            active: { term: "2026A", slot: 1 },
+            plans: { "2026A/1": { name: "", courseIds, savedAt: null, dirty: true } },
+          }),
+        );
+      },
+      [a.id, b.id, c.id, "00000"],
+    );
+
+    await openPlanPage(page);
+    await expect(notice(page)).toContainText("1 course changed");
+    await expect(page.locator("#tt-toast")).toBeHidden();
+    await see(page).click();
+    await expect(items(page)).toHaveCount(1);
+    await expect(items(page)).toContainText("Course no. 00000");
+    await expect(items(page)).toContainText("No longer offered");
+    await press(page, "Dismiss");
+    await expect(dialog(page)).toBeHidden();
+    await expect(notice(page)).toBeEmpty();
+    expect(await seenKeys(page)).toEqual(["icu:seen:v1"]);
+
+    // The first course moves onto the second and changes room; the third is no longer offered.
+    const moved = { slots: b.slots, room: "Z-901" };
+    await serve(page, all, { [a.id]: moved, [c.id]: null });
+    await openPlanPage(page);
+    const clash = `${a.code} and ${b.code} now overlap. Remove one.`;
+    await expect(notice(page)).toContainText(clash);
+    await expect(notice(page)).toContainText("2 courses changed");
+    await expect(page.locator("#tt-toast")).toBeHidden();
+    const fit = await notice(page).evaluate((e) => ({
+      small: [...e.querySelectorAll("button")].filter((x) => {
+        const r = x.getBoundingClientRect();
+        return r.height < 43.5 || r.width < 43.5;
+      }).length,
+      inside: e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= innerWidth,
+      above:
+        e.getBoundingClientRect().bottom <=
+        (document.querySelector(".tt-layout") as HTMLElement).getBoundingClientRect().top,
+    }));
+    expect(fit).toEqual({ small: 0, inside: true, above: true });
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+    await see(page).click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(items(page)).toHaveCount(2);
+    const first = items(page).filter({ hasText: a.code });
+    for (const text of [
+      a.title,
+      `Was ${formatSlots(a.slots)}`,
+      `Now ${formatSlots(b.slots)}`,
+      `Was ${a.room}`,
+      "Now Z-901",
+      `Now overlaps ${b.code}`,
+    ])
+      await expect(first).toContainText(text);
+    const third = items(page).filter({ hasText: c.code });
+    await expect(third).toContainText(c.title);
+    await expect(third).toContainText("No longer offered");
+
+    // Close keeps the notice, also over a reload. Dismiss clears it, and the clash stays named.
+    await press(page, "Close");
+    await expect(dialog(page)).toBeHidden();
+    await expect(see(page)).toBeFocused();
+    await openPlanPage(page);
+    await expect(notice(page)).toContainText("2 courses changed");
+    await see(page).click();
+    await press(page, "Dismiss");
+    await expect(notice(page)).toHaveText(clash);
+    await openPlanPage(page);
+    await expect(notice(page)).toHaveText(clash);
+
+    // Only a further change brings it back, with the values that were dismissed as the old ones.
+    await serve(page, all, { [a.id]: { ...moved, room: "Z-902" }, [c.id]: null });
+    await openPlanPage(page);
+    await expect(notice(page)).toContainText("1 course changed");
+    await see(page).click();
+    await expect(items(page)).toHaveCount(1);
+    await expect(items(page)).toContainText("Was Z-901");
+    await expect(items(page)).toContainText("Now Z-902");
+    await expect(items(page)).not.toContainText(`Was ${formatSlots(a.slots)}`);
+    expect(calls.filter((p) => p.startsWith("/api/"))).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+
+  test("signed in: a change is told once and stays dismissed", async ({ page }, info) => {
+    /** Opens the page and waits for the account's plans. */
+    const visit = async () => {
+      const pulled = page.waitForResponse("**/api/plans");
+      await openPlanPage(page);
+      await pulled;
+      await showPlan(page, info);
+      await expect(status(page)).toHaveText("Saved");
+    };
+    await signIn(page, "student");
+    await openPlanPage(page);
+    await page.getByRole("button", { name: "2026 Autumn" }).click();
+    const { all, a, c } = await pickThree(page);
+    for (const x of [a, c]) {
+      await showCourses(page, info);
+      await add(page, x);
+    }
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Saved");
+    await visit(); // with the plan in the account, before anything changes
+    await expect(notice(page)).toBeEmpty();
+    const keys = await seenKeys(page);
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).toMatch(/^icu:seen:v1:u.+/);
+
+    // The account still lists the course that is gone when the page opens.
+    await serve(page, all, { [a.id]: { room: "Z-901" }, [c.id]: null });
+    await openPlanPage(page);
+    await expect(notice(page)).toContainText("2 courses changed");
+    await see(page).click();
+    await expect(items(page).filter({ hasText: a.code })).toContainText("Now Z-901");
+    await expect(items(page).filter({ hasText: c.code })).toContainText("No longer offered");
+    await press(page, "Dismiss");
+    await expect(notice(page)).toBeEmpty();
+    await visit();
+    await expect(notice(page)).toBeEmpty();
+  });
+
+  /** Stores guest plans once, by slot, unless this browser already has some. */
+  const seed = (page: Page, slots: Record<string, string[]>) =>
+    page.addInitScript((slots) => {
+      if (localStorage.getItem("icu:timetable:v1")) return;
+      const plans = Object.fromEntries(
+        Object.entries(slots).map(([n, courseIds]) => [
+          `2026A/${n}`,
+          { name: "", courseIds, savedAt: null, dirty: true },
+        ]),
+      );
+      const store = { v: 1, active: { term: "2026A", slot: 1 }, plans };
+      localStorage.setItem("icu:timetable:v1", JSON.stringify(store));
+    }, slots);
+  const stored = (page: Page) => page.evaluate(() => localStorage.getItem("icu:seen:v1"));
+
+  test("a course added in one visit is told on the next, and one taken out is not", async ({
+    page,
+  }, info) => {
+    const { all, a, b } = await pickThree(page);
+    await seed(page, { 1: [a.id] });
+    await openPlanPage(page);
+    await showCourses(page, info);
+    await add(page, b);
+    await serve(page, all, { [a.id]: { room: "Z-901" }, [b.id]: { room: "Z-902" } });
+    await openPlanPage(page);
+    await expect(notice(page)).toContainText("2 courses changed");
+    await showCourses(page, info);
+    await page.getByLabel("Search courses").fill(b.code);
+    await page
+      .locator(`li[data-id="${b.id}"]`)
+      .getByRole("button", { name: `Remove ${b.code}` })
+      .click();
+    await expect(notice(page)).toContainText("1 course changed");
+    await see(page).click();
+    await expect(items(page)).toHaveCount(1);
+    await expect(items(page)).toContainText(a.code);
+  });
+
+  test("an overlap is only named between courses of one plan", async ({ page }) => {
+    const { all, a, b, c } = await pickThree(page);
+    // Plan 2 holds the first course as another option. It moves onto a course of plan 1 only.
+    await seed(page, { 1: [b.id], 2: [a.id, c.id] });
+    await openPlanPage(page);
+    await serve(page, all, { [a.id]: { slots: b.slots } });
+    await openPlanPage(page);
+    await see(page).click();
+    await expect(items(page)).toContainText(a.code);
+    await expect(items(page)).not.toContainText("Now overlaps");
+    // It moves onto a course of plan 2, which is not the open plan.
+    await serve(page, all, { [a.id]: { slots: c.slots } });
+    await openPlanPage(page);
+    await see(page).click();
+    await expect(items(page)).toContainText(`Now overlaps ${c.code}`);
+  });
+
+  test("a change is announced once, and Dismiss keeps the focus on the page", async ({ page }) => {
+    const { all, a, b } = await pickThree(page);
+    await seed(page, { 1: [a.id, b.id] });
+    await openPlanPage(page);
+    await serve(page, all, { [a.id]: { slots: b.slots }, [b.id]: { room: "Z-901" } });
+    await page.addInitScript(() => {
+      const told: string[] = [];
+      Object.assign(window, { told });
+      document.addEventListener("DOMContentLoaded", () => {
+        const box = document.getElementById("tt-notice") as HTMLElement;
+        new MutationObserver((all) => {
+          if (all.some((m) => m.addedNodes.length)) told.push(box.textContent ?? "");
+        }).observe(box, { childList: true, subtree: true });
+      });
+    });
+    const told = () => page.evaluate(() => (window as unknown as { told: string[] }).told);
+    await openPlanPage(page);
+    await expect(notice(page)).toContainText("2 courses changed");
+    expect(await told()).toHaveLength(1);
+    await see(page).click();
+    await press(page, "Dismiss");
+    await expect(dialog(page)).toBeHidden();
+    await expect(page.locator("#tt-terms button[aria-pressed=true]")).toBeFocused();
+  });
+
+  test("a removed course that only the account lists is told once its copy arrives", async ({
+    page,
+    browser,
+  }, info) => {
+    const { all, a, b } = await pickThree(page);
+    const mail = await signIn(page, "student");
+    await openPlanPage(page);
+    // Another device saves a plan; this one has never seen it.
+    const context = await browser.newContext({ baseURL: new URL(page.url()).origin });
+    const other = await context.newPage();
+    await signIn(other, "student", mail);
+    const put = await other.request.put("/api/plans/2026A/1", {
+      headers: { origin: new URL(page.url()).origin },
+      data: { name: "", courseIds: [a.id, b.id], position: 0, base: null },
+    });
+    expect(put.status()).toBe(200);
+    await context.close();
+    await serve(page, all, { [a.id]: null });
+    let arrive = () => {};
+    const held = new Promise<void>((done) => {
+      arrive = done;
+    });
+    await page.route("**/api/plans", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await openPlanPage(page);
+    await page.getByRole("button", { name: "2026 Autumn" }).click();
+    await expect(notice(page)).toBeEmpty();
+    arrive();
+    await expect(notice(page)).toContainText("1 course changed");
+    await expect(page.locator("#tt-toast")).toBeHidden();
+    await see(page).click();
+    await expect(items(page)).toContainText(`Course no. ${a.id}`);
+    await press(page, "Dismiss");
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Saved");
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Saved");
+    await expect(notice(page)).toBeEmpty();
+    expect((await saved(page)).find((p) => p.term === "2026A")?.courseIds).toEqual([b.id]);
+  });
+
+  test("a long list of changes opens at its top", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    const { all } = await pickThree(page);
+    const ids = all.slice(0, 10).map((c) => c.id);
+    await seed(page, { 1: ids });
+    await openPlanPage(page);
+    await serve(page, all, Object.fromEntries(ids.map((id) => [id, { room: "Z-901" }])));
+    await openPlanPage(page);
+    await see(page).click();
+    await expect(items(page)).toHaveCount(10);
+    await expect(page.locator("#tt-changes-title")).toBeInViewport({ ratio: 1 });
+    await expect(items(page).first()).toBeInViewport({ ratio: 1 });
+  });
+
+  test("a notice dismissed in one tab does not come back through another", async ({
+    page,
+    context,
+  }, info) => {
+    const { all, a, b } = await pickThree(page);
+    await seed(page, { 1: [a.id] });
+    await openPlanPage(page);
+    const other = await context.newPage();
+    for (const p of [page, other]) {
+      await serve(p, all, { [a.id]: { room: "Z-901" } });
+      await openPlanPage(p);
+      await expect(notice(p)).toContainText("1 course changed");
+    }
+    await see(page).click();
+    await press(page, "Dismiss");
+    await expect(dialog(page)).toBeHidden();
+    // The other tab still holds the old snapshot when this change reaches it.
+    await showCourses(page, info);
+    await add(page, b);
+    await expect(other.locator(`[data-block="${b.id}"]`).first()).toBeAttached();
+    await openPlanPage(page);
+    await expect(notice(page)).toBeEmpty();
+    await expect(notice(other)).toBeEmpty();
+  });
+
+  test("blocked storage: no change notice, and a message for a removed course", async ({
+    page,
+  }) => {
+    const problems: string[] = [];
+    page.on("console", (m) => problems.push(m.text()));
+    page.on("pageerror", (e) => problems.push(e.message));
+    const { all, a, b } = await pickThree(page);
+    await seed(page, { 1: [a.id, b.id] });
+    await openPlanPage(page);
+    await serve(page, all, { [a.id]: { room: "Z-901" }, [b.id]: null });
+    await page.addInitScript(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException("full", "QuotaExceededError");
+      };
+    });
+    await openPlanPage(page);
+    await expect(page.locator("#tt-toast")).toHaveText(
+      "1 course in your plans is no longer offered and was removed.",
+    );
+    await expect(notice(page)).toBeEmpty();
+    expect(problems).toEqual([]);
+  });
+
+  test("a broken copy is silent, and a failed course list leaves the copy alone", async ({
+    page,
+  }) => {
+    const { all, a } = await pickThree(page);
+    await seed(page, { 1: [a.id] });
+    await openPlanPage(page);
+    const before = await stored(page);
+    expect(before).toContain(a.id);
+    await page.route("**/catalog/2026A.json", (r) => r.fulfill({ status: 503 }));
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-error")).toBeVisible();
+    expect(await stored(page)).toBe(before);
+    await expect(notice(page)).toBeEmpty();
+    await serve(page, all, { [a.id]: { room: "Z-901" } });
+    await openPlanPage(page);
+    await expect(notice(page)).toContainText("1 course changed");
+    await page.evaluate(() => localStorage.setItem("icu:seen:v1", '{"v":1,"courses":{"x":1}}'));
+    await openPlanPage(page);
+    await expect(notice(page)).toBeEmpty();
+    expect(await stored(page)).toContain("Z-901");
+  });
+
+  test("two accounts on one browser keep their own notices", async ({ page }, info) => {
+    const { all, a } = await pickThree(page);
+    const mails: string[] = [];
+    for (const _ of [1, 2]) {
+      mails.push(await signIn(page, "student"));
+      await openPlanPage(page);
+      await page.getByRole("button", { name: "2026 Autumn" }).click();
+      await showCourses(page, info);
+      await add(page, a);
+      await showPlan(page, info);
+      await expect(status(page)).toHaveText("Saved");
+    }
+    await serve(page, all, { [a.id]: { room: "Z-901" } });
+    for (const mail of mails) {
+      await signIn(page, "student", mail);
+      await openPlanPage(page);
+      await expect(notice(page)).toContainText("1 course changed");
+      await see(page).click();
+      await press(page, "Dismiss");
+      await expect(notice(page)).toBeEmpty();
+    }
+    expect(await seenKeys(page)).toHaveLength(2);
   });
 });
