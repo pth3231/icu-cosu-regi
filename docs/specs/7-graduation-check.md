@@ -213,6 +213,8 @@ export function check(passed: Completed[], rules: Rules, profile: Profile): Repo
 5. `status` is `met` when earned reaches `min`. Otherwise `short`, or `unchecked` when the list is empty (for overall foundation: any major's list is empty).
 6. Lines with `min` 0 are omitted. A saved major or track that the year's rules do not have counts as not chosen. `missingRequired` lists required codes with no passed record.
 7. Sums are rounded to 2 decimals, so three thirds make 1. The same code in several terms counts each time (the thesis runs over 3 terms).
+8. The order above is simple, not the best possible. In random tests a requirement could show less than the best placement would give, never more. The page must say that a "short" line can be a matter of placement.
+9. A retaken course that was passed twice counts twice. The page names such courses, except the thesis, so the student can mark one as not counted.
 
 The page builds `Completed[]` from the records of Milestone 5: entries with `result: "passed"`, `counted` from `creditsCounted`.
 
