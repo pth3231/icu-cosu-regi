@@ -295,7 +295,7 @@ Each is one PR, tests first. Release items 2 to 7 to `main` together, so nothing
 - Accept: the admin links and unlinks; a linked professor may show the name on one reply.
 - Tests: anonymous is the default; `showName` from a student or unlinked professor is 400; a posted name field is ignored or refused; unlinking clears shown names; a second link to one name is 409.
 
-**6. Flags and moderation** (SENSITIVE: moderation). Files: `migrations/0011_post_flags.sql`, `src/db/posts.ts`, `src/routes/admin.tsx`, `src/routes/ratings.tsx`, `tests/moderation.test.ts`. Depends on: 4.
+**6. Flags and moderation, #182** (SENSITIVE: moderation). Files: `migrations/0011_post_flags.sql`, `src/db/posts.ts`, `src/routes/admin.tsx`, `src/routes/ratings.tsx`, `tests/moderation.test.ts`. Depends on: 4.
 - Accept: report, hide, unhide, dismiss; email shown only on the admin page for flagged or hidden posts.
 - Tests: non-admins get 403; a hidden body is in no public response; a dismissed flag does not return from the same user; a reply to a hidden comment is 404.
 
