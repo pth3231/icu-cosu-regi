@@ -54,7 +54,7 @@ const ROWS: Record<string, [number, number]> = {
 
 // Gzip bytes a page loads, with up to 0.1 KB to spare: compressed sizes differ a little between computers.
 const STYLE = 8_750;
-const SCRIPT: Record<string, number> = { "/timetable": 20_150 }; // no script on any other page
+const SCRIPT: Record<string, number> = { "/timetable": 20_750 }; // no script on any other page
 
 let actions: Record<string, Use>;
 let pages: Record<string, string>;

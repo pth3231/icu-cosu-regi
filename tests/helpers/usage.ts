@@ -141,7 +141,7 @@ export async function measureActions() {
       globalThis.fetch = async () => Response.json({ id_token: token });
       try {
         const path = `/auth/callback?code=abc&state=${asked.get("state")}`;
-        return cookie(await send("GET", path, cookie(login, "oauth")), "session");
+        return cookie(await send("GET", path, cookie(login, "oauth")), "__Host-session");
       } finally {
         globalThis.fetch = realFetch;
       }
@@ -219,7 +219,12 @@ export async function measureActions() {
 
     await action("open the professor page", () => send("GET", "/professor", ann));
     await action("ask for the professor role", () =>
-      send("POST", "/professor/request", ann, new URLSearchParams({ note: "faculty page" })),
+      send(
+        "POST",
+        "/professor/request",
+        ann,
+        new URLSearchParams({ note: "faculty page", user: String(annId) }),
+      ),
     );
     const admin = await signIn(env.ADMIN_EMAIL);
     await action("admin: list 6 requests", () => send("GET", "/admin/requests", admin));
