@@ -21,7 +21,7 @@ export const Layout = ({
   title: string;
   user?: Viewer;
   tab?: Tab;
-  /** An extra script for one page, on top of the shared one. */
+  /** The script of a page that needs one. */
   script?: string;
   /** App-like page: the frame fills the window and the page itself never scrolls. */
   fixed?: boolean;
@@ -47,8 +47,6 @@ export const Layout = ({
             href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%232b1d12'/%3E%3Cpath d='M8 12h16M8 17h16M8 22h10' stroke='%23e9b44c' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E"
           />
           <link rel="stylesheet" href="/app.css" />
-          <script src="/vendor/htmx.min.js" defer></script>
-          <script src="/app.js" defer></script>
           {script && <script src={script} defer></script>}
         </head>
         <body
