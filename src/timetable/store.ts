@@ -1,6 +1,6 @@
 // The browser's copy of the plans (localStorage) and the rules for merging it with the account's
 // saved plans. Pure: storage and network live in src/client. No imports from the browser or Worker.
-import { sortTerms, termAge } from "./terms";
+import { sortTerms, termAge, termOrder } from "./terms";
 
 export type Draft = {
   name: string;
@@ -393,7 +393,6 @@ export function adoptGuestPlans(guest: Store, account: Store): { account: Store;
   };
 }
 
-const termKey = (t: string) => Number(t.slice(0, 4)) * 3 + "SAW".indexOf(t.slice(4));
 const nextTerm = (t: string) => {
   const year = Number(t.slice(0, 4));
   if (t.endsWith("S")) return `${year}A`;
@@ -417,13 +416,13 @@ export function shownTerms(s: Store, catalogTerms: string[]): string[] {
   const all = new Set([...catalogTerms, ...t.added, ...planned]);
   if (t.enrolled) {
     const latest = sortTerms([...all]).at(-1) ?? t.enrolled;
-    const end = termKey(latest) > termKey(t.enrolled) ? latest : t.enrolled;
-    for (let x = t.enrolled; termKey(x) <= termKey(end); x = nextTerm(x)) all.add(x);
+    const end = termOrder(latest) > termOrder(t.enrolled) ? latest : t.enrolled;
+    for (let x = t.enrolled; termOrder(x) <= termOrder(end); x = nextTerm(x)) all.add(x);
   }
   const shown = sortTerms([...all]).filter(
     (x) =>
       hasPlan(s, x) ||
-      (!t.removed.includes(x) && (!t.enrolled || termKey(x) >= termKey(t.enrolled))),
+      (!t.removed.includes(x) && (!t.enrolled || termOrder(x) >= termOrder(t.enrolled))),
   );
   return shown.length ? shown : sortTerms(catalogTerms).slice(-1);
 }
