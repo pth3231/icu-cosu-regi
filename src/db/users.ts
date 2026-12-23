@@ -1,31 +1,55 @@
 export type Role = "student" | "professor" | "admin";
-export type User = { id: number; email: string; googleSub: string; role: Role };
+export type User = {
+  id: number;
+  email: string;
+  googleSub: string;
+  role: Role;
+  /** Every session of the account carries this value. Replacing it ends them all. */
+  sessionKey: string;
+};
 
-type Row = { id: number; email: string; google_sub: string; role: Role };
+type Row = { id: number; email: string; google_sub: string; role: Role; session_key: string };
+const COLUMNS = "id, email, google_sub, role, session_key";
 const toUser = (r: Row): User => ({
   id: r.id,
   email: r.email,
   googleSub: r.google_sub,
   role: r.role,
+  sessionKey: r.session_key,
 });
+const newKey = () => crypto.randomUUID();
+
+async function findBySub(db: D1Database, googleSub: string): Promise<User | null> {
+  const row = await db
+    .prepare(`SELECT ${COLUMNS} FROM users WHERE google_sub = ?`)
+    .bind(googleSub)
+    .first<Row>();
+  if (!row || row.session_key) return row && toUser(row);
+  // A row from before the column gets its key once. CASE: two sign-ins at once share the first one.
+  const keyed = await db
+    .prepare(
+      `UPDATE users SET session_key = CASE session_key WHEN '' THEN ? ELSE session_key END
+       WHERE id = ? RETURNING ${COLUMNS}`,
+    )
+    .bind(newKey(), row.id)
+    .first<Row>();
+  return keyed && toUser(keyed);
+}
 
 // shortcut: a known user whose Google email changed keeps the stored email, upgrade when renames matter.
 export async function findOrCreateUser(
   db: D1Database,
   input: { email: string; googleSub: string },
 ): Promise<{ user: User } | { error: "email_taken" }> {
-  const existing = await db
-    .prepare("SELECT id, email, google_sub, role FROM users WHERE google_sub = ?")
-    .bind(input.googleSub)
-    .first<Row>();
-  if (existing) return { user: toUser(existing) };
+  const existing = await findBySub(db, input.googleSub);
+  if (existing) return { user: existing };
 
   try {
     const created = await db
       .prepare(
-        "INSERT INTO users (email, google_sub) VALUES (?, ?) RETURNING id, email, google_sub, role",
+        `INSERT INTO users (email, google_sub, session_key) VALUES (?, ?, ?) RETURNING ${COLUMNS}`,
       )
-      .bind(input.email.trim().toLowerCase(), input.googleSub)
+      .bind(input.email.trim().toLowerCase(), input.googleSub, newKey())
       .first<Row>();
     if (!created) throw new Error("insert returned no row");
     return { user: toUser(created) };
@@ -33,20 +57,22 @@ export async function findOrCreateUser(
     // The unique index is the authority, so a race between two sign-ins cannot create two accounts.
     if (!String(err).includes("UNIQUE")) throw err;
     // Two sign-ins for the same Google account can race: then the winner's row is ours.
-    const winner = await db
-      .prepare("SELECT id, email, google_sub, role FROM users WHERE google_sub = ?")
-      .bind(input.googleSub)
-      .first<Row>();
-    return winner ? { user: toUser(winner) } : { error: "email_taken" };
+    const winner = await findBySub(db, input.googleSub);
+    return winner ? { user: winner } : { error: "email_taken" };
   }
 }
 
 export async function findUserById(db: D1Database, id: number): Promise<User | null> {
-  const row = await db
-    .prepare("SELECT id, email, google_sub, role FROM users WHERE id = ?")
-    .bind(id)
-    .first<Row>();
+  const row = await db.prepare(`SELECT ${COLUMNS} FROM users WHERE id = ?`).bind(id).first<Row>();
   return row ? toUser(row) : null;
+}
+
+/** Ends every session of the account. Only a session that is itself still valid can do it. */
+export async function replaceSessionKey(db: D1Database, id: number, current: string) {
+  await db
+    .prepare("UPDATE users SET session_key = ? WHERE id = ? AND session_key = ?")
+    .bind(newKey(), id, current)
+    .run();
 }
 
 // The account whose email is ADMIN_EMAIL becomes admin when it signs in.

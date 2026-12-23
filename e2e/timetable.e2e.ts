@@ -1209,6 +1209,129 @@ test.describe("timetable page: plans, draft and account", () => {
     await expect(other.locator(`[data-block="${a.id}"]`)).toHaveCount(0);
   });
 
+  /** Signed in with one saved course, on the plan view of a phone. Another course fits beside it. */
+  const savedPlan = async (page: Page, info: TestInfo) => {
+    const mail = await signIn(page, "student");
+    await openPlanPage(page);
+    const { a, free } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Saved");
+    return { mail, a, free: free as Course };
+  };
+  const signOutHere = async (page: Page) => {
+    await page.goto("/account");
+    await page.getByRole("main").getByRole("button", { name: "Sign out" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Plan your ICU term");
+  };
+  const accountKeys = (page: Page) =>
+    page.evaluate(() => Object.keys(localStorage).filter((k) => /:u\d+$/.test(k)));
+  const courses = async (page: Page) => (await saved(page)).flatMap((p) => p.courseIds);
+
+  test("an edit on a page left open after a sign-out never reaches that account", async ({
+    page,
+    context,
+  }, info) => {
+    const { mail, a, free } = await savedPlan(page, info);
+    const other = await context.newPage();
+    await other.goto("/");
+    await signOutHere(other);
+    await showCourses(page, info);
+    await add(page, free);
+    await expect(page.locator("#timetable")).toHaveAttribute("data-signed-in", "false");
+    await signIn(other, "student", mail);
+    await openPlanPage(other);
+    await showPlan(other, info);
+    await expect(status(other)).toHaveText("Saved");
+    await expect(other.locator(`[data-block="${a.id}"]`).first()).toBeVisible();
+    expect(await courses(other)).toEqual([a.id]);
+  });
+
+  test("an edit on a page left open after another account signed in reaches neither", async ({
+    page,
+    context,
+  }, info) => {
+    const { mail, a, free } = await savedPlan(page, info);
+    const mine = await page.locator("#timetable").getAttribute("data-user");
+    const other = await context.newPage();
+    await signIn(other, "student");
+    await showCourses(page, info);
+    await add(page, free);
+    await expect(page.locator("#timetable")).not.toHaveAttribute("data-user", mine ?? "");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    expect(await courses(page)).toEqual([]);
+    await signIn(page, "student", mail);
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Saved");
+    expect(await courses(page)).toEqual([a.id]);
+  });
+
+  test("when the session was ended elsewhere the draft stays, and signing in again saves it", async ({
+    page,
+    browser,
+  }, info) => {
+    const { mail, a, free } = await savedPlan(page, info);
+    const phone = await (await browser.newContext()).newPage();
+    await signIn(phone, "student", mail);
+    await signOutHere(phone);
+    await phone.context().close();
+
+    await showCourses(page, info);
+    await add(page, free);
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Kept on this device. Sign in again to save");
+    const again = page.getByRole("link", { name: "Sign in again" });
+    await expect(again).toHaveAttribute("href", "/auth/login");
+    await expect(page.getByRole("button", { name: "Save now" })).toBeHidden();
+    await expect(page.locator(`[data-block="${free.id}"]`).first()).toBeVisible();
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+    // A reload shows a signed-out page. It says that the draft is still here.
+    await page.reload();
+    await showPlan(page, info);
+    await expect(page.locator("#timetable")).toHaveAttribute("data-signed-in", "false");
+    await expect(page.locator("#tt-signin-note")).toContainText("Sign in again to save them");
+
+    await signIn(page, "student", mail);
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Saved");
+    expect((await courses(page)).sort()).toEqual([a.id, free.id].sort());
+  });
+
+  test("an open page saves its draft once the student has signed in again in another tab", async ({
+    page,
+    context,
+  }, info) => {
+    const { mail, a, free } = await savedPlan(page, info);
+    await context.clearCookies({ name: "__Host-session" }); // as when it expires
+    await showCourses(page, info);
+    await add(page, free);
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Kept on this device. Sign in again to save");
+    const other = await context.newPage();
+    await signIn(other, "student", mail);
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(status(page)).toHaveText("Saved");
+    await expect(page.getByRole("link", { name: "Sign in again" })).toBeHidden();
+    expect((await courses(page)).sort()).toEqual([a.id, free.id].sort());
+  });
+
+  test("after a sign-out the browser keeps no copy of the account's plans", async ({
+    page,
+  }, info) => {
+    await savedPlan(page, info);
+    expect(await accountKeys(page)).toHaveLength(2);
+    await signOutHere(page);
+    await openPlanPage(page);
+    expect(await accountKeys(page)).toEqual([]);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-signin-note")).toHaveText(
+      "Sign in to keep this plan on all your devices.",
+    );
+  });
+
   test("a page that has not loaded the saved plans sends nothing, and asks once it can", async ({
     page,
   }, info) => {

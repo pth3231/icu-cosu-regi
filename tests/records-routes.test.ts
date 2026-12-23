@@ -32,7 +32,8 @@ const get = (path: string, cookie = ann.cookie) => call(path, { headers: { cooki
 async function signInAs(email: string, role = "student") {
   const res = await post("/dev/login", "", { email, role });
   const cookie =
-    (res.headers.getSetCookie().find((c) => c.startsWith("session=")) ?? "").split(";")[0] ?? "";
+    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
+    "";
   const row = await db.prepare("SELECT id FROM users WHERE email = ?").bind(email).first("id");
   return { cookie, id: Number(row) };
 }

@@ -24,7 +24,8 @@ async function signInAs(role: string) {
   const body = new URLSearchParams({ email: `${role}@icu.ac.jp`, role }).toString();
   const res = await post("/dev/login", "", body);
   return (
-    (res.headers.getSetCookie().find((c) => c.startsWith("session=")) ?? "").split(";")[0] ?? ""
+    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
+    ""
   );
 }
 

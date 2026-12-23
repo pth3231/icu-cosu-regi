@@ -129,13 +129,20 @@ timetable.get("/", async (c) => {
               <button type="button" id="tt-save-now" class="btn btn-quiet" hidden>
                 Save now
               </button>
+              <a id="tt-sign-in" href="/auth/login" class="btn btn-quiet" hidden>
+                Sign in again
+              </a>
               <button type="button" id="tt-open-calendar" class="btn btn-quiet" disabled>
                 Calendar
               </button>
               <button type="button" id="tt-open-sheet" class="btn btn-quiet" disabled>
                 Sheet
               </button>
-              {!user && <p class="tt-note">Sign in to keep this plan on all your devices.</p>}
+              {!user && (
+                <p id="tt-signin-note" class="tt-note">
+                  Sign in to keep this plan on all your devices.
+                </p>
+              )}
               <div id="tt-trash" class="tt-trash" hidden>
                 Drop here to remove
               </div>

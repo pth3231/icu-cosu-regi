@@ -720,6 +720,10 @@ function renderPlanBar() {
   line.textContent = s.text;
   line.dataset.kind = s.kind;
   $("tt-save-now").hidden = !(s.kind === "dirty" || s.kind === "refused");
+  const signIn = $<HTMLAnchorElement>("tt-sign-in");
+  signIn.hidden = s.kind !== "ended";
+  // Without storage the plan lives in this page only, so the page must stay open.
+  signIn.target = plans.storageWorks() ? "" : "_blank";
 }
 
 /** Everything that depends on which plan is open or what the account sent. */
@@ -1511,6 +1515,10 @@ async function start() {
       }
     },
     ask,
+    onWaiting: () => {
+      $("tt-signin-note").textContent =
+        "This device holds unsaved changes to an account. Sign in again to save them.";
+    },
     onObsolete: (terms) =>
       say(
         `${terms.join(", ")}: schedule obsolete (over ${KEEP_YEARS} years old), so it was removed.`,

@@ -31,6 +31,14 @@ describe("/privacy", () => {
     expect(html).toContain("Later: your course ratings.");
   });
 
+  it("says how long a sign-in lasts and what stays in the browser", async () => {
+    const html = (await (await app.request("/privacy", {}, env)).text()).replace(/\s+/g, " ");
+    expect(html).toContain("7 days");
+    expect(html).toContain("30 days");
+    expect(html).toContain("on every device");
+    expect(html).toContain("In your browser");
+  });
+
   it("is not contradicted by the home page", async () => {
     const html = await (await app.request("/", {}, env)).text();
     expect(html).not.toContain("nothing else");

@@ -725,6 +725,7 @@
     color: var(--color-ok);
   }
   .tt-save[data-kind="refused"],
+  .tt-save[data-kind="ended"],
   .tt-save[data-kind="choose"] {
     color: var(--color-danger);
   }
@@ -736,7 +737,8 @@
       padding: 0.1rem 0.55rem;
       font-size: 0.7rem;
     }
-    #tt-save-now {
+    #tt-save-now,
+    #tt-sign-in {
       padding: 0 0.7rem;
       font-size: 0.75rem;
     }

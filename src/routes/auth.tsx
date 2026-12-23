@@ -1,7 +1,7 @@
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
 import { decodeIdTokenPayload, validateClaims } from "../auth/claims";
-import { endSession, startSession } from "../auth/session";
+import { cookieSecret, signOut, startSession } from "../auth/session";
 import { findOrCreateUser, promoteIfAdmin } from "../db/users";
 import type { Env } from "../env";
 import { Layout } from "../views/layout";
@@ -41,7 +41,7 @@ auth.get("/login", async (c) => {
     c,
     OAUTH_COOKIE,
     JSON.stringify({ state, nonce, verifier }),
-    c.env.SESSION_SECRET,
+    cookieSecret(c.env, "oauth"),
     { httpOnly: true, secure: true, sameSite: "Lax", path: "/auth", maxAge: 600 },
   );
   const url = new URL(GOOGLE_AUTH);
@@ -62,7 +62,7 @@ auth.get("/login", async (c) => {
 });
 
 auth.get("/callback", async (c) => {
-  const raw = await getSignedCookie(c, c.env.SESSION_SECRET, OAUTH_COOKIE);
+  const raw = await getSignedCookie(c, cookieSecret(c.env, "oauth"), OAUTH_COOKIE);
   deleteCookie(c, OAUTH_COOKIE, { path: "/auth" });
   let saved: { state: string; nonce: string; verifier: string } | null = null;
   try {
@@ -121,13 +121,24 @@ auth.get("/callback", async (c) => {
   return c.redirect("/", 302);
 });
 
-// POST so that another site cannot sign a user out with a link or image.
-auth.post("/logout", (c) => {
-  endSession(c);
-  return c.redirect("/", 303);
-});
+const signOutTo = (next: string) => async (c: Context<Env>) => {
+  try {
+    await signOut(c);
+  } catch (err) {
+    // The cookie is gone all the same: a shared computer must never stay signed in.
+    const cause = err instanceof Error ? err.message : String(err);
+    console.error(`${c.req.method} ${c.req.path}: sessions not ended: ${cause.slice(0, 300)}`);
+    return c.html(
+      notice(
+        "Signed out on this browser only",
+        "The server had a problem, so other devices may still be signed in. To sign them out too, sign in here again later and sign out.",
+      ),
+      500,
+    );
+  }
+  return c.redirect(next, 303);
+};
 
-auth.post("/switch", (c) => {
-  endSession(c);
-  return c.redirect("/auth/login?prompt=select_account", 303);
-});
+// POST so that another site cannot sign a user out with a link or image.
+auth.post("/logout", signOutTo("/"));
+auth.post("/switch", signOutTo("/auth/login?prompt=select_account"));

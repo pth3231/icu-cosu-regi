@@ -1,44 +1,74 @@
 import type { Context } from "hono";
-import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
+import { deleteCookie, getCookie, getSignedCookie, setCookie, setSignedCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
-import { findUserById, type Role } from "../db/users";
-import type { Env } from "../env";
+import { findUserById, type Role, replaceSessionKey, type User } from "../db/users";
+import type { Bindings, Env } from "../env";
 
-export type Session = { id: number; sub: string; role: Role; exp: number };
+export type Session = { id: number; key: string; role: Role; start: number; exp: number };
 export type SessionEnv = Env;
 
-const COOKIE = "session";
-const MAX_AGE = 30 * 24 * 60 * 60;
+const COOKIE = "session"; // sent as __Host-session
+const DAY = 24 * 60 * 60;
+const IDLE = 7 * DAY; // renewed while the student keeps using the site ...
+const LONGEST = 30 * DAY; // ... but a new sign-in is needed this long after the last one
+const HOST_COOKIE = { prefix: "host", path: "/", secure: true, sameSite: "Lax" } as const;
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
-export async function startSession(
+/** A signing key for each cookie, so a value signed for one is never accepted as another. */
+export function cookieSecret(env: Bindings, purpose: "session" | "oauth") {
+  if (!env.SESSION_SECRET) throw new Error("SESSION_SECRET is not set");
+  return `${env.SESSION_SECRET}:${purpose}`;
+}
+
+async function writeSession(
   c: Context<SessionEnv>,
-  user: { id: number; googleSub: string; role: Role },
-  now = nowSeconds(),
+  user: Pick<User, "id" | "sessionKey" | "role">,
+  start: number,
+  exp: number,
+  now: number,
 ) {
-  const session: Session = {
-    id: user.id,
-    sub: user.googleSub,
-    role: user.role,
-    exp: now + MAX_AGE,
-  };
-  await setSignedCookie(c, COOKIE, JSON.stringify(session), c.env.SESSION_SECRET, {
+  const session: Session = { id: user.id, key: user.sessionKey, role: user.role, start, exp };
+  await setSignedCookie(c, COOKIE, JSON.stringify(session), cookieSecret(c.env, "session"), {
+    ...HOST_COOKIE,
     httpOnly: true,
-    secure: true,
-    sameSite: "Lax",
-    path: "/",
-    maxAge: MAX_AGE,
+    maxAge: exp - now,
   });
 }
 
-export const endSession = (c: Context<SessionEnv>) => {
-  deleteCookie(c, COOKIE, { path: "/" });
+/**
+ * Tells an open page whose browser this is now (0: signed out). The page's script reads it, so it
+ * holds the id only, and the server never trusts it. An ended session leaves it: only a sign-out or
+ * another account makes an open page drop what is typed into it.
+ */
+const noteUser = (c: Context<SessionEnv>, id: number) =>
+  setCookie(c, "user", String(id), { ...HOST_COOKIE, maxAge: LONGEST });
+
+export async function startSession(
+  c: Context<SessionEnv>,
+  user: Pick<User, "id" | "sessionKey" | "role">,
+  now = nowSeconds(),
+) {
+  await writeSession(c, user, now, now + IDLE, now);
+  noteUser(c, user.id);
+}
+
+const endSession = (c: Context<SessionEnv>) => {
+  deleteCookie(c, COOKIE, HOST_COOKIE);
   // Back must not show the last user's pages. Never "storage": it holds guest plans and drafts.
   c.header("Clear-Site-Data", '"cache"');
 };
 
+/** Signs this browser out, then ends the account's sessions everywhere else (one row written). */
+export async function signOut(c: Context<SessionEnv>) {
+  endSession(c);
+  noteUser(c, 0);
+  const session = c.get("session");
+  if (session) await replaceSessionKey(c.env.DB, session.id, session.key);
+}
+
 async function readSession(c: Context<SessionEnv>): Promise<Session | null> {
-  const raw = await getSignedCookie(c, c.env.SESSION_SECRET, COOKIE);
+  if (!getCookie(c, COOKIE, "host")) return null;
+  const raw = await getSignedCookie(c, cookieSecret(c.env, "session"), COOKIE, "host");
   if (!raw) return null; // missing, or the signature did not match
   try {
     const s: unknown = JSON.parse(raw);
@@ -46,12 +76,15 @@ async function readSession(c: Context<SessionEnv>): Promise<Session | null> {
       typeof s === "object" &&
       s !== null &&
       "id" in s &&
-      "sub" in s &&
+      "key" in s &&
       "role" in s &&
+      "start" in s &&
       "exp" in s &&
       typeof s.id === "number" &&
-      typeof s.sub === "string" &&
+      typeof s.key === "string" &&
+      s.key !== "" &&
       typeof s.role === "string" &&
+      typeof s.start === "number" &&
       typeof s.exp === "number" &&
       s.exp > nowSeconds();
     return ok ? (s as Session) : null;
@@ -66,17 +99,20 @@ export const sessionMiddleware = createMiddleware<SessionEnv>(async (c, next) =>
   await next();
 });
 
-// Reloads the user row, so a deleted or demoted user is blocked at once. The Google id must
-// match too: SQLite can reuse a row id after a delete.
+// Reloads the user row, so an ended session and a deleted or demoted user are blocked at once. The
+// key is random for each account, so a row id that SQLite reuses after a delete does not match.
 const guard = (refuse: (c: Context<SessionEnv>) => Response) =>
   createMiddleware<SessionEnv>(async (c, next) => {
     const session = c.get("session");
     const found = session ? await findUserById(c.env.DB, session.id) : null;
-    const user = found && found.googleSub === session?.sub ? found : null;
-    if (!user) {
+    const user = found && found.sessionKey === session?.key ? found : null;
+    if (!session || !user) {
       if (session) endSession(c);
       return refuse(c);
     }
+    const now = nowSeconds();
+    const exp = Math.min(now + IDLE, session.start + LONGEST);
+    if (exp - session.exp >= DAY) await writeSession(c, user, session.start, exp, now);
     c.set("user", user);
     await next();
   });

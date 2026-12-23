@@ -35,8 +35,20 @@ privacy.get("/", (c) =>
         </p>
         <h2 class="mt-8 text-lg font-semibold">Where it lives</h2>
         <p class="mt-2 leading-relaxed">
-          Sign-in goes through Google. The site and its database run on Cloudflare. The site sets
-          one cookie, to keep you signed in for 30 days.
+          Sign-in goes through Google. The site and its database run on Cloudflare.
+        </p>
+        <h2 class="mt-8 text-lg font-semibold">In your browser</h2>
+        <p class="mt-2 leading-relaxed">
+          One cookie keeps you signed in: for 7 days after you last used the site, and for 30 days
+          at most. A second one, kept for 30 days, tells an open page which account is signed in. A
+          third exists for up to 10 minutes while you sign in. Signing out ends your sign-in on
+          every device.
+        </p>
+        <p class="mt-2 leading-relaxed">
+          Your timetable is also kept in the browser. After you sign out, that copy goes the next
+          time the timetable is opened there with nobody signed in. Changes not yet saved to your
+          account and your list of terms stay, so that you do not lose them. On a shared computer,
+          clear the site data to remove everything.
         </p>
         <h2 class="mt-8 text-lg font-semibold">No advertising, no selling</h2>
         <p class="mt-2 leading-relaxed">

@@ -12,7 +12,7 @@ Chosen $0 stack. Figures are from memory: re-check Cloudflare's current limits b
 | Interactivity | Plain TypeScript in the browser | Collision checks and drag and drop run client-side. The server checks again on save |
 | Styling | Tailwind, built with the CLI to one static CSS file | No Play CDN in production |
 | Auth | Google OIDC (`arctic` or hand-rolled with Web Crypto) | Check `hd` claim and email domain server-side. Store only the email |
-| Sessions | Signed cookie (HMAC, stateless) | No DB read per request |
+| Sessions | Signed cookie (HMAC) plus a key on the user row | No DB read for public pages, no extra read elsewhere |
 | Scheduled jobs | GitHub Actions | Weekly catalog update from ICUMap, published through a pull request |
 | Backups | D1 Time Travel + periodic export to R2 | R2 free tier is ~10 GB |
 | Static files | Workers static assets | CSS, JS and the course catalog. Do not count against dynamic request limits |

@@ -17,6 +17,7 @@ import {
   reconcile,
   type ServerPlan,
   type Store,
+  unsavedOnly,
   useServer,
 } from "../timetable/store";
 import { jstDate } from "../timetable/terms";
@@ -35,6 +36,9 @@ let again = false; // a save was asked for while one was running
 let timer = 0;
 let retryTimer = 0;
 let serverProblem = false; // the last call got a 5xx answer
+let ended = false; // the account refused the session: drafts stay here until the student signs in again
+let mine: string | undefined; // the account this page was made for
+let noted: string | undefined; // whose browser it was when the page loaded
 let loaded = false; // the saved plans were read once: until then nothing is sent, so nothing is overwritten
 let onChange: () => void = () => {};
 let onData: () => void = () => {};
@@ -65,6 +69,39 @@ async function otherAccount(res: Response) {
   return true;
 }
 
+/** Whose browser this is now, as the last sign-in or sign-out noted it. "0" after a sign-out. */
+const browserUser = () => /(?:^|; )__Host-user=([^;]*)/.exec(document.cookie)?.[1];
+
+/**
+ * Someone signed out or into another account since this page loaded: what is typed here is not for
+ * this page's account, so show the right page instead. A session that only ended does not count.
+ */
+function takenOver() {
+  const now = browserUser();
+  if (!mine || !now || now === mine || now === noted) return false;
+  window.location.reload();
+  return true;
+}
+
+/**
+ * On a signed-out page: removes what this browser keeps of accounts, except what exists nowhere else.
+ * True when unsaved plans of an account wait here.
+ */
+function forgetAccounts() {
+  const kept = browserUser(); // its session ended with no sign-out: another tab may still show it
+  let waits = false;
+  for (const k of Object.keys(localStorage)) {
+    const [, kind, id] = /^icu:(timetable|seen):v1:u(\d+)$/.exec(k) ?? [];
+    if (!id) continue;
+    const copy = kind === "timetable" ? unsavedOnly(parseStore(localStorage.getItem(k))) : null;
+    if (copy && pending(copy).length > 0) waits = true;
+    if (id === kept) continue;
+    if (copy) localStorage.setItem(k, JSON.stringify(copy));
+    else localStorage.removeItem(k);
+  }
+  return waits;
+}
+
 function retryLater(again: () => unknown) {
   clearTimeout(retryTimer);
   retryTimer = window.setTimeout(again, 30_000);
@@ -79,6 +116,8 @@ export function init(opts: {
   /** Called when plans were replaced by what the account holds, so the page must redraw everything. */
   onData: () => void;
   ask: (c: Conflict) => Promise<"mine" | "saved">;
+  /** A signed-out page, and this browser holds unsaved plans of an account. */
+  onWaiting: () => void;
   /** Terms whose schedules were deleted as too old. */
   onObsolete: (terms: string[]) => void;
 }) {
@@ -89,6 +128,11 @@ export function init(opts: {
   const userId = document.getElementById("timetable")?.dataset.user;
   key = signedIn && userId ? `${GUEST_KEY}:u${userId}` : GUEST_KEY;
   who = signedIn && userId ? { "x-plan-user": userId } : {};
+  mine = signedIn ? userId : undefined;
+  // A page from the browser's cache may be older than the last sign-out. One reload settles it.
+  const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
+  noted = nav?.type === "reload" ? browserUser() : mine;
+  if (takenOver()) return;
   try {
     const guest = parseStore(localStorage.getItem(GUEST_KEY));
     if (key === GUEST_KEY) store = guest;
@@ -102,6 +146,7 @@ export function init(opts: {
         localStorage.setItem(GUEST_KEY, JSON.stringify(left));
       }
     }
+    if (!signedIn && forgetAccounts()) opts.onWaiting();
   } catch {
     canStore = false;
   }
@@ -126,11 +171,16 @@ export function init(opts: {
     void flush();
   };
   window.addEventListener("pagehide", now);
-  document.addEventListener("visibilitychange", () => document.hidden && now());
+  window.addEventListener("pageshow", (e) => e.persisted && takenOver());
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) now();
+    else if (!takenOver() && ended) void pull(); // perhaps signed in again in another tab
+  });
 }
 
 /** A change by the student or a move between plans. Saved to the browser at once, to the account soon. */
 export function change(fn: (s: Store) => Store, opts: { quiet?: boolean } = {}) {
+  if (takenOver()) return;
   store = fn(store);
   persist();
   onChange();
@@ -173,6 +223,7 @@ async function push(ref: PlanRef): Promise<"ok" | "retry" | "rejected"> {
   } catch {
     return "retry";
   }
+  ended = res.status === 401;
   if (await otherAccount(res)) return "retry";
   if (res.status === 409) {
     await pull(); // another device or tab saved first: reconcile, which asks or uploads
@@ -183,7 +234,7 @@ async function push(ref: PlanRef): Promise<"ok" | "retry" | "rejected"> {
     return "rejected";
   }
   serverProblem = res.status >= 500;
-  if (!res.ok) return "retry"; // 401 after the session ended, or a server error
+  if (!res.ok) return "retry"; // the session ended, or a server error
   rejected.delete(key);
   const saved: ServerPlan = empty
     ? { ...ref, name: "", courseIds: [], updatedAt: new Date().toISOString() }
@@ -265,6 +316,7 @@ async function merge(): Promise<boolean> {
     const res = await fetch("/api/plans", { headers: who });
     if (await otherAccount(res)) return false;
     serverProblem = res.status >= 500;
+    ended = res.status === 401;
     if (!res.ok) {
       if (serverProblem) retryLater(() => void pull());
       onChange();
@@ -292,7 +344,7 @@ async function merge(): Promise<boolean> {
 }
 
 export type Status = {
-  kind: "guest" | "saved" | "dirty" | "saving" | "choose" | "refused";
+  kind: "guest" | "saved" | "dirty" | "saving" | "choose" | "refused" | "ended";
   text: string;
 };
 
@@ -310,6 +362,14 @@ export function status(ref: PlanRef): Status {
   const bad = rejected.get(key);
   if (d.dirty && bad && bad.sig === sig(d))
     return { kind: "refused", text: `Not saved: ${bad.message}` };
+  if (ended) {
+    const text = !d.dirty
+      ? "Signed out. Sign in again to save changes"
+      : canStore
+        ? "Kept on this device. Sign in again to save"
+        : "Not saved. Sign in again and keep this page open";
+    return { kind: "ended", text };
+  }
   if (d.dirty && saving) return { kind: "saving", text: "Saving…" };
   if (d.dirty && serverProblem) {
     return { kind: "dirty", text: "Not saved yet (server problem, trying again)" };

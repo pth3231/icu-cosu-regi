@@ -161,6 +161,15 @@ export function pending(s: Store): PlanRef[] {
     .map(([k]) => ({ term: k.slice(0, 5), slot: Number(k.slice(6)) }));
 }
 
+/**
+ * What a browser keeps of an account that is no longer signed in on it: the unsaved plans and the
+ * term list, which exist nowhere else. Null when nothing is left.
+ */
+export function unsavedOnly(s: Store): Store | null {
+  const plans = Object.fromEntries(Object.entries(s.plans).filter(([, d]) => d.dirty));
+  return Object.keys(plans).length || s.terms ? { ...s, plans } : null;
+}
+
 const SENT_KEPT = 5;
 // The position joins the mark only when set, so marks stored before it existed still match.
 const signature = (d: { name: string; courseIds: string[]; position?: number }) =>
