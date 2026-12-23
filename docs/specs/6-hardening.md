@@ -6,11 +6,11 @@ Status: proposed.
 
 The app does the same things with less: fewer requests, fewer database writes, less code and less memory. It stays usable on registration day, and it holds up against someone who tries to break it.
 
-Features do not change, except where a measured UX problem or a security finding needs it.
+Features do not change, except for the design work in phase 4 and where a measured UX problem or a security finding needs it.
 
 ## Out of scope
 
-- New features and paid services.
+- New features beyond phase 4, and paid services.
 - Load or attack tests against production, previews, Google, Cloudflare or ICU systems. All attacks run on a local copy with made-up accounts.
 - Rewrites with no measured gain. An optimization that does not move a number below is not merged.
 
@@ -113,6 +113,12 @@ In order of measured gain:
 ## Phase 4: UI and UX
 
 A critique of every page on phone and laptop, for a student, a professor and the admin, covering first use, errors, empty states, slow or lost connections, keyboard and screen reader. Findings are ranked by how much they slow a student down. The top ones are fixed; the rest get issues.
+
+The owner asked for three changes. They come after the critique, in this order, so the home page and profile use the new look:
+
+1. **Icons and general design (#181).** One icon set drawn for this app and one written set of rules for colour, type, spacing and components, used on every page. A little livelier, for college students, while the warm cream and brown feel stays and nothing slows a decision during registration. No web font and no icon library.
+2. **Home page (#180).** It shows the timetable, says when the course list was last updated, and promises only what is live. No invented numbers or quotes. One obvious way back to the plan for a returning student.
+3. **No footer (#179).** Its information moves to the profile page, which gets a link in the laptop header. Signed-out visitors cannot open the profile, so the privacy link also stays next to the sign-in button on the home page.
 
 ## Phase 5: prove it
 

@@ -88,7 +88,7 @@ Create issues from the templates in `.github/ISSUE_TEMPLATE/`. Blank issues are 
 
 - **Title:** imperative, specific, no prefix. For example, "Reject overlapping classes when saving a timetable".
 - **Type labels:** `bug`, `feature`, `task`.
-- **Milestone:** one per roadmap item in the overview (4 Calendar export, 5 Past-term records, 6 Optimization and hardening, 7 Graduation check, 8 Ratings and replies; 1 to 3 are done). Leave it empty for work that is not scheduled.
+- **Milestone:** one per roadmap item in the overview (4 Calendar export, 5 Past-term records, 6 Optimization and hardening, 7 Graduation check, 8 Ratings and replies, 9 Admin tools; 1 to 3 are done). Leave it empty for work that is not scheduled.
 - Every issue has acceptance criteria that can be tested.
 - Features and tasks state their free-tier cost (dynamic requests, D1 writes) or "none".
 

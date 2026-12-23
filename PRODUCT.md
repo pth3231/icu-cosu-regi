@@ -19,10 +19,10 @@ Only ICU Google accounts can sign in, so ratings and discussion come from verifi
 Registration peaks: about 1000 people at once. The mobile and laptop flows both matter. Sign-in uses Google with an ICU address. Course data is scraped from ICUMap.
 
 ## Capabilities and Constraints
-Live: sign-in, sign-out and switch account, professor request, admin approval, privacy page, interactive timetable with up to 3 plans per term, weekly catalog update. Next, in order: calendar export, past-term records, optimization and hardening, graduation check, ratings and course change reports. English first, Japanese labels are likely later. Free tier only, no ads, no tracking.
+Live: sign-in, sign-out and switch account, professor request, admin approval, privacy page, interactive timetable with up to 3 plans per term, weekly catalog update. Next, in order: calendar export, past-term records, optimization and hardening, graduation check, ratings and course change reports, admin tools. English first, Japanese labels are likely later. Free tier only, no ads, no tracking.
 
 ## Brand Commitments
-Visual lineage: the three ICUrriculum screenshots in docs/images (warm cream and tan surfaces, dark brown ink, rounded cards). The user asked to keep that feel and improve colour and layout.
+Visual lineage: the three ICUrriculum screenshots in docs/images (warm cream and tan surfaces, dark brown ink, rounded cards). The user asked to keep that feel and improve colour and layout, and to make the look and the icons suit college students better.
 
 ## Evidence on Hand
 Screenshots in docs/images. No logo, no testimonials, no user numbers.
