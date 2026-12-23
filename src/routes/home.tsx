@@ -32,6 +32,9 @@ home.get("/", (c) => {
             </a>
           </section>
           <section class="flex flex-col gap-3">
+            <a href="/records" class="btn btn-quiet justify-start">
+              Records: the courses you have taken
+            </a>
             <h2 class="font-semibold">Also on the way</h2>
             <Soon title="Graduation check" text="Credits and requirements by major." />
             <Soon title="Course ratings" text="Anonymous, one per student and course." />
@@ -65,7 +68,8 @@ home.get("/", (c) => {
             </a>
           </div>
           <p class="mt-3 text-sm text-ink-soft">
-            Only ICU accounts can sign in. We store your email and nothing else about you.
+            Only ICU accounts can sign in. We store your email and what you save here, never your
+            name or photo.
           </p>
         </section>
       )}

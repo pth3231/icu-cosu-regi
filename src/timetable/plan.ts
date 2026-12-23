@@ -41,7 +41,7 @@ export function canAdd(plan: Course[], course: Course): AddResult {
 }
 
 /** Credits that count toward the total, rounded to 2 decimals (so three thirds make 1). */
-export function totalCredits(plan: Course[]): number {
+export function totalCredits(plan: Pick<Course, "credits" | "creditsCounted">[]): number {
   const sum = plan.reduce(
     (t, c) => (c.creditsCounted && c.credits !== null ? t + c.credits : t),
     0,
