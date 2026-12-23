@@ -388,6 +388,10 @@ records.post(
     if (!checked.ok) {
       return termForm(c, term, stored, { status: 422, rows: post.rows, errors: checked.errors });
     }
+    if (post.intent === "save" && !stored && checked.entries.length === 0) {
+      const message = "Nothing was saved. Enter at least one course.";
+      return termForm(c, term, stored, { status: 422, rows: post.rows, message });
+    }
     if (checked.entries.length === 0) {
       await deleteTerm(c.env.DB, user.id, term);
     } else if (!stored && recorded.length >= MAX_TERMS) {

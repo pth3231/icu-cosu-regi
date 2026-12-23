@@ -88,8 +88,12 @@ export function parseCredits(input: string): number | null {
   return Math.abs(credits * 3 - thirds) < 0.025 ? thirds / 3 : credits;
 }
 
-/** Cleans a course code: NFKC, no spaces, upper case. */
-const cleanCode = (code: string) => code.normalize("NFKC").toUpperCase().replace(/\s/g, "");
+/** Cleans a course code: NFKC, no spaces or invisible characters, upper case. */
+const cleanCode = (code: string) =>
+  code
+    .normalize("NFKC")
+    .toUpperCase()
+    .replace(/[\s\p{Cf}]/gu, "");
 
 /**
  * Turns form rows into entries. Blank and removed rows are skipped. Errors name the row by its

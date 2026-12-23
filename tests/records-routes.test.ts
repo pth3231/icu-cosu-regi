@@ -309,6 +309,14 @@ describe("POST /records/:term", () => {
     expect(await saved()).toEqual([{ term: "2020S", entries: [entry({ code: "GEX009" })] }]);
   });
 
+  it("asks for a course when a new term is saved empty", async () => {
+    const fields = { ...head(), ...row(0, { code: "", title: "", credits: "" }) };
+    const res = await post("/records/2020S", ann.cookie, fields);
+    expect(res.status).toBe(422);
+    expect(await res.text()).toContain("Nothing was saved. Enter at least one course.");
+    expect(await saved()).toEqual([]);
+  });
+
   it("deletes the term on delete, whatever the rows hold, or when no course is left", async () => {
     for (const last of [
       { ...head({ intent: "delete" }), ...row(0, { credits: "abc" }) },

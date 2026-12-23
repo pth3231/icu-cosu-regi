@@ -195,15 +195,19 @@ describe("checkRows", () => {
     expect(checkRows(rows)).toEqual({ ok: true, entries: [entry()] });
   });
 
-  it.each(["ELA030", "ela 030", " Ela030 ", "ＥＬＡ０３０", "ｅｌａ　０３０"])(
-    "cleans the code %j",
-    (code) => {
-      expect(checkRows([row({ code })])).toEqual({
-        ok: true,
-        entries: [entry({ code: "ELA030" })],
-      });
-    },
-  );
+  it.each([
+    "ELA030",
+    "ela 030",
+    " Ela030 ",
+    "ＥＬＡ０３０",
+    "ｅｌａ　０３０",
+    "\u200bELA\u200d030\ufeff",
+  ])("cleans the code %j", (code) => {
+    expect(checkRows([row({ code })])).toEqual({
+      ok: true,
+      entries: [entry({ code: "ELA030" })],
+    });
+  });
 
   it("trims the title and leaves the rest of it alone", () => {
     expect(checkRows([row({ title: "  Ｗorld  history " })])).toEqual({
