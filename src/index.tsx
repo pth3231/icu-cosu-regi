@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
+import { secureHeaders } from "hono/secure-headers";
 import { sessionMiddleware } from "./auth/session";
 import type { Env } from "./env";
 import { admin } from "./routes/admin";
@@ -16,11 +17,35 @@ import { Layout } from "./views/layout";
 
 const app = new Hono<Env>();
 
-// First, so refusals and errors carry it too: records are private and never cached.
-app.use("/records/*", async (c, next) => {
-  await next();
-  c.header("Cache-Control", "private, no-store");
-});
+// First, so refusals and errors carry them too. Static files never reach the Worker: they get the
+// same headers from public/_headers, and a test keeps the two equal.
+app.use(
+  secureHeaders({
+    contentSecurityPolicy: {
+      defaultSrc: ["'none'"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'"],
+      imgSrc: ["'self'", "data:"],
+      connectSrc: ["'self'"],
+      baseUri: ["'none'"],
+      frameAncestors: ["'none'"],
+      // Browsers check the redirects of a form too, and "Switch account" goes on to Google.
+      formAction: ["'self'", "https://accounts.google.com"],
+      requireTrustedTypesFor: ["'script'"],
+    },
+    xFrameOptions: "DENY",
+    // Not "no-referrer": that blanks the Origin header of our own forms, which csrf() reads.
+    referrerPolicy: "same-origin",
+    permissionsPolicy: { camera: [], geolocation: [], microphone: [], payment: [], usb: [] },
+  }),
+);
+// Personal pages and answers are never cached.
+for (const path of ["/account/*", "/admin/*", "/api/*", "/professor/*", "/records/*"]) {
+  app.use(path, async (c, next) => {
+    await next();
+    c.header("Cache-Control", "private, no-store");
+  });
+}
 // Rejects form posts whose Origin is another site.
 app.use(csrf());
 app.use(sessionMiddleware);

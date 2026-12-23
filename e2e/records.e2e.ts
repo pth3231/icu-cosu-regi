@@ -1,7 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
 import type { Course } from "../src/timetable/catalog";
 import { formatCredits } from "../src/timetable/plan";
 import { currentTerm, jstDate, termLabel, termOrder } from "../src/timetable/terms";
+import { expect, type Page, test } from "./test";
 
 const run = Math.random().toString(36).slice(2, 8);
 

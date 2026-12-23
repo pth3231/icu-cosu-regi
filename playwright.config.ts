@@ -56,7 +56,12 @@ export default defineConfig({
   fullyParallel: true,
   workers,
   reporter: "dot",
-  use: { baseURL: origin, trace: "retain-on-failure" },
+  use: {
+    baseURL: origin,
+    trace: "retain-on-failure",
+    // No real network: outside names do not resolve.
+    launchOptions: { args: ["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost"] },
+  },
   projects: [
     { name: "laptop", use: { browserName: "chromium", viewport: { width: 1280, height: 800 } } },
     {
