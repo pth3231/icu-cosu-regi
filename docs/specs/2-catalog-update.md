@@ -74,7 +74,7 @@ Every update PR shows counts and a list of added, removed and changed courses, w
 
 - The owner stores the login as two secrets (`ICU_USER`, `ICU_PASS`) in a GitHub Actions environment named `catalog`, typed by the owner in the GitHub settings. Nobody else, human or agent, receives or types them.
 - The workflow runs only on `schedule` and `workflow_dispatch` on the default branch. Never on `pull_request`, so forks and pull requests cannot reach the secrets. The environment is limited to that branch.
-- The workflow has two jobs. `scrape` holds the login and never the repository token. `publish` runs on a fresh machine, holds the token and never the login, and takes only files named like `2026A.json`, `index.json` and the report.
+- The workflow has two jobs. `scrape` holds the login and never the repository token. `publish` runs on a fresh machine, holds the token and never the login, and takes only files named like `2026A.json`, `index.json`, `majors.json` and the report. The major import, started by hand, has the same two jobs.
 - Neither job, nor the login check, installs packages: the scripts under `scripts/catalog/` run with plain Node. So they and what they import use `.ts` in import paths, only types that can be stripped, and no npm package.
 - The workflow token is read-only.
 - Code reads the login from environment variables, never logs a request body, cookie or form, and never enables shell tracing.

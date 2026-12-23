@@ -5,7 +5,7 @@ set -euo pipefail
 # Take catalog files only, by name. Anything else in that folder stops the run.
 for file in .build/update/public/catalog/*; do
   name=${file##*/}
-  if [[ ! -f $file || -L $file || ! $name =~ ^([0-9]{4}[SAW]|index)\.json$ ]]; then
+  if [[ ! -f $file || -L $file || ! $name =~ ^([0-9]{4}[SAW]|index|majors)\.json$ ]]; then
     echo "The update holds something that is not a catalog file." >&2
     exit 1
   fi

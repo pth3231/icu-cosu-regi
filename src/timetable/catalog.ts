@@ -47,7 +47,7 @@ const COURSE = [
 ];
 const TEXT = ["code", "section", "title", "titleJa", "creditsText", "room", "mode", "note"];
 
-const isObject = (v: unknown): v is Record<string, unknown> =>
+export const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 // Far above anything ICUMap lists today, so only a broken page reaches them.
 const MAX_TEXT = 500;

@@ -15,7 +15,14 @@ export type ParseErrorCode =
   | "unknown-slot"
   | "unbalanced-slots"
   | "unknown-credits"
-  | "invalid-catalog";
+  | "invalid-catalog"
+  | "no-major-control"
+  | "not-search-page"
+  | "filter-ignored"
+  | "majors-empty"
+  | "too-few-courses"
+  | "personal-data"
+  | "invalid-majors";
 
 export class ParseError extends Error {
   readonly code: ParseErrorCode;
@@ -132,16 +139,19 @@ function readRow(row: string): Offering {
   };
 }
 
-/** Reads every course in the grid. */
-export function parseOfferings(html: string): Offering[] {
+/** The course rows of the grid, without its header. */
+export function gridRows(html: string): string[] {
   const grid = /<table\b[^>]*\bid="[^"]*_grv_course"[^>]*>([\s\S]*?)<\/table>/.exec(html);
   if (!grid) throw new ParseError("no-grid");
   const rows = [...(grid[1] ?? "").matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)]
     .map((m) => m[1] ?? "")
     .filter((r) => !/<th\b/.test(r));
   if (rows.length === 0) throw new ParseError("no-rows");
-  return rows.map(readRow);
+  return rows;
 }
+
+/** Reads every course in the grid. */
+export const parseOfferings = (html: string): Offering[] => gridRows(html).map(readRow);
 
 /** One validated catalog per term found on the page, sorted by term id. */
 export function parseCatalogs(html: string, updated: string): Catalog[] {

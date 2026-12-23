@@ -16,7 +16,8 @@
     "test:e2e": "playwright test",
     "measure": "esbuild tests/measure.ts --bundle --platform=node --format=esm --packages=external --outfile=.build/measure.mjs --log-level=warning && node .build/measure.mjs",
     "catalog:login-check": "node scripts/catalog/login-check.ts",
-    "catalog:update": "node scripts/catalog/update.ts"
+    "catalog:update": "node scripts/catalog/update.ts",
+    "catalog:majors": "node scripts/catalog/majors-update.ts"
   },
   "dependencies": {
     "hono": "^5.0.3"

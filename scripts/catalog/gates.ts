@@ -15,7 +15,7 @@ export const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
 // Patterns that would mean personal data or page markup leaked into the catalog.
 // Matches are counted, never shown, because the match itself might be personal.
 // The last entry is the pattern for the comment, where it differs from the other fields.
-const PERSONAL: [string, RegExp, RegExp?][] = [
+export const PERSONAL: [string, RegExp, RegExp?][] = [
   // A comment may talk about a login ID or a meeting name, so there only the page header's own form counts:
   // "Login ID" with a value, or both labels together.
   [
