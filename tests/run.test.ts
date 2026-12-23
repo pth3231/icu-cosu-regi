@@ -60,7 +60,12 @@ describe("buildUpdate", () => {
       "public/catalog/index.json",
     ]);
     const index = JSON.parse(r.files[1]?.content ?? "{}");
-    expect(index.terms.map((t: { term: string }) => t.term)).toEqual(["2026A", "2026S", "2026W"]);
+    // Each date is the one in the term's own file: the unchanged files are not written again.
+    expect(index.terms.map((t: Catalog) => [t.term, t.updated])).toEqual([
+      ["2026A", "2026-11-01"],
+      ["2026S", "2026-11-01"],
+      ["2026W", DATE],
+    ]);
   });
 
   it("keeps an older term listed in the index when the run does not fetch it", () => {

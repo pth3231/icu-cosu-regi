@@ -168,6 +168,24 @@ timetable.get("/", async (c) => {
             </button>
           </div>
         </dialog>
+        <dialog id="tt-changes" class="tt-dialog" aria-labelledby="tt-changes-title">
+          <h2 id="tt-changes-title" class="text-lg font-bold" tabindex={-1} autofocus>
+            Course changes
+          </h2>
+          <p class="mt-2 text-sm text-ink-soft">
+            Changes since you last looked at this term's plans. Dismiss clears them until the next
+            change.
+          </p>
+          <ul id="tt-changes-list" class="mt-3 space-y-3 text-sm" />
+          <div class="mt-5 flex gap-3">
+            <button type="button" id="tt-changes-dismiss" class="btn btn-primary flex-1">
+              Dismiss
+            </button>
+            <button type="button" id="tt-changes-close" class="btn btn-quiet">
+              Close
+            </button>
+          </div>
+        </dialog>
         <p id="tt-toast" class="tt-toast" role="status" aria-live="polite" hidden />
         <p id="tt-error" class="tt-error" role="alert" hidden />
         <dialog id="tt-menu" class="tt-dialog" aria-labelledby="tt-menu-title">
