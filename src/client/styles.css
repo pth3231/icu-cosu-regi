@@ -1,4 +1,5 @@
-@import "tailwindcss";
+/* Only src/ names classes. Without this, words in docs, tests and the catalog add rules too. */
+@import "tailwindcss" source("../");
 
 /* Warm paper and cocoa, from the ICUrriculum screenshots, with a deeper amber for contrast. */
 @theme {

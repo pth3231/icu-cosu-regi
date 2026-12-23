@@ -1,0 +1,102 @@
+// What the app may cost. Lower a limit when a change makes something cheaper; raising one needs a reason.
+// `npm run measure` prints the current numbers.
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildInto, measureActions, type Use, weigh } from "./helpers/usage";
+
+// D1 rows per action: [read, written]. The free plan has 5 million and 100,000 a day.
+const ROWS: Record<string, [number, number]> = {
+  "sign in, first time": [2, 3],
+  "sign in again": [1, 0],
+  "journey: guest plans": [1, 0],
+  "open the timetable, signed in": [1, 0],
+  "load saved plans, none yet": [3, 0],
+  "save a plan after adding course 1": [4, 4],
+  "save a plan after adding course 2": [7, 6],
+  "save a plan after adding course 3": [9, 9],
+  "save a plan after adding course 4": [11, 12],
+  "save a plan after adding course 5": [13, 15],
+  "save a plan after adding course 6": [15, 18],
+  "save a plan after adding course 7": [17, 21],
+  "save a plan after adding course 8": [19, 24],
+  "journey: signed-in student builds one 8-course plan": [99, 109],
+  "save an 8-course plan again": [21, 25],
+  "remove one of 8 courses": [21, 23],
+  "load 3 plans of 8 courses": [53, 0],
+  "delete an 8-course plan": [19, 9],
+  "save a new record term of 8 courses": [4, 9],
+  "save that record term again": [34, 17],
+  "open the records page, 1 term": [52, 0],
+  "open a term to edit": [18, 0],
+  "fill a new term from a plan": [52, 0],
+  "delete a record term": [43, 9],
+  "open the professor page": [2, 0],
+  "ask for the professor role": [4, 1],
+  "admin: list 6 requests": [19, 0],
+  "admin: approve a request": [6, 2],
+  "admin: save period times": [4, 22],
+  "open the timetable, edited period times": [11, 0],
+  "save an 8-course plan again, edited period times": [32, 25],
+  "admin: back to official times": [1, 11],
+  "open / as a guest": [0, 0],
+  "open /": [0, 0],
+  "open /timetable": [1, 0],
+  "open /account": [1, 0],
+  "open /records": [36, 0],
+  "open /records/2025A": [2, 0],
+  "open /professor": [2, 0],
+  "open /privacy": [0, 0],
+  "open /admin/requests": [17, 0],
+  "open /admin/times": [2, 0],
+};
+
+// Gzip bytes a page loads, with up to 0.1 KB to spare: compressed sizes differ a little between computers.
+const STYLE = 8_750;
+const SCRIPT: Record<string, number> = { "/timetable": 20_750 }; // no script on any other page
+
+let actions: Record<string, Use>;
+let pages: Record<string, string>;
+let dir: string;
+
+beforeAll(async () => {
+  dir = mkdtempSync(join(tmpdir(), "limits-"));
+  buildInto(dir); // CI runs the tests before the build, so public/ may be empty or old
+  ({ actions, pages } = await measureActions());
+}, 60_000);
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+describe("D1 rows", () => {
+  it("has a limit for every measured action", () => {
+    expect(Object.keys(actions).sort()).toEqual(Object.keys(ROWS).sort());
+  });
+
+  it.each(Object.entries(ROWS))("%s", (name, [read, written]) => {
+    expect(actions[name]?.read).toBeLessThanOrEqual(read);
+    expect(actions[name]?.written).toBeLessThanOrEqual(written);
+  });
+});
+
+describe("page size", () => {
+  it("finds the files a page loads", () => {
+    // Otherwise a page would pass every limit with 0 bytes.
+    expect(weigh(pages["/timetable"] ?? "", dir).script).toBeGreaterThan(1000);
+    expect(weigh(pages["/timetable"] ?? "", dir).style).toBeGreaterThan(1000);
+  });
+
+  it("takes styles from the app source only", () => {
+    // This file names a class the app does not use. Text outside src must not change the stylesheet.
+    const css = readFileSync(join(dir, "app.css"), "utf8");
+    expect(css).not.toContain("mt-\\[1234px\\]"); // mt-[1234px]
+    expect(css).toContain(".text-ink-soft");
+  });
+
+  it("stays within the limits", () => {
+    for (const [path, html] of Object.entries(pages)) {
+      const { script, style } = weigh(html, dir);
+      expect(script, `script on ${path}`).toBeLessThanOrEqual(SCRIPT[path] ?? 0);
+      expect(style, `style on ${path}`).toBeLessThanOrEqual(STYLE);
+    }
+  });
+});
