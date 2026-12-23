@@ -138,6 +138,6 @@ test.describe("admin period times", () => {
 });
 
 async function newPage(browser: Browser) {
-  const context = await browser.newContext({ baseURL: `http://localhost:8790` });
+  const context = await browser.newContext();
   return context.newPage();
 }

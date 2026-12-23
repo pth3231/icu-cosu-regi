@@ -2307,6 +2307,25 @@ async function useTimes(page: Page, times: Times | null) {
   });
 }
 
+test("the grid keeps the focused course or cell when it redraws (#194)", async ({ page }, info) => {
+  await openPlanPage(page);
+  const { a } = await pickPair(page);
+  await add(page, a);
+  await showPlan(page, info);
+  const block = page.locator(`[data-block="${a.id}"]`).last();
+  const cell = page.locator(".tt-cell-btn").last();
+  const size = page.viewportSize() as { width: number; height: number };
+  for (const target of [block, cell]) {
+    await page.setViewportSize(size);
+    await expect(target).toBeVisible();
+    await target.evaluate((e) => e.setAttribute("data-old", ""));
+    await target.focus();
+    await page.setViewportSize({ ...size, height: size.height - 60 });
+    await expect(target).not.toHaveAttribute("data-old"); // it was rebuilt
+    await expect(target).toBeFocused();
+  }
+});
+
 test.describe("timetable page: saved period times (#138)", () => {
   // Period 3 runs into super period 4.
   const late: Times = {

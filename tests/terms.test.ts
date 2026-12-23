@@ -4,9 +4,11 @@ import {
   formatPeriod,
   formatSlot,
   formatSlots,
+  openingTerm,
   slotCode,
   sortTerms,
   termLabel,
+  termOrder,
 } from "../src/timetable/terms";
 
 describe("terms", () => {
@@ -32,6 +34,33 @@ describe("terms", () => {
     expect(currentTerm("2026-12-20")).toBe("2026A");
     expect(currentTerm("2027-01-05")).toBe("2026W");
     expect(currentTerm("2027-03-31")).toBe("2026W");
+  });
+
+  it("gives each term a number that grows with time: S, A, W, then the next year's S", () => {
+    const order = ["2026S", "2026A", "2026W", "2027S"].map(termOrder);
+    expect(order).toEqual([...new Set(order)].sort((a, b) => a - b));
+  });
+});
+
+describe("openingTerm", () => {
+  const today = "2026-10-01"; // 2026A
+
+  it("stays on the remembered term when it is the current one or later", () => {
+    expect(openingTerm(["2026S", "2026A", "2026W"], "2026W", today)).toBe("2026W");
+    expect(openingTerm(["2026S", "2026A", "2026W"], "2026A", today)).toBe("2026A");
+  });
+
+  it("opens the current term when the remembered one is finished or not shown", () => {
+    expect(openingTerm(["2026S", "2026A", "2026W"], "2026S", today)).toBe("2026A");
+    expect(openingTerm(["2026S", "2026A", "2026W"], "2027S", today)).toBe("2026A");
+  });
+
+  it("opens a finished remembered term when the current one is not shown", () => {
+    expect(openingTerm(["2025W", "2026S"], "2025W", today)).toBe("2025W");
+  });
+
+  it("opens the latest shown term when neither is shown", () => {
+    expect(openingTerm(["2025A", "2025W", "2025S"], "2024A", today)).toBe("2025W");
   });
 });
 

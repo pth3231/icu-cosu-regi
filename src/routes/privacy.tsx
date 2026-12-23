@@ -17,7 +17,12 @@ privacy.get("/", (c) =>
           <li>Your ICU email address and your Google account id, to recognise you.</li>
           <li>Your role (student, professor or admin) and when you joined.</li>
           <li>A professor request and its note, if you send one.</li>
-          <li>Later: your saved timetables and your course ratings.</li>
+          <li>Your saved timetables.</li>
+          <li>
+            The courses you record as taken: term, code, title, credits, and passed or not passed.
+            No grades.
+          </li>
+          <li>Later: your course ratings.</li>
         </ul>
         <h2 class="mt-8 text-lg font-semibold">What we do not store</h2>
         <p class="mt-2 leading-relaxed">

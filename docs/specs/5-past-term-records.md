@@ -120,14 +120,14 @@ Body: `application/x-www-form-urlencoded`, at most 64 KB (`bodyLimit`).
 | `user` | the account id the page was made for |
 | `base` | the term's `updated_at` when the page was made, or empty |
 | `intent` | `save` or `delete` |
-| `code.N` | N 0 to 29; 1 to 16 characters after cleaning (Unicode NFKC, spaces removed, upper case), no control characters. `ela 030` and full-width `ＥＬＡ０３０` both become `ELA030`, which the graduation check matches |
+| `code.N` | N 0 to 29; 1 to 16 characters after cleaning (Unicode NFKC, spaces and invisible characters removed, upper case), no control characters. `ela 030` and full-width `ＥＬＡ０３０` both become `ELA030`, which the graduation check matches |
 | `title.N` | 1 to 200 characters after trimming, no control characters. Lengths count characters as SQLite does: `[...text].length` |
 | `credits.N` | `3`, `1.5`, `1/3` or `3 1/3`; 0 to 30 |
 | `counted.N` | `on` or absent |
 | `result.N` | `passed` or `not_passed` |
 | `remove.N` | `on` or absent |
 
-A row with code, title and credits all blank is ignored. A removed row is dropped without checks. Saving no rows, or `intent=delete`, deletes the term.
+A row with code, title and credits all blank is ignored. A removed row is dropped without checks. Saving no rows of a recorded term, or `intent=delete`, deletes the term.
 
 | Status | When |
 |---|---|
@@ -138,7 +138,7 @@ A row with code, title and credits all blank is ignored. A removed row is droppe
 | 404 | invalid or future term |
 | 409 | `base` differs from the stored time: the form again with the typed values, the new `base` and "Changed in another tab or device. Saving again replaces it." |
 | 413 | body over 64 KB |
-| 422 | the form again with typed values and errors: missing, too long or invalid field, code used twice, or a 41st term |
+| 422 | the form again with typed values and errors: missing, too long or invalid field, code used twice, a new term without any course, or a 41st term |
 | 500 | error page, nothing changed |
 
 The stale check reads and then writes, like plan saving. Mark it with a `shortcut:` comment.
@@ -205,7 +205,7 @@ Main navigation and the phone tab bar get **Records** for signed-in users. The h
 - No records, no plans: "No records yet", with Add a term and a link to the timetable.
 - Catalog unreadable or course gone: the note described under `GET /records/:term`.
 - Stale or invalid save: the form keeps what was typed.
-- Offline: the browser's own error page. The typed form is still there on Back. The timetable is unaffected.
+- Offline: the browser's own error page. Reloading it once online sends the form again. Back shows the saved rows, not the typed ones: the form turns off the browser's autofill, because Chromium put old fields into newly loaded rows and a save could then delete the wrong course. The timetable is unaffected.
 
 ## Free-tier cost
 

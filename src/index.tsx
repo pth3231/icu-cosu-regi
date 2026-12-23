@@ -10,11 +10,17 @@ import { account, home } from "./routes/home";
 import { plans } from "./routes/plans";
 import { privacy } from "./routes/privacy";
 import { professor } from "./routes/professor";
+import { records } from "./routes/records";
 import { timetable } from "./routes/timetable";
 import { Layout } from "./views/layout";
 
 const app = new Hono<Env>();
 
+// First, so refusals and errors carry it too: records are private and never cached.
+app.use("/records/*", async (c, next) => {
+  await next();
+  c.header("Cache-Control", "private, no-store");
+});
 // Rejects form posts whose Origin is another site.
 app.use(csrf());
 app.use(sessionMiddleware);
@@ -24,6 +30,7 @@ app.route("/dev", dev);
 app.route("/api/plans", plans);
 app.route("/privacy", privacy);
 app.route("/professor", professor);
+app.route("/records", records);
 app.route("/timetable", timetable);
 app.route("/account", account);
 app.route("/", home);
