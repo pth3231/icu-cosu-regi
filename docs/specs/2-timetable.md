@@ -24,7 +24,7 @@ A student builds a weekly plan for a term in minutes, on a phone or a laptop, wi
 - Graduation rules, term records, ratings, discussion.
 - Registering the student in ICU's real system. This app plans only.
 - Credit limits or prerequisite checks. Credits are shown, not enforced.
-- Ratings and feedback (they need sign-in and come in milestone 7).
+- Ratings and feedback (they need sign-in and come in milestone 8).
 - Sharing plans with other people ("Everyone's timetable" from ICUrriculum is not in this milestone).
 
 ## Anti-goals (a failure even if it works)
@@ -107,7 +107,7 @@ Term ids are the academic year plus a letter: `S` Spring, `A` Autumn, `W` Winter
 }
 ```
 
-- `id` is the ICUMap registration number (`Reg.No.`), unique inside a term. Ratings in milestone 7 attach to course code plus instructor.
+- `id` is the ICUMap registration number (`Reg.No.`), unique inside a term. Ratings in milestone 8 attach to course code plus instructor.
 - `lang` is `J`, `E`, `O` or `""` (as ICUMap shows).
 - `slots` use the ICUMap style `period/day`, periods 1 to 8. A leading `*` (as in `*4/W`) means a super period. The catalog keeps that text as is; the code turns it into a time range through the schedule table. Notations the code does not know fail validation. Slots written in parentheses on real pages, such as `4/M,(5/M,6/M,7/M)` on laboratory courses, are regular slots (the owner confirmed). Period 8 (graduate evening courses) is not in the official table; its time is inferred (see the time model).
 - `practice` (optional) lists the slots written in parentheses. They clash like any slot; the grid draws them with a dashed edge.
@@ -160,7 +160,7 @@ Up to 3 plans per term, numbered 1 to 3 (the slot is the plan's identity; its pl
 - **Retention:** schedules are kept for 7 academic years, the current one included. Older ones are obsolete: the device and the account delete them permanently, and they cannot be added or saved again. A term more than 7 years ahead is refused too, so one account holds a bounded number of plans.
 - **Delete:** `DELETE /api/plans/:term/:slot` clears that saved plan. The browser deletes a plan by emptying its own slot; the other plans keep their slots and contents, and only their order changes. The order is saved as `position` (1 to 3, absent or 0 means by slot) on `PUT /api/plans/:term/:slot`.
 - **Security:** `/api/plans` routes need `requireUser` (reads the database). A user only ever touches their own rows, because the user id comes from the session, never the request. CSRF stays on. JSON bodies are size-limited.
-- **Ratings and feedback** (milestone 7) always require sign-in. A guest who tries is sent to sign in.
+- **Ratings and feedback** (milestone 8) always require sign-in. A guest who tries is sent to sign in.
 
 ## As built
 

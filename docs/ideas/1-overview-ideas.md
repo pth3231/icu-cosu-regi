@@ -52,12 +52,13 @@ Each item ships before the next starts.
 3. **Timetable depth** (done): safer saving, managing terms and plans, and catalog updates that keep working when the academic year changes.
 4. **Calendar export:** an admin page for period times comes first, because exported events use them. Then a plan on the student's calendar, a notice when a planned course changes, and a registration-day sheet.
 5. **Past-term records:** completed courses and credits, with a clear new-term flow. The graduation check needs them.
-6. **Graduation check:**
+6. **Optimization and hardening:** the same features with fewer requests, database writes and code; attacks on a local copy, then fixes; a review of every page. It comes before ratings, which are the most sensitive part. Plan: [6-hardening.md](../specs/6-hardening.md).
+7. **Graduation check:**
    - Major, Major-Minor and Double Major.
    - Rules are stored as data (requirement groups, credit counts, course lists) with an admin editor, not per-major code. They depend on the entry year.
    - Rule sources: the official ICU websites, plus manual admin input.
    - Needs each course's majors, so the filter by major comes first.
-7. **Ratings and professor replies,** with moderation by the admin. Students can also report course changes, which the admin reviews.
+8. **Ratings and professor replies,** with moderation by the admin. Students can also report course changes, which the admin reviews.
 
 ## Rating system
 
@@ -86,7 +87,7 @@ Each item ships before the next starts.
 
 ## Data sources
 
-- **Course and class data:** scraped from the ICUMap course offerings management page by a scheduled GitHub Actions job (using the owner's account, kept in GitHub secrets). The job checks the result and opens a pull request that updates the static catalog files. Student reports of changes come with milestone 7.
+- **Course and class data:** scraped from the ICUMap course offerings management page by a scheduled GitHub Actions job (using the owner's account, kept in GitHub secrets). The job checks the result and opens a pull request that updates the static catalog files. Student reports of changes come with milestone 8.
 - **Graduation rules:** the official ICU websites, plus manual admin entry.
 
 ## Constraints
