@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "./test";
 
 const run = Math.random().toString(36).slice(2, 8);
 
@@ -224,6 +224,47 @@ test.describe("admin period times", () => {
     await page.getByRole("button", { name: "Reset times" }).click();
     await expect(page.getByRole("status")).toHaveText("The official times are back.");
     expect(problems).toEqual([]);
+  });
+});
+
+test("static files carry the same security headers as pages", async ({ request }) => {
+  const page = (await request.get("/")).headers();
+  const names = Object.keys(page).filter((n) => /^(content-security|cross|perm|ref|x-)/.test(n));
+  expect(names.length).toBeGreaterThan(8);
+  for (const path of ["/app.css", "/timetable.js", "/catalog/index.json"]) {
+    const file = await request.get(path);
+    expect(file.status(), path).toBe(200);
+    for (const name of names) expect(file.headers()[name], `${path} ${name}`).toBe(page[name]);
+  }
+});
+
+test.describe("leaving an account", () => {
+  test("Switch account goes on to Google", async ({ page }, info) => {
+    await devLogin(page, `sw-${run}-${info.project.name}@icu.ac.jp`, "student");
+    await page.goto("/account");
+    // Outside names do not resolve in these tests, so nothing reaches Google.
+    const google = page.waitForRequest((r) => r.url().startsWith("https://accounts.google.com/"));
+    await page.getByRole("main").getByRole("button", { name: "Switch account" }).click();
+    await google;
+  });
+
+  test("Back after signing out shows nothing of the account", async ({ page }, info) => {
+    const email = `back-${run}-${info.project.name}@icu.ac.jp`;
+    await devLogin(page, email, "student");
+    await page.goto("/timetable");
+    await expect(page.locator("#timetable")).toHaveAttribute("data-signed-in", "true");
+    await page.goto("/account");
+    await expect(page.getByText(email)).toBeVisible();
+    await page.getByRole("main").getByRole("button", { name: "Sign out" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Plan your ICU term");
+
+    await page.evaluate(() => history.go(-2));
+    await expect(page).toHaveURL("/timetable");
+    await expect(page.locator("#timetable")).toHaveAttribute("data-signed-in", "false");
+    // The account page now sends the visitor to sign-in, and Google does not resolve here.
+    await page.goForward().catch(() => undefined);
+    await expect(page).not.toHaveURL("/timetable");
+    await expect(page.getByText(email)).toHaveCount(0);
   });
 });
 

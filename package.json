@@ -4,10 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "npm run build && wrangler d1 migrations apply DB --local && wrangler dev",
-    "build": "npm run build:css && npm run build:js && npm run build:vendor",
+    "build": "npm run build:css && npm run build:js",
     "build:css": "tailwindcss -i src/client/styles.css -o public/app.css --minify",
-    "build:js": "esbuild src/client/main.ts --bundle --minify --outfile=public/app.js && esbuild src/client/timetable.ts --bundle --minify --outfile=public/timetable.js",
-    "build:vendor": "mkdir -p public/vendor && cp node_modules/htmx.org/dist/htmx.min.js public/vendor/htmx.min.js",
+    "build:js": "esbuild src/client/timetable.ts --bundle --minify --outfile=public/timetable.js",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:preview": "wrangler d1 migrations apply DB --remote --config wrangler.preview.jsonc",
     "lint": "biome check --error-on-warnings .",
@@ -19,9 +18,7 @@
     "catalog:update": "node scripts/catalog/update.ts"
   },
   "dependencies": {
-    "hono": "^5.0.3",
-    "htmx.org": "^2.0.11",
-    "sortablejs": "^1.15.7"
+    "hono": "^5.0.3"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
@@ -29,7 +26,6 @@
     "@playwright/test": "^1.66.1",
     "@tailwindcss/cli": "^4.3.5",
     "@types/node": "^24.19.5",
-    "@types/sortablejs": "^1.15.9",
     "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",

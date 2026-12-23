@@ -25,7 +25,7 @@ Chosen $0 stack. Figures are from memory: re-check Cloudflare's current limits b
 - Per-request CPU time is small on free (~10 ms). Keep the graduation check cheap or precomputed.
 - Bundle size limit is ~3 MB compressed on free.
 - At the limit, requests fail. Nothing bills.
-- Observability (logs, traces, issue detection) is on in production and previews: logs at 100% sampling, traces at 10%. `redact_query_string` is false, so query strings (including the OAuth callback's `code` and `state`) appear in logs. Turn it on if that matters. The free plan has a daily cap on log events (about 200k as I remember) and short retention. Past the cap, logs and traces are dropped but the app keeps running. At peak, lower `head_sampling_rate` for logs if the cap is reached. Never log emails, tokens or comment text.
+- Observability (logs, traces, issue detection) is on in production and previews: logs at 100% sampling, traces at 10%. `redact_query_string` is true, so query strings stay out of logs. The free allowance is 0.5 GB a day, shared by logs and traces and kept 7 days. Past the cap, logs and traces are dropped but the app keeps running. At peak, lower `head_sampling_rate` for logs if the cap is reached. Never log emails, tokens or comment text.
 
 ## Surge design rules
 
