@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { requireUser, requireUserPage } from "../auth/session";
+import { listPlans, type SavedPlan } from "../db/plans";
 import { deleteTerm, listRecords, saveTerm, type TermRecord } from "../db/records";
 import type { Env } from "../env";
 import {
@@ -12,9 +13,13 @@ import {
   parsePost,
   type Row,
   type RowError,
+  rowsFromPlan,
   summarize,
+  termsToRecord,
 } from "../records/rules";
+import { loadCatalog } from "../timetable/load";
 import { formatCredits } from "../timetable/plan";
+import { displayName } from "../timetable/store";
 import { currentTerm, jstDate, termLabel, termOrder } from "../timetable/terms";
 import { Layout } from "../views/layout";
 
@@ -34,7 +39,7 @@ export const records = new Hono<Env>();
 /** A short page for a request that cannot be answered. */
 const refuse = (c: Context<Env>, status: ContentfulStatusCode, title: string, text: string) =>
   c.html(
-    <Layout title={title} user={c.get("user")}>
+    <Layout title={title} user={c.get("user")} tab="records">
       <h1 class="text-2xl font-bold tracking-tight">{title}</h1>
       <p class="mt-2 text-ink-soft">{text}</p>
       <a href="/records" class="btn btn-primary mt-5">
@@ -82,9 +87,42 @@ const RecordedTerm = ({ term, entries }: TermRecord) => (
   </section>
 );
 
+/** One term with a plan and no record: a button for each plan, in the order of the plan bar. */
+const TermToRecord = ({ term, plans }: { term: string; plans: SavedPlan[] }) => (
+  <section class="mt-4">
+    <h3 class="font-semibold">
+      {label(term)}{" "}
+      {term === thisTerm() && (
+        <span class="ml-2 rounded-full bg-sunken px-2 py-0.5 text-sm font-medium">
+          Current term
+        </span>
+      )}
+    </h3>
+    <div class="mt-2 flex flex-wrap gap-2">
+      {plans
+        .filter((p) => p.term === term)
+        .sort((a, b) => (a.position ?? a.slot) - (b.position ?? b.slot))
+        .map((p) => (
+          <a href={`/records/${term}?from=${p.slot}`} class="btn btn-quiet wrap-anywhere">
+            From {displayName(p.slot, p.name)} <span class="sr-only">{label(term)}</span>
+          </a>
+        ))}
+    </div>
+  </section>
+);
+
 records.get("/", requireUserPage, async (c) => {
   const user = c.get("user");
-  const recorded = await listRecords(c.env.DB, user.id);
+  const [recorded, saves] = await Promise.all([
+    listRecords(c.env.DB, user.id),
+    listPlans(c.env.DB, user.id),
+  ]);
+  const plans = saves.filter((p) => p.courseIds.length > 0);
+  const waiting = termsToRecord(
+    plans.map((p) => p.term),
+    recorded.map((t) => t.term),
+    jstDate(Date.now()),
+  );
   const total = summarize(recorded.flatMap((t) => t.entries));
   const saved = c.req.query("saved") ?? "";
   // Newest first, with `other` still last.
@@ -93,7 +131,7 @@ records.get("/", requireUserPage, async (c) => {
     ...recorded.filter((t) => t.term === "other"),
   ];
   return c.html(
-    <Layout title="Records" user={user}>
+    <Layout title="Records" user={user} tab="records">
       <h1 class="text-2xl font-bold tracking-tight">Records</h1>
       <p class="mt-1 text-ink-soft">The courses you have taken. Only you can see them.</p>
       {canRecord(saved) && (
@@ -103,30 +141,38 @@ records.get("/", requireUserPage, async (c) => {
       )}
       <div class="mt-6 grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]">
         <div class="flex min-w-0 flex-col gap-4">
-          {recorded.length === 0 ? (
+          {recorded.length === 0 && waiting.length === 0 && (
             <section class="panel">
               <h2 class="text-lg font-semibold">No records yet</h2>
               <p class="mt-1 text-ink-soft">Add a term to start your credit total.</p>
             </section>
-          ) : (
-            <>
-              <section>
-                <p class="text-2xl font-bold">{creditText(total.earned)} passed</p>
-                {total.notCounted > 0 && (
-                  <p class="text-ink-soft">
-                    {formatCredits(total.notCounted)} more marked not counted
-                  </p>
-                )}
-                {total.repeated.length > 0 && (
-                  <p class="text-ink-soft">Passed more than once: {total.repeated.join(", ")}</p>
-                )}
-              </section>
-              <h2 class="text-lg font-semibold">Recorded</h2>
-              {shown.map((t) => (
-                <RecordedTerm {...t} />
-              ))}
-            </>
           )}
+          {recorded.length > 0 && (
+            <section>
+              <p class="text-2xl font-bold">{creditText(total.earned)} passed</p>
+              {total.notCounted > 0 && (
+                <p class="text-ink-soft">
+                  {formatCredits(total.notCounted)} more marked not counted
+                </p>
+              )}
+              {total.repeated.length > 0 && (
+                <p class="text-ink-soft">Passed more than once: {total.repeated.join(", ")}</p>
+              )}
+            </section>
+          )}
+          {waiting.length > 0 && (
+            <section class="panel">
+              <h2 class="text-lg font-semibold">To record</h2>
+              <p class="mt-1 text-ink-soft">Only plans saved to your account appear here.</p>
+              {waiting.map((term) => (
+                <TermToRecord term={term} plans={plans} />
+              ))}
+            </section>
+          )}
+          {recorded.length > 0 && <h2 class="text-lg font-semibold">Recorded</h2>}
+          {shown.map((t) => (
+            <RecordedTerm {...t} />
+          ))}
         </div>
         <div class="flex flex-col gap-3">
           <form action="/records/open" class="panel flex flex-col gap-4">
@@ -241,12 +287,33 @@ const blankRow: Row = {
   remove: false,
 };
 
+type Filled = { rows: Row[]; note?: string };
+
+/** Form rows from one of the account's saved plans, and what the student must type by hand. */
+async function fillFromPlan(c: Context<Env>, term: string, slot: number): Promise<Filled> {
+  const plans = await listPlans(c.env.DB, c.get("user").id);
+  const plan = plans.find((p) => p.term === term && p.slot === slot);
+  if (!plan?.courseIds.length) {
+    return { rows: [], note: "This plan is empty or no longer saved. Type the courses by hand." };
+  }
+  const loaded = await loadCatalog(c.env.ASSETS, c.req.url, term);
+  if (!loaded.ok) {
+    const note = "The course list of this term cannot be read. Type the courses by hand.";
+    return { rows: [], note };
+  }
+  const { rows, missing } = rowsFromPlan(plan.courseIds, loaded.catalog.courses);
+  if (missing.length === 0) return { rows };
+  const gone = `registration number ${missing.join(", ")}`;
+  return { rows, note: `No longer in the course list: ${gone}. Type what is missing by hand.` };
+}
+
 const termForm = (
   c: Context<Env>,
   term: string,
   stored: TermRecord | undefined,
   /** What was typed, when the save was refused, and why. */
   refused?: { status: 409 | 422; rows: Row[]; errors?: RowError[]; message?: string },
+  filled: Filled = { rows: [] },
 ) => {
   const rows: Row[] = refused?.rows ?? [
     ...(stored?.entries ?? []).map((e) => ({
@@ -257,11 +324,12 @@ const termForm = (
       counted: e.creditsCounted,
       result: e.result,
     })),
+    ...filled.rows,
     ...Array<Row>(BLANK_ROWS).fill(blankRow),
   ];
   const errors = refused?.errors ?? [];
   return c.html(
-    <Layout title={label(term)} user={c.get("user")}>
+    <Layout title={label(term)} user={c.get("user")} tab="records">
       <a href="/records" class="inline-flex min-h-11 items-center underline underline-offset-4">
         All records
       </a>
@@ -285,6 +353,7 @@ const termForm = (
           )}
         </div>
       )}
+      {filled.note && <p class="mt-4 rounded-2xl bg-sunken px-4 py-3 font-medium">{filled.note}</p>}
       <div class="mt-3 max-w-prose text-ink-soft">
         <p>No course code? Type a short label, such as TRANSFER-1.</p>
         {rows.some((r) => !r.counted) && (
@@ -348,12 +417,15 @@ const termForm = (
 records.get("/:term", requireUserPage, async (c) => {
   const term = c.req.param("term");
   if (!canRecord(term)) return c.notFound();
+  const from = c.req.query("from");
+  if (from !== undefined && !/^[1-3]$/.test(from)) {
+    return refuse(c, 400, "Unknown plan", "Choose a plan from the records page.");
+  }
   const recorded = await listRecords(c.env.DB, c.get("user").id);
-  return termForm(
-    c,
-    term,
-    recorded.find((t) => t.term === term),
-  );
+  const stored = recorded.find((t) => t.term === term);
+  // A recorded term keeps its own rows, whatever the address says.
+  const filled = from && !stored ? await fillFromPlan(c, term, Number(from)) : undefined;
+  return termForm(c, term, stored, undefined, filled);
 });
 
 records.post(

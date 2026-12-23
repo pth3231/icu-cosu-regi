@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { savePlan } from "../src/db/plans";
 import { listRecords, saveTerm } from "../src/db/records";
 import type { Bindings } from "../src/env";
 import app from "../src/index";
 import type { Entry } from "../src/records/rules";
 import { currentTerm, jstDate } from "../src/timetable/terms";
-import { noAssets } from "./helpers/assets";
+import { fixtureAssets } from "./helpers/assets";
 import { createTestDb } from "./helpers/db";
 
 let db: D1Database;
@@ -62,6 +63,9 @@ const baseOf = async (term: string, userId = ann.id) =>
 const saved = async (userId = ann.id) =>
   (await listRecords(db, userId)).map(({ term, entries }) => ({ term, entries }));
 
+const plan = (term: string, slot: number, courseIds: string[], name = "", userId = ann.id) =>
+  savePlan(db, userId, term, slot, name, courseIds, null);
+
 const now = currentTerm(jstDate(Date.now()));
 const thisYear = Number(now.slice(0, 4));
 const future = `${thisYear + 1}S`;
@@ -70,7 +74,7 @@ beforeAll(async () => {
   ({ db, dispose } = await createTestDb());
   env = {
     DB: db,
-    ASSETS: noAssets,
+    ASSETS: fixtureAssets("tests/fixtures/catalog"),
     SESSION_SECRET: "test-secret-test-secret-test-secret",
     ENVIRONMENT: "dev",
   } as Bindings;
@@ -267,6 +271,143 @@ describe("GET /records/:term", () => {
     for (const term of ["1999W", "2020X", "2020s", "202S", "Other", future, "2101S"]) {
       expect((await get(`/records/${term}`)).status, term).toBe(404);
     }
+  });
+});
+
+describe("terms to record", () => {
+  const legends = (html: string) => html.match(/<legend/g)?.length;
+  const waiting = (html: string) =>
+    [...html.matchAll(/href="(\/records\/\w+\?from=\d)"/g)].map((m) => m[1]);
+
+  it("lists each finished term with a plan and no record, newest first, with a button per plan", async () => {
+    await plan("2020S", 1, ["1"]);
+    await plan("2020A", 1, ["1"], "Main <b>");
+    await plan("2020A", 2, []);
+    await plan("2020A", 3, ["2"]);
+    await plan("2021S", 1, []);
+    await plan("2021A", 1, ["1"]);
+    await plan(now, 2, ["1"]);
+    await plan(future, 1, ["1"]);
+    await saveTerm(db, ann.id, "2021A", [entry()]);
+    const html = await (await get("/records")).text();
+    expect(waiting(html)).toEqual([
+      `/records/${now}?from=2`,
+      "/records/2020A?from=1",
+      "/records/2020A?from=3",
+      "/records/2020S?from=1",
+    ]);
+    expect(html).toContain("From Main &lt;b&gt;");
+    expect(html).toContain("From Plan 3");
+    expect(html.match(/Current term/g)).toHaveLength(1);
+    // A space keeps the term and its tag two words for a screen reader.
+    expect(html).toMatch(/\d (Spring|Autumn|Winter) <span[^>]*>Current term/);
+    expect(html).toContain("Only plans saved to your account appear here.");
+  });
+
+  it("puts the plans in the student's order", async () => {
+    await savePlan(db, ann.id, "2020S", 1, "", ["1"], 2);
+    await savePlan(db, ann.id, "2020S", 2, "", ["1"], 1);
+    expect(waiting(await (await get("/records")).text())).toEqual([
+      "/records/2020S?from=2",
+      "/records/2020S?from=1",
+    ]);
+  });
+
+  it("is absent when no term waits, and replaces the empty state when one does", async () => {
+    await plan(future, 1, ["1"]);
+    const none = await (await get("/records")).text();
+    expect(none).not.toContain("To record");
+    expect(none).toContain("No records yet");
+    await plan("2020S", 1, ["1"]);
+    const one = await (await get("/records")).text();
+    expect(one).toContain("To record");
+    expect(one).not.toContain("No records yet");
+  });
+
+  it("fills the form from the chosen plan, in plan order, and stores nothing", async () => {
+    await plan("2026A", 1, ["30001"]);
+    await plan("2026A", 2, ["30003", "30002"]);
+    const res = await get("/records/2026A?from=2");
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(legends(html)).toBe(7);
+    expect(html).toMatch(/id="code-0"[^>]*value="GEX003"/);
+    expect(html).toMatch(/id="code-1"[^>]*value="GEX002"/);
+    expect(html).toMatch(/id="credits-0"[^>]*value="3"/);
+    expect(html).toContain('value="X: Sample Modern History"');
+    expect(html).toContain('name="base" value=""');
+    expect(html).not.toContain("GEX001");
+    expect(html).not.toContain("by hand");
+    expect(await saved()).toEqual([]);
+  });
+
+  it("reads only the signed-in account's plans", async () => {
+    await plan("2026A", 1, ["30001"], "Private to Ann");
+    const bob = await signInAs("bob@icu.ac.jp", "admin");
+    const page = await (await get("/records", bob.cookie)).text();
+    expect(page).not.toContain("Private to Ann");
+    expect(waiting(page)).toEqual([]);
+    const html = await (await get("/records/2026A?from=1", bob.cookie)).text();
+    expect(legends(html)).toBe(5);
+    expect(html).not.toContain("GEX001");
+    expect(html).toContain("This plan is empty or no longer saved.");
+  });
+
+  it("ignores the plan of a recorded term", async () => {
+    await plan("2026A", 1, ["30001"]);
+    await saveTerm(db, ann.id, "2026A", [entry({ code: "KEPT1" })]);
+    const html = await (await get("/records/2026A?from=1")).text();
+    expect(legends(html)).toBe(6);
+    expect(html).toContain('value="KEPT1"');
+    expect(html).not.toContain("GEX001");
+  });
+
+  it("refuses any other plan number", async () => {
+    for (const from of ["4", "0", "", "1x", "11"]) {
+      expect((await get(`/records/2026A?from=${from}`)).status, from).toBe(400);
+    }
+    expect((await get(`/records/${future}?from=1`)).status).toBe(404);
+  });
+
+  it("gives blank rows and a note for an empty or missing plan", async () => {
+    await plan("2026A", 1, []);
+    for (const path of ["2026A?from=1", "2026A?from=2", "other?from=1"]) {
+      const res = await get(`/records/${path}`);
+      expect(res.status, path).toBe(200);
+      const html = await res.text();
+      expect(legends(html)).toBe(5);
+      expect(html).toContain("This plan is empty or no longer saved.");
+    }
+  });
+
+  it("names the courses that left the course list", async () => {
+    await plan("2026A", 1, ["99998", "30001", "<i>9"]);
+    const html = await (await get("/records/2026A?from=1")).text();
+    expect(legends(html)).toBe(6);
+    expect(html).toContain('value="GEX001"');
+    expect(html).toContain("registration number 99998, &lt;i&gt;9.");
+  });
+
+  it("gives blank rows and a note when the course list is missing or broken", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const note = "The course list of this term cannot be read.";
+    await plan("2020S", 1, ["30001"]);
+    const missing = await get("/records/2020S?from=1");
+    expect(missing.status).toBe(200);
+    expect(await missing.text()).toContain(note);
+    for (const body of ["not json", '{"term":"2020S"}']) {
+      const ASSETS = { fetch: async () => new Response(body) } as unknown as Fetcher;
+      const init = { headers: { cookie: ann.cookie } };
+      const url = `${ORIGIN}/records/2020S?from=1`;
+      const res = await app.request(url, init, { ...env, ASSETS });
+      expect(res.status, body).toBe(200);
+      const html = await res.text();
+      expect(html).toContain(note);
+      expect(legends(html)).toBe(5);
+    }
+    expect(log).toHaveBeenCalledTimes(2);
+    expect(log.mock.calls.flat().join("\n")).toContain("2020S");
+    log.mockRestore();
   });
 });
 
