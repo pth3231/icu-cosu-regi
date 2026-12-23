@@ -29,6 +29,8 @@ export const Layout = ({
 }) => {
   const roleLabel = user?.role === "admin" ? "Requests" : "Professor";
   const roleHref = user?.role === "admin" ? "/admin/requests" : "/professor";
+  // A sign-in from the timetable returns there: its script sends the plans that wait in the browser.
+  const signInHref = tab === "timetable" ? "/auth/login?from=timetable" : "/auth/login";
   return (
     <>
       {raw("<!DOCTYPE html>")}
@@ -109,7 +111,7 @@ export const Layout = ({
                     </button>
                   </form>
                 ) : (
-                  <a href="/auth/login" class="btn btn-primary">
+                  <a href={signInHref} class="btn btn-primary">
                     Sign in with Google
                   </a>
                 )}
@@ -174,7 +176,7 @@ export const Layout = ({
                 {roleLabel}
               </a>
             )}
-            <a href={user ? "/account" : "/auth/login"} class={tabLink(tab === "account")}>
+            <a href={user ? "/account" : signInHref} class={tabLink(tab === "account")}>
               <span class="tab-ico">
                 <UserIcon />
               </span>

@@ -133,8 +133,8 @@ A row with code, title and credits all blank is ignored. A removed row is droppe
 |---|---|
 | 303 to `/records?saved=<term>` | saved or deleted |
 | 400 | not a form body, unknown field, N out of range, bad `intent` or `result` |
-| 401 | signed out or the account no longer exists |
-| 403 | cross-site post (`hono/csrf`), or `user` is not the signed-in account |
+| 401 | signed out, the session was ended elsewhere, or the account no longer exists: the form again with the typed values and a link to sign in in a new tab |
+| 403 | cross-site post (`hono/csrf`), or `user` is not the signed-in account: the form again with the typed values, still marked as that account's |
 | 404 | invalid or future term |
 | 409 | `base` differs from the stored time: the form again with the typed values, the new `base` and "Changed in another tab or device. Saving again replaces it." |
 | 413 | body over 64 KB |

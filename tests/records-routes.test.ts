@@ -32,7 +32,8 @@ const get = (path: string, cookie = ann.cookie) => call(path, { headers: { cooki
 async function signInAs(email: string, role = "student") {
   const res = await post("/dev/login", "", { email, role });
   const cookie =
-    (res.headers.getSetCookie().find((c) => c.startsWith("session=")) ?? "").split(";")[0] ?? "";
+    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
+    "";
   const row = await db.prepare("SELECT id FROM users WHERE email = ?").bind(email).first("id");
   return { cookie, id: Number(row) };
 }
@@ -100,6 +101,42 @@ describe("who may use records", () => {
     expect((await post("/records/2020S", ann.cookie, { ...head(), ...row(0) })).status).toBe(401);
   });
 
+  it("keeps what was typed when the session ended on another device, and saves it after signing in", async () => {
+    await saveTerm(db, ann.id, "2020S", [entry({ title: "Old" })]);
+    const typed = {
+      ...head({ base: await baseOf("2020S") }),
+      ...row(0, { title: "Typed <by> hand", credits: "1/3", result: "not_passed" }),
+    };
+    const phone = await signInAs("ann@icu.ac.jp");
+    await post("/auth/logout", phone.cookie, {});
+
+    const res = await post("/records/2020S", ann.cookie, typed);
+    expect(res.status).toBe(401);
+    const html = await res.text();
+    expect(html).toContain('value="Typed &lt;by&gt; hand"');
+    expect(html).toContain('value="1/3"');
+    expect(html).toContain('<option value="not_passed" selected="">');
+    expect(html).toContain(`name="user" value="${ann.id}"`);
+    expect(html).toContain(`name="base" value="${typed.base}"`);
+    expect(html).toMatch(/<a href="\/auth\/login" target="_blank"/);
+    expect(html).not.toContain('action="/auth/logout"'); // the page is a signed-out one
+    expect((await saved())[0]?.entries[0]?.title).toBe("Old");
+
+    // The same with no session cookie left at all.
+    expect(await (await post("/records/2020S", "", typed)).text()).toContain("Typed &lt;by&gt;");
+
+    const again = await signInAs("ann@icu.ac.jp");
+    expect((await post("/records/2020S", again.cookie, typed)).status).toBe(303);
+    expect((await saved())[0]?.entries[0]?.title).toBe("Typed <by> hand");
+  });
+
+  it("answers a signed-out post that is not our form, or is too large, without a form", async () => {
+    expect((await post("/records/2020S", "", { junk: "x" })).status).toBe(401);
+    expect((await post("/records/nope", "", { ...head(), ...row(0) })).status).toBe(404);
+    const big = { ...head(), ...row(0, { title: "x".repeat(70_000) }) };
+    expect((await post("/records/2020S", "", big)).status).toBe(413);
+  });
+
   it("refuses a post from another site", async () => {
     const res = await post(
       "/records/2020S",
@@ -115,6 +152,10 @@ describe("who may use records", () => {
     const bob = await signInAs("bob@icu.ac.jp");
     const res = await post("/records/2020S", bob.cookie, { ...head(), ...row(0) });
     expect(res.status).toBe(403);
+    // The rows stay on the page, still marked as Ann's, for when she signs in to her account again.
+    const html = await res.text();
+    expect(html).toContain('value="Sample course"');
+    expect(html).toContain(`name="user" value="${ann.id}"`);
     expect(await saved(ann.id)).toEqual([]);
     expect(await saved(bob.id)).toEqual([]);
   });

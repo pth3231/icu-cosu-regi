@@ -29,16 +29,23 @@ Do not start a step until the one before it works.
 
 | Table | Columns |
 |---|---|
-| `users` | `id`, `email` (unique, case-insensitive), `google_sub` (unique), `role`, `created_at` |
+| `users` | `id`, `email` (unique, case-insensitive), `google_sub` (unique), `role`, `session_key` (random, replaced at sign-out), `created_at` |
 | `professor_requests` | `user_id`, `status`, `note` (optional), `created_at`, `decided_at` |
 
 Not saved: name, picture, OAuth tokens, IP address, user agent. `google_sub` is Google's stable ID, so it survives email renames.
 
-**Sessions.** A signed cookie (HMAC with `SESSION_SECRET`) holding user id, role and expiry. Lifetime about 30 days. `HttpOnly`, `Secure`, `SameSite=Lax`.
-- Reads trust the cookie. Writes load the user row first, so a banned or demoted user is blocked immediately.
-- If real revocation becomes necessary ("log out everywhere"), add a sessions table. It costs about one D1 read per authenticated request, which fits the free tier.
+**Sessions.** A signed cookie, `__Host-session`, holding user id, session key, role, sign-in time and expiry. `HttpOnly`, `Secure`, `SameSite=Lax`.
+- **Lifetime.** 7 days, renewed at most once a day while the student uses the site, and never past 30 days after the sign-in.
+- **Ending it.** The session key is a random value on the user row. Signing out or switching account replaces it, which ends every session of that account on every device. Only a session that is itself valid can do it. If the database cannot be written, this browser is still signed out and the page says that other devices may not be.
+- **Checking it.** `/`, `/timetable` and `/privacy` trust the cookie for their header only. Every route that shows or writes personal data loads the user row, so an ended session and a deleted or demoted user are refused immediately. The key is in that row: no extra read.
+- **Signing.** Each cookie has its own key, `SESSION_SECRET` plus its purpose, so a value signed for one is never accepted as another. Changing the secret signs everyone out.
+- **`__Host-user`.** A second cookie that the page's script can read. It holds only the user id, or 0 after a sign-out, for 30 days. An open timetable compares it with its own account and reloads when someone else has taken over the browser, unless that would lose the only copy of an unsaved plan. The server never trusts it.
+- **Local development.** Browsers accept `Secure` and `__Host-` cookies on `http://localhost`, checked in Chromium. Another host name over plain http cannot sign in.
+- **Cost.** One row written per sign-out, and one per account at its first sign-in after this change.
 
-**Switching accounts.** Clear the cookie, then redirect to Google with `prompt=select_account`. Two accounts at once need two browser profiles.
+**What was typed is not lost.** A records, period times or professor form posted after the session ended comes back filled in, with a link to sign in in a new tab. The way back after a sign-in (`/` or `/timetable`, nothing else) is kept in the signed sign-in cookie.
+
+**Switching accounts.** Sign out as above, then redirect to Google with `prompt=select_account`. Two accounts at once need two browser profiles.
 
 **Admin.** The account whose email equals `ADMIN_EMAIL` becomes admin on first sign-in. It must be an ICU address, because the domain check applies to everyone.
 
@@ -48,8 +55,8 @@ Not saved: name, picture, OAuth tokens, IP address, user agent. `google_sub` is 
 
 | Choice | Gain | Cost |
 |---|---|---|
-| Stateless cookie | No D1 read on reads, fewer failure points at peak | A copied cookie stays valid until it expires |
-| Long sessions | Fewer logins at peak | Longer exposure if stolen |
+| One session key per account | Sign-out ends every session with no sessions table and no extra read | Signing out on a phone also signs out the laptop |
+| 7 days, renewed up to 30 | Few logins at peak | A copied cookie works until a sign-out, or 30 days at most |
 | Domain check on `hd` and suffix | Outsiders blocked | Alumni with non-ICU accounts and aliases are locked out |
 | Manual professor approval | Safe with one admin | Depends on the admin responding. One pending request per user, rate-limited |
 | `google_sub` stored | Robust identity | One more identifier than "only the email" |
@@ -160,5 +167,5 @@ If deploys run through Cloudflare's Git integration (Worker, Settings, Builds) a
 ## Risks
 
 - **Domain.** A `workers.dev` address may not be accepted as an authorized domain. Check in step 4 of the Google setup.
-- **Peak limits.** Auth is a small share of requests, but a login rush on opening day can still spike them. Keep the cookie long-lived and the callback cheap.
+- **Peak limits.** Auth is a small share of requests, but a login rush on opening day can still spike them. Active students stay signed in for up to 30 days. Keep the callback cheap.
 - **Untested.** Console steps and rule fields are from memory and have not been run yet.

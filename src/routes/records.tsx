@@ -2,7 +2,7 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { requireUser, requireUserPage } from "../auth/session";
+import { guard, requireUserPage } from "../auth/session";
 import { listPlans, type SavedPlan } from "../db/plans";
 import { deleteTerm, listRecords, saveTerm, type TermRecord } from "../db/records";
 import type { Env } from "../env";
@@ -10,6 +10,7 @@ import {
   checkRows,
   MAX_ROWS,
   MAX_TERMS,
+  type Post,
   parsePost,
   type Row,
   type RowError,
@@ -22,6 +23,7 @@ import { formatCredits } from "../timetable/plan";
 import { displayName } from "../timetable/store";
 import { currentTerm, jstDate, termLabel, termOrder } from "../timetable/terms";
 import { Layout } from "../views/layout";
+import { SignInAgain } from "../views/sign-in-again";
 
 const MAX_BODY = 64 * 1024;
 const BLANK_ROWS = 5;
@@ -39,7 +41,7 @@ export const records = new Hono<Env>();
 /** A short page for a request that cannot be answered. */
 const refuse = (c: Context<Env>, status: ContentfulStatusCode, title: string, text: string) =>
   c.html(
-    <Layout title={title} user={c.get("user")} tab="records">
+    <Layout title={title} user={c.get("user") ?? c.get("session")} tab="records">
       <h1 class="text-2xl font-bold tracking-tight">{title}</h1>
       <p class="mt-2 text-ink-soft">{text}</p>
       <a href="/records" class="btn btn-primary mt-5">
@@ -312,7 +314,14 @@ const termForm = (
   term: string,
   stored: TermRecord | undefined,
   /** What was typed, when the save was refused, and why. */
-  refused?: { status: 409 | 422; rows: Row[]; errors?: RowError[]; message?: string },
+  refused?: {
+    status: 401 | 403 | 409 | 422;
+    rows: Row[];
+    errors?: RowError[];
+    message?: string;
+    /** The account the page was made for, when nobody or somebody else is signed in now. */
+    owner?: string;
+  },
   filled: Filled = { rows: [] },
 ) => {
   const rows: Row[] = refused?.rows ?? [
@@ -334,7 +343,8 @@ const termForm = (
         All records
       </a>
       <h1 class="text-2xl font-bold tracking-tight">{label(term)}</h1>
-      {refused && (
+      {refused?.owner !== undefined && <SignInAgain otherAccount={refused.status === 403} />}
+      {refused && refused.owner === undefined && (
         <div role="alert" class="tt-error">
           <p>{refused.message ?? "Nothing was saved. Correct these fields:"}</p>
           {errors.length > 0 && (
@@ -363,7 +373,7 @@ const termForm = (
       </div>
       {/* No autocomplete: on Back the browser would put old fields into the rows and `base` of today. */}
       <form method="post" action={`/records/${term}`} autocomplete="off" class="panel mt-4">
-        <input type="hidden" name="user" value={String(c.get("user").id)} />
+        <input type="hidden" name="user" value={refused?.owner ?? String(c.get("user").id)} />
         <input type="hidden" name="base" value={stored?.updatedAt ?? ""} />
         <div class="record-head" aria-hidden="true">
           <span>Code</span>
@@ -428,24 +438,38 @@ records.get("/:term", requireUserPage, async (c) => {
   return termForm(c, term, stored, undefined, filled);
 });
 
+const readPost = async (c: Context<Env>) =>
+  FORM.test(c.req.header("content-type") ?? "") ? parsePost(await c.req.parseBody()) : null;
+
+/** The form again as it was posted, to be sent once its account is signed in. */
+const keepTyped = (c: Context<Env>, term: string, status: 401 | 403, post: Post) => {
+  const stored = post.base ? { term, updatedAt: post.base, entries: [] } : undefined;
+  return termForm(c, term, stored, { status, rows: post.rows, owner: post.user });
+};
+
+const requireUserKeepTyped = guard(async (c) => {
+  const term = c.req.param("term") ?? "";
+  if (!canRecord(term)) return c.notFound();
+  const post = await readPost(c);
+  if (!post) return refuse(c, 401, "Nothing was saved", "Sign in, open the term again and retry.");
+  return keepTyped(c, term, 401, post);
+});
+
 records.post(
   "/:term",
-  requireUser,
   bodyLimit({
     maxSize: MAX_BODY,
     onError: (c) => refuse(c, 413, "Too much text", "Nothing was saved. Shorten the titles."),
   }),
+  requireUserKeepTyped,
   async (c) => {
     const user = c.get("user");
     const term = c.req.param("term");
     if (!canRecord(term)) return c.notFound();
-    const isForm = FORM.test(c.req.header("content-type") ?? "");
-    const post = isForm ? parsePost(await c.req.parseBody()) : null;
+    const post = await readPost(c);
     if (!post) return refuse(c, 400, "Nothing was saved", "Open the term again and retry.");
     // The page says whose it is: after another account signs in, an open page must not write to it.
-    if (post.user !== String(user.id)) {
-      return refuse(c, 403, "Nothing was saved", "That page belongs to another account.");
-    }
+    if (post.user !== String(user.id)) return keepTyped(c, term, 403, post);
 
     const recorded = await listRecords(c.env.DB, user.id);
     const stored = recorded.find((t) => t.term === term);
