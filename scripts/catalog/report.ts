@@ -2,7 +2,7 @@
 // Everything that came from the page goes in code spans, so a title cannot ping anyone or inject markup.
 import type { Catalog, Course } from "../../src/timetable/catalog.ts";
 import { type Diff, diffCatalogs } from "./diff.ts";
-import type { GateResult, Verdict } from "./gates.ts";
+import { foundPersonalData, type GateResult, type Verdict } from "./gates.ts";
 import { code } from "./html.ts";
 
 const LIST_MAX = 40;
@@ -68,6 +68,10 @@ export function renderReport(r: RunReport): string {
     "|---|---|---|---|",
   ];
   for (const g of r.results) out.push(`| ${g.gate} | ${g.term} | ${g.level} | ${code(g.detail)} |`);
+  if (foundPersonalData(r.results)) {
+    out.push("", "The changes are not listed, because they may hold personal data.");
+    return `${out.join("\n")}\n`;
+  }
   const before = new Map(r.prev.map((c) => [c.term, c]));
   for (const c of r.next) out.push(...termSection(before.get(c.term), c));
   return `${out.join("\n")}\n`;

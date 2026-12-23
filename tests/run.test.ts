@@ -117,6 +117,24 @@ describe("buildUpdate", () => {
     expect(r.verdict).toBe("reject");
     expect(r.files).toEqual([]);
     expect(r.report.split("\n")[0]).toMatch(/rejected/);
+    expect(r.report).toContain("### Removed");
+  });
+
+  it.each([
+    ["an address in the instructors", '_lbl_instructor">STAFF<', "a.person@example.org"],
+    ["a student id in the room", '_lbl_room"><', "c000000x"],
+    ["a student id in the course code", '_lbl_course_no">ELA010<', "c000000x"],
+  ])("leaves %s out of the report of the rejected run", (_n, label, value) => {
+    const bad = html.replace(label, `${label.slice(0, label.indexOf(">") + 1)}${value}<`);
+    const changeListHtml = readFileSync("tests/fixtures/changes-sample.html", "utf8");
+    for (const prev of [[], base()]) {
+      const r = buildUpdate({ prev, pages: [page({ html: bad })], date: DATE, changeListHtml });
+      expect(r.verdict).toBe("reject");
+      expect(r.files).toEqual([]);
+      expect(r.report).toContain("(course 10101)");
+      expect(r.report).not.toContain(value);
+      expect(r.report).not.toContain("## ");
+    }
   });
 
   it("rejects when a known term of the run's years is missing from the page", () => {

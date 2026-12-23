@@ -181,7 +181,16 @@ describe("gate: unique ids and known notation", () => {
 describe("gate: no personal data", () => {
   it.each([
     ["a login line", { note: "Login ID: someone" }],
-    ["the page header's name line", { note: "Name：someone" }],
+    ["a login line with a full-width colon", { note: "Login ID：someone" }],
+    ["the page header's two labels", { note: "Login ID someone Name：Some One" }],
+    [
+      "the page header's two labels, the other way round",
+      { note: "Name：Some One Login ID someone" },
+    ],
+    ["a login line in the instructors, in capitals", { instructors: ["LOGIN ID: someone"] }],
+    ["a login line in the room, in lower case", { room: "login id: someone" }],
+    ["a login line in the title, in mixed case", { title: "Login Id: someone" }],
+    ["the name line in the room", { room: "Name：someone" }],
     ["a student id", { note: "see c123456x" }],
     ["an email address", { instructors: ["a.person@example.org"] }],
     ["a markup leftover", { title: "lbl_login_id" }],
@@ -199,9 +208,13 @@ describe("gate: no personal data", () => {
     expect(detail).toBe("found: email address (course 42)");
   });
 
-  it("accepts a comment that only talks about a login ID", () => {
+  it.each([
+    "Zoom login ID is on Moodle",
+    "Zoom Login ID is on Moodle",
+    "Zoom Meeting Name：GEN101",
+  ])("accepts the ordinary comment %j", (note) => {
     const next = cat(100);
-    next.courses[0] = course(1, { note: "Zoom login ID is on Moodle" });
+    next.courses[0] = course(1, { note });
     expect(verdictOf([cat(100)], [next])).toBe("publish");
   });
 });

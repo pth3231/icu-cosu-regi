@@ -2,7 +2,7 @@
 import type { Catalog } from "../../src/timetable/catalog.ts";
 import { ChangeListError, crossCheck, parseChangeList, renderCrossCheck } from "./changes.ts";
 import { diffCatalogs } from "./diff.ts";
-import { checkRun } from "./gates.ts";
+import { checkRun, foundPersonalData } from "./gates.ts";
 import { ParseError, parseCatalogs } from "./parse.ts";
 import { renderReport } from "./report.ts";
 
@@ -54,7 +54,7 @@ export function buildUpdate(input: {
   const { verdict, results } = checkRun(prev, next, date);
   let report = renderReport({ date, verdict, results, prev, next });
   if (skipped.length) report += `\nNot published yet, skipped: ${skipped.join(", ")}\n`;
-  if (changeListHtml !== undefined) {
+  if (changeListHtml !== undefined && !foundPersonalData(results)) {
     try {
       report += `\n${renderCrossCheck(crossCheck(parseChangeList(changeListHtml), prev, next))}`;
     } catch (e) {

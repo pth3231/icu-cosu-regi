@@ -14,13 +14,23 @@ export const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
 
 // Patterns that would mean personal data or page markup leaked into the catalog.
 // Matches are counted, never shown, because the match itself might be personal.
-const PERSONAL: [string, RegExp][] = [
-  // As the page header writes it. In lower case it is ordinary in a comment ("Zoom login ID").
-  ["login line", /Login\s*ID|Name：/],
+// The last entry is the pattern for the comment, where it differs from the other fields.
+const PERSONAL: [string, RegExp, RegExp?][] = [
+  // A comment may talk about a login ID or a meeting name, so there only the page header's own form counts:
+  // "Login ID" with a value, or both labels together.
+  [
+    "login line",
+    /login\s*id|Name：/i,
+    /Login\s*ID\s*[:：]\s*\S|Login\s*ID.*Name：|Name：.*Login\s*ID/s,
+  ],
   ["student id", /\bc\d{6}[a-z]\b/i],
   ["email address", EMAIL],
   ["markup leftover", /lbl_|__VIEWSTATE/i],
 ];
+
+/** The report must not show the courses then: it is public, and the match is in one of them. */
+export const foundPersonalData = (results: GateResult[]) =>
+  results.some((r) => r.gate === "no-personal-data" && r.level === "fail");
 
 /** A term that has not started may still shrink or disappear, so the owner decides instead of the run failing. */
 const lossLevel = (term: string, date: string): Level =>
@@ -59,8 +69,10 @@ function termGates(prev: Catalog | undefined, next: Catalog, date: string): Gate
     ),
   );
 
-  const hits = PERSONAL.flatMap(([name, re]) => {
-    const found = next.courses.filter((c) => re.test(JSON.stringify(c)));
+  const hits = PERSONAL.flatMap(([name, re, inNote = re]) => {
+    const found = next.courses.filter(
+      (c) => re.test(JSON.stringify({ ...c, note: "" })) || inNote.test(c.note),
+    );
     if (!found.length) return [];
     const more = found.length > 1 ? ` and ${found.length - 1} more` : "";
     return [`${name} (course ${found[0]?.id}${more})`];

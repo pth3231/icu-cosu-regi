@@ -61,7 +61,7 @@ All of these must pass, or the run fails and nothing is published.
 4. Churn: more than 40 percent of courses changed, or more than 25 removed, makes the run `needs review`. It is published only as a PR that is never auto-merged and says so at the top.
 5. Unique ids: no duplicate course ids inside a term.
 6. Known notation only: every slot is `[*]period/day`, with periods 1 to 8 and a super period only on Monday, Wednesday, Thursday or Friday, or the course has no slot. Parentheses must be balanced; the slots inside are regular slots.
-7. No personal data: a check refuses any output containing a student id, an email address, or the words `Login ID` or `Name：` as the page header writes them. Its message names the course, never the match. An email address in a course comment is replaced with `(address on ICUMap)` before the check.
+7. No personal data: a check refuses any output containing a student id, an email address, or the words `Login ID` (in any letter case) or `Name：` from the page header. A course comment may use these words: there only `Login ID` with a colon and a value, or both together, count. Its message names the course, never the match, and the report of such a run lists no courses or changes. An email address in a course comment is replaced with `(address on ICUMap)` before the check.
 8. Times kept: more than 10 courses of a term that had times and now have none makes the run `needs review`.
 
 The thresholds are constants in one file with tests, so they are easy to review and change.
