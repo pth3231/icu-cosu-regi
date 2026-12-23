@@ -4,6 +4,7 @@
       "**",
       "!public",
       "!node_modules",
+      "!!.claude",
       "!.wrangler",
       "!.build",
       "!package-lock.json",
