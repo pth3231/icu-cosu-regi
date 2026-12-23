@@ -2,8 +2,8 @@ import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import type { Course } from "../src/timetable/catalog";
 import { searchCourses } from "../src/timetable/filter";
 import { blocksOf } from "../src/timetable/grid";
-import { canAdd, formatCredits } from "../src/timetable/plan";
-import { type Day, slotRange } from "../src/timetable/schedule";
+import { canAdd, clashes, formatCredits } from "../src/timetable/plan";
+import { type Day, OFFICIAL, slotRange, type Times } from "../src/timetable/schedule";
 
 const run = Math.random().toString(36).slice(2, 8);
 
@@ -136,10 +136,9 @@ test.describe("timetable page: courses", () => {
     await page.getByLabel("Email").fill(`tt-admin-${run}-${info.project.name}@icu.ac.jp`);
     await page.getByLabel("Role").selectOption("admin");
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page
-      .locator('nav[aria-label="Main"]:visible')
-      .getByRole("link", { name: "Timetable" })
-      .click();
+    const nav = page.locator('nav[aria-label="Main"]:visible');
+    await expect(nav).toHaveCount(1); // both menus count as visible until the styles have loaded
+    await nav.getByRole("link", { name: "Timetable" }).click();
     await expect(page).toHaveURL("/timetable");
     await expect(page.locator("#timetable")).toHaveAttribute("data-signed-in", "true");
     await expect(page.locator("#tt-list li").first()).toBeVisible();
@@ -161,11 +160,11 @@ async function pickPair(page: Page) {
   const clash = all.find(
     (c) =>
       c.code !== a.code &&
-      !canAdd([a], c).ok &&
-      canAdd([a], c).ok === false &&
-      (canAdd([a], c) as { reason: string }).reason === "clash",
+      !canAdd([a], c, OFFICIAL).ok &&
+      canAdd([a], c, OFFICIAL).ok === false &&
+      (canAdd([a], c, OFFICIAL) as { reason: string }).reason === "clash",
   );
-  const free = all.find((c) => c.code !== a.code && canAdd([a], c).ok);
+  const free = all.find((c) => c.code !== a.code && canAdd([a], c, OFFICIAL).ok);
   return { a, clash, free };
 }
 
@@ -498,7 +497,7 @@ test.describe("timetable page: grid and planning", () => {
     const sup = all.find((c) => c.slots.some((s) => s.startsWith("*")));
     test.skip(!sup, "no super period course in this catalog");
     const norm = all.find(
-      (c) => c.slots.every((s) => !s.startsWith("*")) && canAdd([sup as Course], c).ok,
+      (c) => c.slots.every((s) => !s.startsWith("*")) && canAdd([sup as Course], c, OFFICIAL).ok,
     );
     await add(page, sup as Course);
     await showCourses(page, info);
@@ -554,9 +553,9 @@ test.describe("timetable page: slot-first mode", () => {
   const pickCell = (all: Course[], plan: Course[]) => {
     for (const day of DAYS)
       for (let period = 1; period <= 7; period++) {
-        const slot = slotRange({ day, period, super: false });
-        const fit = searchCourses(all, { slot, plan });
-        const taken = plan.some((c) => searchCourses([c], { slot }).length > 0);
+        const slot = slotRange({ day, period, super: false }, OFFICIAL);
+        const fit = searchCourses(all, { slot, plan }, OFFICIAL);
+        const taken = plan.some((c) => searchCourses([c], { slot }, OFFICIAL).length > 0);
         if (fit.length > 0 && !taken) return { day, period, fit: fit.length };
       }
     throw new Error("no usable cell in this catalog");
@@ -569,8 +568,8 @@ test.describe("timetable page: slot-first mode", () => {
   }, info) => {
     await page.goto("/timetable");
     await expect(page.locator("#tt-list li").first()).toBeVisible();
-    const slot = { ...slotRange({ day: "M", period: 4, super: true }), super: true };
-    const fit = searchCourses(await catalog(page), { slot, plan: [] }).length;
+    const slot = { ...slotRange({ day: "M", period: 4, super: true }, OFFICIAL), super: true };
+    const fit = searchCourses(await catalog(page), { slot, plan: [] }, OFFICIAL).length;
     test.skip(fit === 0, "this catalog has no Monday super period 4");
     await showPlan(page, info);
     const strip = page.locator('.tt-super-btn[data-day="M"][data-period="4"]');
@@ -612,8 +611,8 @@ test.describe("timetable page: slot-first mode", () => {
     await expect(page.locator("#tt-list li").first()).toBeVisible();
     const all = await catalog(page);
     const { day, period, fit } = pickCell(all, []);
-    const slot = slotRange({ day, period, super: false });
-    const course = searchCourses(all, { slot, plan: [] })[0] as Course;
+    const slot = slotRange({ day, period, super: false }, OFFICIAL);
+    const course = searchCourses(all, { slot, plan: [] }, OFFICIAL)[0] as Course;
     expect(fit).toBeGreaterThan(0);
     await showPlan(page, info);
     await cellButton(page, day, period).click();
@@ -638,7 +637,7 @@ test.describe("timetable page: slot-first mode", () => {
     const card = page.locator("#tt-list li[data-id]").first();
     const id = await card.getAttribute("data-id");
     const picked = all.find((c) => c.id === id) as Course;
-    const expected = blocksOf([picked]).length;
+    const expected = blocksOf([picked], OFFICIAL).length;
     expect(expected).toBeGreaterThan(0);
     await expect(page.locator(".tt-preview")).toHaveCount(0);
     await card.hover();
@@ -715,7 +714,7 @@ test.describe("timetable page: slot-first mode", () => {
 // Fills the search box and waits for the list to settle on exactly what the shared search returns.
 async function search(page: Page, text: string) {
   const all = await catalog(page);
-  const n = searchCourses(all, { text }).length;
+  const n = searchCourses(all, { text }, OFFICIAL).length;
   await page.getByLabel("Search courses").fill(text);
   await expect(page.locator("#tt-list li")).toHaveCount(Math.min(n, 40));
 }
@@ -2294,4 +2293,191 @@ test("a plan added while signed in keeps the focus after it is saved", async ({ 
   await page.locator("#tt-new-plan").click();
   await expect(page.locator("#tt-save")).toHaveText("Saved");
   await expect(page.locator('#tt-plans button[aria-pressed="true"]')).toBeFocused();
+});
+
+test.describe("timetable page: saved period times (#138)", () => {
+  // The database is shared with tests running at the same time, so the page is given its times here.
+  async function useTimes(page: Page, times: Times) {
+    await page.route("**/timetable", async (route) => {
+      const res = await route.fetch();
+      const json = JSON.stringify(times).replaceAll('"', "&quot;");
+      const body = (await res.text()).replace(/data-times="[^"]*"/, `data-times="${json}"`);
+      await route.fulfill({ response: res, body });
+    });
+  }
+  // Period 3 runs into super period 4.
+  const late: Times = {
+    ...OFFICIAL,
+    normal: { ...OFFICIAL.normal, 3: [720, 810], 4: [850, 915] },
+  };
+  const narrow = (page: Page, info: TestInfo) =>
+    page.setViewportSize(
+      isPhone(info) ? { width: 360, height: 640 } : { width: 1280, height: 720 },
+    );
+  /** Two Monday courses that overlap only when period 3 runs into super period 4, and a third course. */
+  async function pickLate(page: Page) {
+    const all = await openTerm(page);
+    const a = all.find((c) => c.slots.includes("3/M")) as Course;
+    const b = all.find(
+      (c) =>
+        c.slots.includes("*4/M") && canAdd([a], c, OFFICIAL).ok && clashes([a], c, late).length,
+    ) as Course;
+    const second = all.find(
+      (c) => c.slots.includes("2/TU") && [a, b].every((x) => canAdd([x], c, OFFICIAL).ok),
+    ) as Course;
+    return { a, b, second };
+  }
+  /** The courses of the term on screen. */
+  async function openTerm(page: Page): Promise<Course[]> {
+    const term = await page
+      .locator("#tt-terms button[aria-pressed=true]")
+      .getAttribute("data-term");
+    return page.evaluate(
+      async (t) => (await (await fetch(`/catalog/${t}.json`)).json()).courses,
+      term,
+    );
+  }
+
+  test("a plan that now clashes keeps both courses, names them, and is fixed by a removal", async ({
+    page,
+  }, info) => {
+    const problems: string[] = [];
+    page.on("console", (m) => problems.push(m.text()));
+    page.on("pageerror", (e) => problems.push(e.message));
+    await narrow(page, info);
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a, b } = await pickLate(page);
+    await add(page, a);
+    await showCourses(page, info);
+    await add(page, b);
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Saved");
+    const notice = page.locator("#tt-notice");
+    await expect(notice).toBeEmpty();
+
+    await useTimes(page, late);
+    const calls: string[] = [];
+    page.on("request", (r) => calls.push(new URL(r.url()).pathname));
+    await openPlanPage(page);
+    const text = `${a.code} and ${b.code} now overlap. Remove one. Changes are not saved until then.`;
+    await expect(notice).toHaveText(text);
+    await expect(notice).toBeVisible(); // also over the course list on a phone
+    expect(calls.filter((p) => p.startsWith("/api/"))).toEqual(["/api/plans"]);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("2 courses");
+
+    // Both Monday blocks can be seen and tapped: side by side, inside the same column.
+    const box = async (c: Course) => {
+      const r = await page.locator(`[data-block="${c.id}"][aria-label*=", Mon."]`).boundingBox();
+      return r as NonNullable<typeof r>;
+    };
+    await expect.poll(async () => (await box(a)).height).toBeGreaterThanOrEqual(43.5);
+    const [left, right] = [await box(a), await box(b)].sort((x, y) => x.x - y.x);
+    expect((left?.x ?? 0) + (left?.width ?? 0)).toBeLessThanOrEqual((right?.x ?? 0) + 0.5);
+    expect(Math.min(left?.width ?? 0, right?.width ?? 0)).toBeGreaterThanOrEqual(23.9);
+    const seen = await notice.evaluate((e) => ({
+      small: [...e.querySelectorAll("button")].filter((x) => {
+        const r = x.getBoundingClientRect();
+        return r.height < 43.5 || r.width < 43.5;
+      }).length,
+      inside: e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= innerWidth,
+      above:
+        e.getBoundingClientRect().bottom <=
+        (document.querySelector(".tt-layout") as HTMLElement).getBoundingClientRect().top,
+    }));
+    expect(seen).toEqual({ small: 0, inside: true, above: true });
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+    await notice.getByRole("button", { name: b.code }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Remove from plan" }).click();
+    await expect(notice).toBeEmpty();
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+    await expect(page.locator(`[data-block="${a.id}"]`).first()).toBeVisible();
+    await expect(status(page)).toHaveText("Saved");
+    expect((await saved(page))[0]?.courseIds).toEqual([a.id]);
+    expect(problems).toEqual([]);
+  });
+
+  test("a 30 minute period keeps 44px targets and rows that match their times", async ({
+    page,
+  }, info) => {
+    await narrow(page, info);
+    await openPlanPage(page);
+    const { a, b, second } = await pickLate(page);
+    for (const c of [a, b, second]) {
+      await showCourses(page, info);
+      await add(page, c);
+    }
+    // The tightest times an admin can save: no break around period 2, and the shortest lunch.
+    await useTimes(page, {
+      ...late,
+      normal: { ...late.normal, 2: [600, 630], 3: [630, 810] },
+    });
+    await openPlanPage(page);
+    // A guest has no account copy, so nothing is said about saving.
+    await expect(page.locator("#tt-notice")).toHaveText(
+      `${a.code} and ${b.code} now overlap. Remove one.`,
+    );
+    await showPlan(page, info);
+    const block = page.locator(`[data-block="${second.id}"][aria-label*=", Tue."]`).first();
+    await expect
+      .poll(async () => (await block.boundingBox())?.height ?? 0)
+      .toBeGreaterThanOrEqual(43.5);
+    const tall = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".tt-grid tbody tr")]
+        .filter((r) => r.getBoundingClientRect().height > Number.parseFloat(r.style.height) + 0.6)
+        .map((r) => r.cells[0]?.textContent),
+    );
+    expect(tall).toEqual([]);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("a 30 minute super period keeps a 44px target", async ({ page }, info) => {
+    await narrow(page, info);
+    await openPlanPage(page);
+    const { b } = await pickLate(page);
+    await add(page, b);
+    await useTimes(page, { ...OFFICIAL, super: { ...OFFICIAL.super, 4: [850, 880] } });
+    await openPlanPage(page);
+    await showPlan(page, info);
+    const block = page.locator(`[data-block="${b.id}"][aria-label*=", Mon."]`).first();
+    await expect
+      .poll(async () => (await block.boundingBox())?.height ?? 0)
+      .toBeGreaterThanOrEqual(43.5);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("removing a course by keyboard keeps the focus on the page's controls", async ({
+    page,
+  }, info) => {
+    await openPlanPage(page);
+    const { a } = await pickLate(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await page.locator(`[data-block="${a.id}"]`).first().press("Enter");
+    await page.getByRole("dialog").getByRole("button", { name: "Remove from plan" }).press("Enter");
+    await expect(page.locator(`[data-block="${a.id}"]`)).toHaveCount(0);
+    await expect(page.locator('#tt-plans button[aria-pressed="true"]')).toBeFocused();
+  });
+
+  test("a save refused for a clash this page cannot see says to reload", async ({ page }, info) => {
+    await narrow(page, info);
+    await signIn(page, "student");
+    await openPlanPage(page);
+    await page.route("**/api/plans/*/*", (route) =>
+      route.fulfill({
+        status: 422,
+        json: { error: "invalid_plan", errors: [{ id: "1", reason: "clash", with: ["2"] }] },
+      }),
+    );
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText(
+      "Not saved: two courses overlap in time; reload the page if no overlap is shown",
+    );
+    await expect(status(page)).toBeInViewport({ ratio: 1 });
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
 });

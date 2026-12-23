@@ -1,10 +1,12 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { requireUser } from "../auth/session";
+import { readTimeRows } from "../db/period-times";
 import { deletePlan, listPlans, purgePlansBefore, savedAtOf, savePlan } from "../db/plans";
 import type { Env } from "../env";
 import { validateCatalog } from "../timetable/catalog";
 import { validatePlan } from "../timetable/plan";
+import { timesFrom } from "../timetable/schedule";
 
 import { currentTerm, jstDate, KEEP_YEARS, termAge } from "../timetable/terms";
 
@@ -105,7 +107,9 @@ plans.put("/:term/:slot", async (c) => {
   const catalog = validateCatalog(await file.json());
   if (!catalog.ok) return c.json({ error: "catalog_unavailable" }, 500);
 
-  const checked = validatePlan(courseIds as string[], catalog.catalog.courses);
+  // No fallback to the official times: a read error is a 500, and the page tries again.
+  const times = timesFrom(await readTimeRows(c.env.DB));
+  const checked = validatePlan(courseIds as string[], catalog.catalog.courses, times);
   if (!checked.ok) return c.json({ error: "invalid_plan", errors: checked.errors }, 422);
 
   return c.json(

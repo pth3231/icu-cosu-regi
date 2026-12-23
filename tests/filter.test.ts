@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Course } from "../src/timetable/catalog";
 import { searchCourses } from "../src/timetable/filter";
-import { slotRange } from "../src/timetable/schedule";
+import { OFFICIAL, slotRange, type Times } from "../src/timetable/schedule";
 
 const c = (id: string, over: Partial<Course> = {}): Course => ({
   id,
@@ -43,34 +43,35 @@ const ids = (xs: Course[]) => xs.map((x) => x.id);
 
 describe("searchCourses", () => {
   it("returns everything, sorted by code then section, when nothing is asked", () => {
-    expect(ids(searchCourses(list, {}))).toEqual(["2", "3", "4", "1"]);
+    expect(ids(searchCourses(list, {}, OFFICIAL))).toEqual(["2", "3", "4", "1"]);
   });
 
   it("matches code, title, Japanese title and instructors, ignoring case and width", () => {
-    expect(ids(searchCourses(list, { text: "gex" }))).toEqual(["1"]);
-    expect(ids(searchCourses(list, { text: "CELL" }))).toEqual(["2", "3"]);
-    expect(ids(searchCourses(list, { text: "倫理" }))).toEqual(["1"]);
-    expect(ids(searchCourses(list, { text: "ｂｅｎ" }))).toEqual(["1"]);
+    expect(ids(searchCourses(list, { text: "gex" }, OFFICIAL))).toEqual(["1"]);
+    expect(ids(searchCourses(list, { text: "CELL" }, OFFICIAL))).toEqual(["2", "3"]);
+    expect(ids(searchCourses(list, { text: "倫理" }, OFFICIAL))).toEqual(["1"]);
+    expect(ids(searchCourses(list, { text: "ｂｅｎ" }, OFFICIAL))).toEqual(["1"]);
   });
 
   it("needs every word to match, in any order", () => {
-    expect(ids(searchCourses(list, { text: "bio dai" }))).toEqual(["3"]);
-    expect(ids(searchCourses(list, { text: "dai bio" }))).toEqual(["3"]);
-    expect(ids(searchCourses(list, { text: "bio zzz" }))).toEqual([]);
+    expect(ids(searchCourses(list, { text: "bio dai" }, OFFICIAL))).toEqual(["3"]);
+    expect(ids(searchCourses(list, { text: "dai bio" }, OFFICIAL))).toEqual(["3"]);
+    expect(ids(searchCourses(list, { text: "bio zzz" }, OFFICIAL))).toEqual([]);
   });
 
   it("filters by language", () => {
-    expect(ids(searchCourses(list, { lang: "J" }))).toEqual(["3", "1"]);
-    expect(ids(searchCourses(list, { lang: "J", text: "bio" }))).toEqual(["3"]);
+    expect(ids(searchCourses(list, { lang: "J" }, OFFICIAL))).toEqual(["3", "1"]);
+    expect(ids(searchCourses(list, { lang: "J", text: "bio" }, OFFICIAL))).toEqual(["3"]);
   });
 
   it("treats blank text as no text", () => {
-    expect(searchCourses(list, { text: "   " })).toHaveLength(4);
+    expect(searchCourses(list, { text: "   " }, OFFICIAL)).toHaveLength(4);
   });
 });
 
 describe("searchCourses with a time slot", () => {
-  const cell = (period: number, day: "M" | "TU" | "W") => slotRange({ day, period, super: false });
+  const cell = (period: number, day: "M" | "TU" | "W") =>
+    slotRange({ day, period, super: false }, OFFICIAL);
   const pool = [
     c("1", { code: "AAA100", slots: ["3/M", "3/W"] }),
     c("2", { code: "BBB100", slots: ["3/M"] }),
@@ -80,30 +81,46 @@ describe("searchCourses with a time slot", () => {
   ];
 
   it("keeps only super classes when the super strip is picked", () => {
-    const slot = { ...slotRange({ day: "W", period: 4, super: true }), super: true };
+    const slot = { ...slotRange({ day: "W", period: 4, super: true }, OFFICIAL), super: true };
     const all = [c("1", { slots: ["*4/W"] }), c("2", { slots: ["4/W"] })];
-    expect(searchCourses(all, { slot }).map((x) => x.id)).toEqual(["1"]);
+    expect(searchCourses(all, { slot }, OFFICIAL).map((x) => x.id)).toEqual(["1"]);
   });
 
   it("keeps the courses that meet the slot", () => {
-    expect(ids(searchCourses(pool, { slot: cell(3, "M") }))).toEqual(["1", "2"]);
-    expect(ids(searchCourses(pool, { slot: cell(3, "TU") }))).toEqual([]);
+    expect(ids(searchCourses(pool, { slot: cell(3, "M") }, OFFICIAL))).toEqual(["1", "2"]);
+    expect(ids(searchCourses(pool, { slot: cell(3, "TU") }, OFFICIAL))).toEqual([]);
   });
 
   it("counts a super block that overlaps the period", () => {
-    expect(ids(searchCourses(pool, { slot: cell(4, "W") }))).toEqual(["4"]);
+    expect(ids(searchCourses(pool, { slot: cell(4, "W") }, OFFICIAL))).toEqual(["4"]);
   });
 
   it("drops courses that would clash with the plan, or that are already in it", () => {
     const plan = [c("9", { code: "ZZZ900", slots: ["3/M"] })];
-    expect(ids(searchCourses(pool, { slot: cell(3, "M"), plan }))).toEqual([]);
+    expect(ids(searchCourses(pool, { slot: cell(3, "M"), plan }, OFFICIAL))).toEqual([]);
     const planW = [c("8", { code: "YYY800", slots: ["3/W"] })];
-    expect(ids(searchCourses(pool, { slot: cell(3, "M"), plan: planW }))).toEqual(["2"]);
+    expect(ids(searchCourses(pool, { slot: cell(3, "M"), plan: planW }, OFFICIAL))).toEqual(["2"]);
     // Course 2 is in the plan, so it is not offered again, and course 1 clashes with it on Monday 3rd period.
-    expect(ids(searchCourses(pool, { slot: cell(3, "M"), plan: [pool[1] as Course] }))).toEqual([]);
+    expect(
+      ids(searchCourses(pool, { slot: cell(3, "M"), plan: [pool[1] as Course] }, OFFICIAL)),
+    ).toEqual([]);
+  });
+
+  it("meets the slot and checks the plan at the times it is given", () => {
+    // Period 3 runs into super period 4 (13:20), so course 4 meets it and then clashes with it.
+    const times: Times = {
+      ...OFFICIAL,
+      normal: { ...OFFICIAL.normal, 3: [720, 810], 4: [850, 915] },
+    };
+    const third = slotRange({ day: "W", period: 3, super: false }, times);
+    expect(ids(searchCourses(pool, { slot: third }, times))).toEqual(["1", "4"]);
+    const fourth = slotRange({ day: "W", period: 4, super: false }, times);
+    const plan = [c("9", { code: "ZZZ900", slots: ["3/W"] })];
+    expect(ids(searchCourses(pool, { slot: fourth }, times))).toEqual(["4"]);
+    expect(ids(searchCourses(pool, { slot: fourth, plan }, times))).toEqual([]);
   });
 
   it("combines with text and language", () => {
-    expect(ids(searchCourses(pool, { slot: cell(3, "M"), text: "bbb" }))).toEqual(["2"]);
+    expect(ids(searchCourses(pool, { slot: cell(3, "M"), text: "bbb" }, OFFICIAL))).toEqual(["2"]);
   });
 });

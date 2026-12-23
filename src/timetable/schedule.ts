@@ -28,6 +28,20 @@ const SUPER: Record<number, [number, number]> = {
 };
 const SUPER_DAYS: readonly Day[] = ["M", "W", "TH", "F"];
 
+export type Span = readonly [start: number, end: number]; // minutes since midnight
+export type Times = {
+  normal: Readonly<Record<number, Span>>;
+  super: Readonly<Record<number, Span>>;
+};
+export type TimeRow = { super: boolean; period: number; start: number; end: number };
+export type TimeError = {
+  super: boolean;
+  period: number;
+  reason: "range" | "short" | "overlap" | "lunch";
+};
+/** Today's periods. The rules take the times as an argument, so a saved set can replace them. */
+export const OFFICIAL: Times = { normal: NORMAL, super: SUPER };
+
 export type Slot = { day: Day; period: number; super: boolean };
 export type Range = { day: Day; start: number; end: number };
 
@@ -45,7 +59,58 @@ export function parseSlot(text: string): Slot | null {
 }
 
 /** Minutes since midnight. A parsed slot always has a time. */
-export function slotRange(slot: Slot): Range {
-  const t = (slot.super ? SUPER : NORMAL)[slot.period] as [number, number];
+export function slotRange(slot: Slot, times: Times): Range {
+  const t = (slot.super ? times.super : times.normal)[slot.period] as Span;
   return { day: slot.day, start: t[0], end: t[1] };
+}
+
+/** The official table with the saved rows laid over it. */
+export function timesFrom(rows: readonly TimeRow[]): Times {
+  const normal: Record<number, Span> = { ...OFFICIAL.normal };
+  const sup: Record<number, Span> = { ...OFFICIAL.super };
+  for (const r of rows) (r.super ? sup : normal)[r.period] = [r.start, r.end];
+  return { normal, super: sup };
+}
+
+/** One row per period that exists: normal 1 to 8, then super 4, 5 and 7. */
+export function timeRows(times: Times): TimeRow[] {
+  const rows = (group: "normal" | "super") =>
+    Object.keys(OFFICIAL[group]).map((key) => {
+      const [start, end] = times[group][Number(key)] as Span;
+      return { super: group === "super", period: Number(key), start, end };
+    });
+  return [...rows("normal"), ...rows("super")];
+}
+
+const MIN_CLASS = 30; // a lower grid row would grow to fit its label and push the blocks out of line
+const MIN_LUNCH = 40;
+const inDay = (m: number) => Number.isInteger(m) && m >= 0 && m <= 1439;
+
+/** Every rule the times break, in row order. Empty when they are valid. */
+export function checkTimes(times: Times): TimeError[] {
+  return timeRows(times).flatMap(({ super: isSuper, period, start, end }) => {
+    const before = isSuper ? undefined : times.normal[period - 1]?.[1];
+    const reasons: TimeError["reason"][] = [];
+    if (!inDay(start) || !inDay(end)) reasons.push("range");
+    if (end - start < MIN_CLASS) reasons.push("short");
+    if (before !== undefined && start < before) reasons.push("overlap");
+    if (before !== undefined && period === 4 && start - before < MIN_LUNCH) reasons.push("lunch");
+    return reasons.map((reason) => ({ super: isSuper, period, reason }));
+  });
+}
+
+/** Minutes since midnight of a strict "HH:MM", or null. */
+export function parseClock(text: string): number | null {
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(text);
+  return m ? hm(Number(m[1]), Number(m[2])) : null;
+}
+
+/** The times the page carries as JSON. Null when they are missing, malformed or break a rule. */
+export function readTimes(json: string | undefined): Times | null {
+  try {
+    const times = timesFrom(timeRows(JSON.parse(json ?? "")));
+    return checkTimes(times).length ? null : times;
+  } catch {
+    return null;
+  }
 }
