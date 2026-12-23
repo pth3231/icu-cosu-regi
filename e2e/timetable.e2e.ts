@@ -136,10 +136,9 @@ test.describe("timetable page: courses", () => {
     await page.getByLabel("Email").fill(`tt-admin-${run}-${info.project.name}@icu.ac.jp`);
     await page.getByLabel("Role").selectOption("admin");
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page
-      .locator('nav[aria-label="Main"]:visible')
-      .getByRole("link", { name: "Timetable" })
-      .click();
+    const nav = page.locator('nav[aria-label="Main"]:visible');
+    await expect(nav).toHaveCount(1); // both menus count as visible until the styles have loaded
+    await nav.getByRole("link", { name: "Timetable" }).click();
     await expect(page).toHaveURL("/timetable");
     await expect(page.locator("#timetable")).toHaveAttribute("data-signed-in", "true");
     await expect(page.locator("#tt-list li").first()).toBeVisible();
@@ -2432,6 +2431,34 @@ test.describe("timetable page: saved period times (#138)", () => {
     );
     expect(tall).toEqual([]);
     expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("a 30 minute super period keeps a 44px target", async ({ page }, info) => {
+    await narrow(page, info);
+    await openPlanPage(page);
+    const { b } = await pickLate(page);
+    await add(page, b);
+    await useTimes(page, { ...OFFICIAL, super: { ...OFFICIAL.super, 4: [850, 880] } });
+    await openPlanPage(page);
+    await showPlan(page, info);
+    const block = page.locator(`[data-block="${b.id}"][aria-label*=", Mon."]`).first();
+    await expect
+      .poll(async () => (await block.boundingBox())?.height ?? 0)
+      .toBeGreaterThanOrEqual(43.5);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("removing a course by keyboard keeps the focus on the page's controls", async ({
+    page,
+  }, info) => {
+    await openPlanPage(page);
+    const { a } = await pickLate(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await page.locator(`[data-block="${a.id}"]`).first().press("Enter");
+    await page.getByRole("dialog").getByRole("button", { name: "Remove from plan" }).press("Enter");
+    await expect(page.locator(`[data-block="${a.id}"]`)).toHaveCount(0);
+    await expect(page.locator('#tt-plans button[aria-pressed="true"]')).toBeFocused();
   });
 
   test("a save refused for a clash this page cannot see says to reload", async ({ page }, info) => {

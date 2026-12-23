@@ -52,7 +52,11 @@ const state = {
 };
 
 // The shortest period stays 45px tall, the smallest comfortable tap target.
-const PX_MIN = 45 / Math.min(...Object.values(times.normal).map(([start, end]) => end - start));
+const PX_MIN =
+  45 /
+  Math.min(
+    ...[...Object.values(times.normal), ...Object.values(times.super)].map(([s, e]) => e - s),
+  );
 const PX_MAX = 1.3;
 let lastGrid = { key: "", ids: new Set<string>() }; // what the grid showed last, to animate only what is new
 let px = 0.75; // pixels per minute on the grid, fitted to the space by renderPlan
@@ -555,11 +559,19 @@ function addCourse(c: Course) {
   afterChange(`Added ${c.code}.`);
 }
 
+/** The button that opened the details can go with its course, which leaves the focus nowhere useful. */
+function rescueFocus() {
+  const at = document.activeElement;
+  if (!at || at === document.body || at.closest("dialog:not([open])"))
+    $("tt-plans").querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+}
+
 function removeCourse(c: Course) {
   const blocks = document.querySelectorAll(`[data-block="${c.id}"]`);
   const finish = () => {
     setCourses(planIds().filter((id) => id !== c.id));
     afterChange(`Removed ${c.code}.`);
+    rescueFocus();
   };
   if (!blocks.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return finish();
   for (const b of blocks) b.classList.add("tt-out"); // fade out first, then really remove
@@ -1193,7 +1205,7 @@ function wire() {
   $("tt-detail-close").addEventListener("click", () => closeDialog(dlg));
   $("tt-detail-remove").addEventListener("click", () => {
     const c = courseById(dlg.dataset.id);
-    closeDialog(dlg);
+    closeDialog(dlg, rescueFocus); // it may close before or after the block is gone
     if (!c) return;
     if (planIds().includes(c.id)) removeCourse(c);
     else addCourse(c);
