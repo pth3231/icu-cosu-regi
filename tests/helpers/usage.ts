@@ -1,0 +1,265 @@
+import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
+import type { Bindings } from "../../src/env";
+import app from "../../src/index";
+import type { Course } from "../../src/timetable/catalog";
+import { canAdd } from "../../src/timetable/plan";
+import { OFFICIAL, timeRows } from "../../src/timetable/schedule";
+import { fixtureAssets } from "./assets";
+import { createTestDb } from "./db";
+
+export type Use = { requests: number; read: number; written: number };
+
+const ORIGIN = "http://localhost:8787";
+const TERM = "2026A";
+const FIXTURES = "tests/fixtures/catalog";
+
+/** The first `n` courses that fit in one plan. */
+function pickCourses(all: Course[], n: number): Course[] {
+  const plan: Course[] = [];
+  for (const c of all) {
+    if (plan.length < n && c.slots.length > 0 && canAdd(plan, c, OFFICIAL).ok) plan.push(c);
+  }
+  if (plan.length < n) throw new Error(`only ${plan.length} of ${n} courses fit together`);
+  return plan;
+}
+
+/** Counts what D1 reports for every statement. `raw`, `exec` and the rest are missing on purpose: using one fails loudly instead of going uncounted. */
+function countRows(db: D1Database, use: Use): D1Database {
+  const real = new WeakMap<object, D1PreparedStatement>();
+  const add = <T>(r: D1Result<T>) => {
+    use.read += r.meta.rows_read;
+    use.written += r.meta.rows_written;
+    return r;
+  };
+  const wrap = (s: D1PreparedStatement) => {
+    const counted = {
+      bind: (...values: unknown[]) => wrap(s.bind(...values)),
+      all: async () => add(await s.all()),
+      run: async () => add(await s.run()),
+      first: async (column?: string) => {
+        const row = add(await s.all<Record<string, unknown>>()).results[0];
+        return row === undefined ? null : column ? row[column] : row;
+      },
+    } as unknown as D1PreparedStatement;
+    real.set(counted, s);
+    return counted;
+  };
+  return {
+    prepare: (sql: string) => wrap(db.prepare(sql)),
+    batch: async (list: D1PreparedStatement[]) =>
+      (await db.batch(list.map((s) => real.get(s) as D1PreparedStatement))).map(add),
+  } as unknown as D1Database;
+}
+
+/** Other people's data, so a query that scans a whole table shows in the counts. */
+async function fill(db: D1Database) {
+  const users = "WITH RECURSIVE n(i) AS (SELECT 1001 UNION ALL SELECT i + 1 FROM n WHERE i < 1100)";
+  const courses = "c(k) AS (SELECT 1 UNION ALL SELECT k + 1 FROM c WHERE k < 8)";
+  await db.batch(
+    [
+      `${users} INSERT INTO users (id, email, google_sub) SELECT i, 'u' || i || '@icu.ac.jp', 'sub' || i FROM n`,
+      `${users} INSERT INTO plans (user_id, term, slot, updated_at) SELECT i, '${TERM}', 1, 'x' FROM n`,
+      `${users}, ${courses} INSERT INTO plan_courses SELECT i, '${TERM}', 1, 'c' || k FROM n, c`,
+      `${users} INSERT INTO record_terms SELECT i, '2025A', 'x' FROM n`,
+      `${users}, ${courses} INSERT INTO records SELECT i, '2025A', 'C' || k, 'T', 3, 1, 'passed' FROM n, c`,
+      `INSERT INTO professor_requests (user_id) SELECT id FROM users WHERE id <= 1005`,
+    ].map((sql) => db.prepare(sql)),
+  );
+}
+
+/** Runs every user action once against a real local D1 and reports what each one cost. */
+export async function measureActions() {
+  const { db, dispose } = await createTestDb();
+  try {
+    await fill(db);
+    const use: Use = { requests: 0, read: 0, written: 0 };
+    const env: Bindings = {
+      DB: countRows(db, use),
+      ASSETS: fixtureAssets(FIXTURES),
+      SESSION_SECRET: "test-secret-test-secret-test-secret",
+      GOOGLE_CLIENT_ID: "client-1",
+      GOOGLE_CLIENT_SECRET: "client-secret-1",
+      ICU_EMAIL_DOMAIN: "icu.ac.jp",
+      ADMIN_EMAIL: "",
+      ENVIRONMENT: "dev",
+    };
+    const actions: Record<string, Use> = {};
+    const send = async (method: string, path: string, who: string, body?: unknown) => {
+      use.requests++;
+      const form = body instanceof URLSearchParams;
+      const res = await app.request(
+        `${ORIGIN}${path}`,
+        {
+          method,
+          headers: {
+            cookie: who,
+            origin: ORIGIN,
+            "content-type": form ? "application/x-www-form-urlencoded" : "application/json",
+          },
+          body: body === undefined ? undefined : form ? body.toString() : JSON.stringify(body),
+        },
+        env,
+      );
+      // A refused action would look cheap, so it stops the measurement.
+      if (res.status >= 400)
+        throw new Error(`${method} ${path}: ${res.status} ${(await res.text()).slice(0, 200)}`);
+      return res;
+    };
+    /** Runs `fn` and files what it used under `name`. */
+    const action = async <T>(name: string, fn: () => Promise<T>) => {
+      const before = { ...use };
+      const result = await fn();
+      actions[name] = {
+        requests: use.requests - before.requests,
+        read: use.read - before.read,
+        written: use.written - before.written,
+      };
+      return result;
+    };
+    const signIn = async (email: string, role = "student") => {
+      const res = await send("POST", "/dev/login", "", new URLSearchParams({ email, role }));
+      return res.headers.getSetCookie()[0]?.split(";")[0] ?? "";
+    };
+    const idOf = async (email: string) =>
+      Number(
+        (
+          await db
+            .prepare("SELECT id FROM users WHERE email = ?")
+            .bind(email)
+            .first<{ id: number }>()
+        )?.id,
+      );
+
+    const ann = await action("sign in, first time", () => signIn("ann@icu.ac.jp"));
+    await action("sign in again", () => signIn("ann@icu.ac.jp"));
+    const annId = await idOf("ann@icu.ac.jp");
+
+    const catalog = JSON.parse(readFileSync(`${FIXTURES}/${TERM}.json`, "utf8")) as {
+      courses: Course[];
+    };
+    const ids = pickCourses(catalog.courses, 8).map((c) => c.id);
+    const base: Record<number, string> = {}; // slot -> the save time the page builds on
+    const save = async (slot: number, courseIds: string[]) => {
+      const body = { name: "", courseIds, position: 0, base: base[slot] ?? null };
+      const res = await send("PUT", `/api/plans/${TERM}/${slot}`, ann, body);
+      base[slot] = ((await res.json()) as { updatedAt: string }).updatedAt;
+    };
+    await action("journey: guest plans", () => send("GET", "/timetable", ""));
+    // What the page sends when the student pauses over a second after each course.
+    await action("journey: signed-in student builds one 8-course plan", async () => {
+      await action("open the timetable, signed in", () => send("GET", "/timetable", ann));
+      await action("load saved plans, none yet", () => send("GET", "/api/plans", ann));
+      for (let n = 1; n <= ids.length; n++)
+        await action(`save a plan after adding course ${n}`, () => save(1, ids.slice(0, n)));
+    });
+    await action("save an 8-course plan again", () => save(1, ids));
+    await action("remove one of 8 courses", () => save(1, ids.slice(0, 7)));
+    await save(1, ids);
+    await save(2, ids);
+    await save(3, ids);
+    await action("load 3 plans of 8 courses", () => send("GET", "/api/plans", ann));
+    await action("delete an 8-course plan", () =>
+      send("DELETE", `/api/plans/${TERM}/3?base=${encodeURIComponent(base[3] ?? "")}`, ann),
+    );
+
+    const recordForm = async (intent: "save" | "delete") => {
+      const stored = await db
+        .prepare("SELECT updated_at FROM record_terms WHERE user_id = ? AND term = ?")
+        .bind(annId, "2025A")
+        .first<{ updated_at: string }>();
+      const form = new URLSearchParams({
+        user: `${annId}`,
+        base: stored?.updated_at ?? "",
+        intent,
+      });
+      for (let i = 0; i < 8; i++) {
+        form.append(`code.${i}`, `GEX00${i}`);
+        form.append(`title.${i}`, "Sample course");
+        form.append(`credits.${i}`, "3");
+        form.append(`counted.${i}`, "on");
+        form.append(`result.${i}`, "passed");
+      }
+      return form;
+    };
+    const saveRecord = async () => send("POST", "/records/2025A", ann, await recordForm("save"));
+    await action("save a new record term of 8 courses", saveRecord);
+    await action("save that record term again", saveRecord);
+    await action("open the records page, 1 term", () => send("GET", "/records", ann));
+    await action("open a term to edit", () => send("GET", "/records/2025A", ann));
+    await action("fill a new term from a plan", () => send("GET", `/records/${TERM}?from=1`, ann));
+    await action("delete a record term", async () =>
+      send("POST", "/records/2025A", ann, await recordForm("delete")),
+    );
+
+    await action("open the professor page", () => send("GET", "/professor", ann));
+    await action("ask for the professor role", () =>
+      send("POST", "/professor/request", ann, new URLSearchParams({ note: "faculty page" })),
+    );
+    const admin = await signIn("admin@icu.ac.jp", "admin");
+    await action("admin: list 6 requests", () => send("GET", "/admin/requests", admin));
+    await action("admin: approve a request", () =>
+      send("POST", `/admin/requests/${annId}/approve`, admin),
+    );
+    const two = (n: number) => String(n).padStart(2, "0");
+    const clock = (m: number) => `${two(Math.floor(m / 60))}:${two(m % 60)}`;
+    const times = new URLSearchParams(
+      timeRows(OFFICIAL).flatMap((r) => {
+        const key = `${r.super ? "s" : "n"}${r.period}`;
+        return [
+          [`${key}_start`, clock(r.start)],
+          [`${key}_end`, clock(r.end)],
+        ];
+      }),
+    );
+    await action("admin: save period times", () => send("POST", "/admin/times", admin, times));
+    await action("open the timetable, edited period times", () => send("GET", "/timetable", ""));
+    await action("save an 8-course plan again, edited period times", () => save(1, ids));
+    await action("admin: back to official times", () =>
+      send("POST", "/admin/times/reset", admin, new URLSearchParams({ confirm: "yes" })),
+    );
+
+    const pages: Record<string, string> = {};
+    const paths = [
+      "/",
+      "/timetable",
+      "/account",
+      "/records",
+      "/records/2025A",
+      "/professor",
+      "/privacy",
+    ];
+    for (const p of paths) pages[p] = await (await send("GET", p, ann)).text();
+    for (const p of ["/admin/requests", "/admin/times"])
+      pages[p] = await (await send("GET", p, admin)).text();
+    return { actions, pages };
+  } finally {
+    await dispose();
+  }
+}
+
+/** Runs the project's own build steps, with their output in `dir` instead of `public`. */
+export function buildInto(dir: string) {
+  const { scripts } = JSON.parse(readFileSync("package.json", "utf8")) as {
+    scripts: Record<string, string>;
+  };
+  for (const [name, command] of Object.entries(scripts)) {
+    if (!name.startsWith("build:")) continue;
+    execSync(command.replaceAll("public/", `${dir}/`), { stdio: "pipe" });
+  }
+}
+
+/** Gzip bytes of the scripts and styles a page loads. `dir` holds the built files. */
+export function weigh(html: string, dir: string) {
+  const size = (pattern: RegExp) =>
+    [...html.matchAll(pattern)].reduce(
+      (sum, m) => sum + gzipSync(readFileSync(`${dir}${m[1]}`)).length,
+      0,
+    );
+  return {
+    script: size(/<script[^>]* src="([^"]+)"/g),
+    style: size(/<link rel="stylesheet" href="([^"]+)"/g),
+    html: gzipSync(html).length,
+  };
+}
