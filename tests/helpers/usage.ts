@@ -82,8 +82,7 @@ export async function measureActions() {
       GOOGLE_CLIENT_ID: "client-1",
       GOOGLE_CLIENT_SECRET: "client-secret-1",
       ICU_EMAIL_DOMAIN: "icu.ac.jp",
-      ADMIN_EMAIL: "",
-      ENVIRONMENT: "dev",
+      ADMIN_EMAIL: "admin@icu.ac.jp",
     };
     const actions: Record<string, Use> = {};
     const send = async (method: string, path: string, who: string, body?: unknown) => {
@@ -118,9 +117,34 @@ export async function measureActions() {
       };
       return result;
     };
-    const signIn = async (email: string, role = "student") => {
-      const res = await send("POST", "/dev/login", "", new URLSearchParams({ email, role }));
-      return res.headers.getSetCookie()[0]?.split(";")[0] ?? "";
+    /** The real sign-in, with only Google's token answer made up. Returns the session cookie. */
+    const signIn = async (email: string) => {
+      const cookie = (res: Response, name: string) => {
+        const found = res.headers.getSetCookie().find((c) => c.startsWith(`${name}=`));
+        if (!found) throw new Error(`sign-in set no ${name} cookie`);
+        return found.split(";")[0] ?? "";
+      };
+      const login = await send("GET", "/auth/login", "");
+      const asked = new URL(login.headers.get("location") ?? "").searchParams;
+      const claims = {
+        iss: "https://accounts.google.com",
+        aud: env.GOOGLE_CLIENT_ID,
+        exp: Math.floor(Date.now() / 1000) + 300,
+        nonce: asked.get("nonce"),
+        email,
+        email_verified: true,
+        hd: env.ICU_EMAIL_DOMAIN,
+        sub: `google:${email}`,
+      };
+      const token = `e30.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.sig`;
+      const realFetch = globalThis.fetch;
+      globalThis.fetch = async () => Response.json({ id_token: token });
+      try {
+        const path = `/auth/callback?code=abc&state=${asked.get("state")}`;
+        return cookie(await send("GET", path, cookie(login, "oauth")), "session");
+      } finally {
+        globalThis.fetch = realFetch;
+      }
     };
     const idOf = async (email: string) =>
       Number(
@@ -197,7 +221,7 @@ export async function measureActions() {
     await action("ask for the professor role", () =>
       send("POST", "/professor/request", ann, new URLSearchParams({ note: "faculty page" })),
     );
-    const admin = await signIn("admin@icu.ac.jp", "admin");
+    const admin = await signIn(env.ADMIN_EMAIL);
     await action("admin: list 6 requests", () => send("GET", "/admin/requests", admin));
     await action("admin: approve a request", () =>
       send("POST", `/admin/requests/${annId}/approve`, admin),
@@ -221,6 +245,10 @@ export async function measureActions() {
     );
 
     const pages: Record<string, string> = {};
+    const open = async (path: string, who: string) => {
+      pages[path] = await action(`open ${path}`, async () => (await send("GET", path, who)).text());
+    };
+    await action("open / as a guest", () => send("GET", "/", ""));
     const paths = [
       "/",
       "/timetable",
@@ -230,9 +258,8 @@ export async function measureActions() {
       "/professor",
       "/privacy",
     ];
-    for (const p of paths) pages[p] = await (await send("GET", p, ann)).text();
-    for (const p of ["/admin/requests", "/admin/times"])
-      pages[p] = await (await send("GET", p, admin)).text();
+    for (const p of paths) await open(p, ann);
+    for (const p of ["/admin/requests", "/admin/times"]) await open(p, admin);
     return { actions, pages };
   } finally {
     await dispose();
