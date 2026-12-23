@@ -3,8 +3,9 @@ import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import type { Course } from "../src/timetable/catalog";
 import { searchCourses } from "../src/timetable/filter";
 import { blocksOf } from "../src/timetable/grid";
-import { canAdd, clashes, formatCredits } from "../src/timetable/plan";
+import { canAdd, clashes, formatCredits, totalCredits } from "../src/timetable/plan";
 import { type Day, OFFICIAL, slotRange, type Times } from "../src/timetable/schedule";
+import { formatSlots } from "../src/timetable/terms";
 
 const run = Math.random().toString(36).slice(2, 8);
 
@@ -2623,5 +2624,302 @@ test.describe("timetable page: calendar file (#139)", () => {
     await calendar(page).click();
     await expect(page.locator("#tt-cal-blocked")).toContainText("2031 Spring");
     await expect(download(page)).toBeHidden();
+  });
+});
+
+test.describe("timetable page: registration sheet (#170)", () => {
+  const open = (page: Page) => page.getByRole("button", { name: "Sheet", exact: true });
+  const sheet = (page: Page) => page.locator("#tt-sheet");
+  const rows = (page: Page) => page.locator("#tt-sheet-rows tr");
+  const total = (page: Page) => page.locator("#tt-sheet-total");
+  const print = (page: Page) => sheet(page).getByRole("button", { name: "Print", exact: true });
+  const back = (page: Page) => sheet(page).getByRole("button", { name: "Back", exact: true });
+
+  /** A guest's page with eight 2026A courses in "Light term". Returns them in code order. */
+  async function openWithPlan(page: Page, info: TestInfo) {
+    const all = (
+      (await (await page.request.get("/catalog/2026A.json")).json()) as { courses: Course[] }
+    ).courses.filter((c) => c.slots.length > 0);
+    // Where the list has them: a practice slot, a section and credits that do not count.
+    const special = [
+      all.find((c) => c.practice),
+      all.find((c) => c.section),
+      all.find((c) => !c.creditsCounted),
+    ].filter((c) => c !== undefined);
+    const plan: Course[] = [];
+    for (const c of [...special, ...all])
+      if (plan.length < 8 && canAdd(plan, c, OFFICIAL).ok) plan.push(c);
+    expect(plan).toHaveLength(8);
+    plan.sort((a, b) => a.code.localeCompare(b.code));
+    await page.addInitScript((courseIds) => {
+      localStorage.setItem(
+        "icu:timetable:v1",
+        JSON.stringify({
+          v: 1,
+          active: { term: "2026A", slot: 1 },
+          plans: { "2026A/1": { name: "Light term", courseIds, savedAt: null, dirty: true } },
+        }),
+      );
+      window.print = () => {
+        document.documentElement.dataset.printed = "yes";
+      };
+    }, plan.map((c) => c.id).reverse());
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("8 courses");
+    return plan;
+  }
+
+  test("the sheet lists the whole plan with the network off, and Back returns", async ({
+    page,
+    context,
+  }, info) => {
+    const problems: string[] = [];
+    page.on("console", (m) => problems.push(m.text()));
+    page.on("pageerror", (e) => problems.push(e.message));
+    if (isPhone(info)) await page.setViewportSize({ width: 360, height: 640 });
+    const plan = await openWithPlan(page, info);
+    await expect(sheet(page)).toBeHidden();
+    const calls: string[] = [];
+    page.on("request", (r) => calls.push(r.url()));
+    await context.setOffline(true);
+    await open(page).click();
+
+    await expect(sheet(page)).toBeVisible();
+    await expect(page.locator("#tt-gridwrap")).toBeHidden();
+    await expect(page.locator("#tt-list")).toBeHidden();
+    const heading = sheet(page).getByRole("heading", { name: /2026 Autumn.*Light term/ });
+    await expect(heading).toBeFocused();
+    const cells = await rows(page).evaluateAll((trs) =>
+      trs.map((tr) => [...tr.children].map((cell) => cell.textContent)),
+    );
+    expect(cells).toEqual(
+      plan.map((c) => [
+        c.id,
+        c.section ? `${c.code} ${c.section}` : c.code,
+        c.title,
+        formatSlots(c.slots, c.practice),
+        c.creditsText,
+      ]),
+    );
+    await expect(total(page)).toContainText(`${formatCredits(totalCredits(plan))} credits`);
+
+    // Laptop: the five cells of a course share a line. Phone: they stack.
+    const lines = await rows(page)
+      .first()
+      .evaluate(
+        (tr) =>
+          new Set([...tr.children].map((cell) => Math.round(cell.getBoundingClientRect().top)))
+            .size,
+      );
+    if (isPhone(info)) expect(lines).toBeGreaterThan(1);
+    else {
+      expect(lines).toBe(1);
+      await expect(sheet(page).getByRole("columnheader")).toHaveCount(5);
+    }
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    expect(
+      await sheet(page).evaluate((box) => box.scrollWidth - box.clientWidth),
+    ).toBeLessThanOrEqual(0);
+    for (const button of [print(page), back(page)])
+      expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
+    // The page frame is fixed, so the sheet itself has to scroll down to its last line.
+    await rows(page).first().hover();
+    await page.mouse.wheel(0, 5000);
+    await expect(total(page)).toBeInViewport();
+
+    await print(page).click();
+    await expect(page.locator("html")).toHaveAttribute("data-printed", "yes");
+    await back(page).click();
+    await expect(sheet(page)).toBeHidden();
+    await expect(page.locator("#tt-gridwrap")).toBeVisible();
+    await expect(open(page)).toBeFocused();
+    expect((await open(page).boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
+    expect(calls).toEqual([]);
+
+    await page.locator("#tt-new-plan").click();
+    await expect(open(page)).toBeDisabled(); // an empty plan
+    expect(problems).toEqual([]);
+    await context.setOffline(false);
+  });
+
+  test("the sheet prints alone, black on white, with no course cut off", async ({
+    page,
+    context,
+  }, info) => {
+    await openWithPlan(page, info);
+    await context.setOffline(true);
+    await open(page).click();
+    await expect(rows(page)).toHaveCount(8);
+    await page.setViewportSize({ width: isPhone(info) ? 360 : 1280, height: 300 });
+    await page.emulateMedia({ media: "print" });
+
+    await expect(sheet(page).getByRole("heading")).toBeVisible();
+    await expect(rows(page).last()).toBeVisible();
+    await expect(total(page)).toBeVisible();
+    await expect(print(page)).toBeHidden();
+    await expect(back(page)).toBeHidden();
+    const others = await page.evaluate(() =>
+      [...document.body.querySelectorAll("*")]
+        .filter((e) => !e.closest("#tt-sheet") && e.checkVisibility({ visibilityProperty: true }))
+        .filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))
+        .map((e) => e.textContent),
+    );
+    expect(others).toEqual([]);
+
+    // Nothing around the sheet keeps the height of the window, which would cut the rows off.
+    const cut = await sheet(page).evaluate((box) => {
+      const names: string[] = [];
+      for (let e: Element | null = box; e && e !== document.documentElement; e = e.parentElement)
+        if (e.scrollHeight - e.clientHeight > 1) names.push(e.id || e.tagName);
+      return names;
+    });
+    expect(cut).toEqual([]);
+    const row = rows(page).first();
+    await expect(row).toHaveCSS("break-inside", "avoid");
+    await expect(row.locator("> *").first()).toHaveCSS("color", "rgb(0, 0, 0)");
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await context.setOffline(false);
+  });
+
+  test("on A4 paper the sheet is a table with five columns", async ({ page }, info) => {
+    await openWithPlan(page, info);
+    await open(page).click();
+    await page.setViewportSize({ width: 718, height: 1047 }); // A4 less the margins
+    await page.emulateMedia({ media: "print" });
+    await expect(sheet(page).getByRole("columnheader")).toHaveCount(5);
+    await expect(total(page)).toBeVisible();
+    const tops = await rows(page)
+      .first()
+      .evaluate((tr) => [...tr.children].map((cell) => cell.getBoundingClientRect().top));
+    expect(new Set(tops).size).toBe(1);
+    // A number or code broken over two lines is easily copied wrong.
+    const broken = await rows(page).evaluateAll((trs) =>
+      trs
+        .flatMap((tr) => [tr.children[0], tr.children[1], tr.children[4]])
+        .filter((cell) => {
+          const text = document.createRange();
+          text.selectNodeContents(cell as Element);
+          return text.getClientRects().length > 1;
+        })
+        .map((cell) => cell?.textContent),
+    );
+    expect(broken).toEqual([]);
+    await expect(page.locator("html")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  });
+
+  test("a page without an open sheet still prints", async ({ page }, info) => {
+    await openWithPlan(page, info);
+    await page.emulateMedia({ media: "print" });
+    await expect(page.locator("#tt-gridwrap")).toBeVisible();
+    await page.goto("/privacy");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  });
+
+  test("the open sheet follows the plan and closes when there is nothing to list", async ({
+    page,
+  }, info) => {
+    await openWithPlan(page, info);
+    await page.locator("#tt-new-plan").click(); // plan 2, empty
+    await page.locator('#tt-plans [data-slot="1"]').click();
+    await open(page).click();
+    await page.locator("#tt-open-menu").click();
+    await page.getByLabel("Plan name").fill("Renamed");
+    await page.getByRole("button", { name: "Save name" }).click();
+    await expect(sheet(page).getByRole("heading")).toHaveText("2026 Autumn · Renamed");
+
+    await page.locator('#tt-plans [data-slot="2"]').click();
+    await expect(sheet(page)).toBeHidden();
+    await expect(page.locator("#tt-gridwrap")).toBeVisible();
+
+    await page.locator('#tt-plans [data-slot="1"]').click();
+    await open(page).click();
+    await page.locator('#tt-terms [data-term="2026S"]').click();
+    await expect(sheet(page)).toBeHidden();
+    await expect(page.locator("#tt-gridwrap")).toBeVisible();
+  });
+
+  test("the sheet starts with its heading, and the first course fits a small phone", async ({
+    page,
+  }, info) => {
+    if (isPhone(info)) await page.setViewportSize({ width: 360, height: 640 });
+    await openWithPlan(page, info);
+    await open(page).click();
+    await expect(rows(page).first()).toBeInViewport({ ratio: 1 });
+    const [first, second] = [await print(page).boundingBox(), await back(page).boundingBox()];
+    expect(second?.y).toBe(first?.y); // the two buttons share a line
+    await page.keyboard.press("Tab");
+    await expect(print(page)).toBeFocused();
+    if (!isPhone(info)) return;
+    await showCourses(page, info);
+    await expect(sheet(page)).toBeHidden();
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+  });
+
+  test("many periods wrap after a comma, never inside one", async ({ page }, info) => {
+    if (isPhone(info)) await page.setViewportSize({ width: 360, height: 640 });
+    const list = (await (await page.request.get("/catalog/2026A.json")).json()) as {
+      courses: Course[];
+    };
+    const long = list.courses.find((c) => c.slots.length >= 10) as Course;
+    await page.addInitScript((id) => {
+      localStorage.setItem(
+        "icu:timetable:v1",
+        JSON.stringify({
+          v: 1,
+          active: { term: "2026A", slot: 1 },
+          plans: { "2026A/1": { name: "", courseIds: [id], savedAt: null, dirty: true } },
+        }),
+      );
+    }, long.id);
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await open(page).click();
+    // For each period, the lines it is on.
+    const lines = await rows(page)
+      .locator("td:nth-child(4)")
+      .evaluate((cell) => {
+        const text = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+        const tops: number[][] = [];
+        while (text.nextNode()) {
+          const node = text.currentNode as Text;
+          for (const m of node.data.matchAll(/[^,]+,?/g)) {
+            const range = document.createRange();
+            range.setStart(node, m.index);
+            range.setEnd(node, m.index + m[0].length);
+            tops.push([...new Set([...range.getClientRects()].map((r) => Math.round(r.top)))]);
+          }
+        }
+        return tops;
+      });
+    expect(lines).toHaveLength(long.slots.length);
+    expect(lines.filter((tops) => tops.length > 1)).toEqual([]);
+    if (isPhone(info)) expect(new Set(lines.flat()).size).toBe(2);
+    expect(
+      await sheet(page).evaluate((box) => box.scrollWidth - box.clientWidth),
+    ).toBeLessThanOrEqual(0);
+  });
+
+  test("a saved plan of a term with no course list still gives its course numbers", async ({
+    page,
+  }, info) => {
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        "icu:timetable:v1",
+        JSON.stringify({
+          v: 1,
+          active: { term: "2031S", slot: 1 },
+          plans: { "2031S/1": { name: "", courseIds: ["30101"], savedAt: null, dirty: true } },
+        }),
+      ),
+    );
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-count")).toHaveText("No course list for 2031 Spring yet.");
+    await showPlan(page, info);
+    await open(page).click();
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page)).toContainText("30101");
+    await expect(rows(page)).toContainText("Not in the course list");
+    await expect(total(page)).toHaveText("Credits not known");
   });
 });

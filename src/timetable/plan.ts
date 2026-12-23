@@ -1,6 +1,7 @@
 // Plan rules. Pure functions, shared by the browser and the Worker (no imports from either).
 import type { Course } from "./catalog";
 import { parseSlot, type Range, slotRange, type Times } from "./schedule";
+import { formatSlots } from "./terms";
 
 export const MAX_COURSES = 20;
 
@@ -86,4 +87,31 @@ export function validatePlan(
     else errors.push({ id, reason: r.reason, with: r.with });
   }
   return errors.length ? { ok: false, errors } : { ok: true, plan };
+}
+
+export type SheetRow = {
+  id: string;
+  code: string;
+  title: string;
+  periods: string;
+  credits: string;
+};
+
+/** The registration sheet: the plan's courses in code order, then unknown ids with their number. */
+export function sheetRows(courseIds: string[], catalog: Course[]): SheetRow[] {
+  const byId = new Map(catalog.map((c) => [c.id, c]));
+  const known = courseIds
+    .flatMap((id) => byId.get(id) ?? [])
+    .sort((a, b) => a.code.localeCompare(b.code))
+    .map((c) => ({
+      id: c.id,
+      code: c.section ? `${c.code} ${c.section}` : c.code,
+      title: c.title,
+      periods: formatSlots(c.slots, c.practice),
+      credits: c.creditsText,
+    }));
+  const unknown = courseIds
+    .filter((id) => !byId.has(id))
+    .map((id) => ({ id, code: "", title: "Not in the course list", periods: "", credits: "" }));
+  return [...known, ...unknown];
 }
