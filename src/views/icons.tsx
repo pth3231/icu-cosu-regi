@@ -44,6 +44,12 @@ export const ShieldIcon = () => (
     <path d="m9 12 2 2 4-4" />
   </svg>
 );
+export const DotsIcon = () => (
+  <svg {...base} class="tt-phone-only" stroke-width={2.6}>
+    <title>Options</title>
+    <path d="M5 12h.01M12 12h.01M19 12h.01" />
+  </svg>
+);
 export const UserIcon = () => (
   <svg {...base}>
     <title>Account</title>

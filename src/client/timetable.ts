@@ -223,6 +223,14 @@ function closeDialog(d: HTMLDialogElement, after?: () => void) {
   window.setTimeout(() => d.classList.contains("tt-closing") && done(), 400);
 }
 
+/** Esc fades a dialog out too. */
+function onEsc(d: HTMLDialogElement, close: () => void) {
+  d.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    close();
+  });
+}
+
 function renderList() {
   const catalog = state.catalogs.get(state.term);
   if (!catalog) {
@@ -343,6 +351,8 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const n = plan.length;
   $<HTMLButtonElement>("tt-open-calendar").disabled = n === 0;
   $<HTMLButtonElement>("tt-open-sheet").disabled = saved === 0;
+  $<HTMLButtonElement>("tt-menu-calendar").disabled = n === 0;
+  $<HTMLButtonElement>("tt-menu-sheet").disabled = saved === 0;
   const summary = $("tt-summary");
   if (n) {
     const credits = el("span", "tt-credits");
@@ -676,6 +686,9 @@ function renderPlanBar() {
     ? (document.activeElement as HTMLElement)
     : null;
   const again = held?.dataset.slot ? `[data-slot="${held.dataset.slot}"]` : held && `#${held.id}`;
+  const more = $("tt-open-menu");
+  more.hidden = false;
+  more.setAttribute("aria-label", `Options for ${displayName(ref.slot, draft().name)}`);
   $("tt-plans").replaceChildren(
     $("tt-plans").querySelector("legend") as HTMLElement,
     ...slotsOf(plans.current(), state.term).map((n) => {
@@ -707,13 +720,7 @@ function renderPlanBar() {
       }
       return b;
     })(),
-    (() => {
-      const b = el("button", "tt-more-btn", "Options") as HTMLButtonElement;
-      b.type = "button";
-      b.id = "tt-open-menu";
-      b.setAttribute("aria-label", `Options for ${displayName(ref.slot, draft().name)}`);
-      return b;
-    })(),
+    more,
   );
   if (again) $("tt-plans").querySelector<HTMLButtonElement>(again)?.focus();
   const s = plans.status(ref);
@@ -756,7 +763,7 @@ function menuPlan(): number | null {
   if (t && slotsOf(plans.current(), state.term).includes(t.slot) && contentOf(t.slot) === t.content)
     return t.slot;
   menuFor = null;
-  closeDialog($<HTMLDialogElement>("tt-menu"));
+  closeMenuToOptions();
   say("This plan changed. Open Options again.");
   return null;
 }
@@ -1165,9 +1172,16 @@ function newPlan() {
   document.querySelector<HTMLButtonElement>(`#tt-plans [data-slot="${added.slot}"]`)?.focus();
 }
 
+/** The button a tool's dialog gives the focus back to: the three dots on a phone, where the tool's own button is hidden. */
+function toolOpener(id: "tt-open-calendar" | "tt-open-sheet") {
+  return $(id).offsetParent ? $(id) : $("tt-open-menu");
+}
+
 /** Closes the Options dialog and puts focus on the Options button, which the bar re-rendered. */
 function closeMenuToOptions() {
-  closeDialog($<HTMLDialogElement>("tt-menu"), () => $("tt-open-menu").focus());
+  const menu = $<HTMLDialogElement>("tt-menu");
+  if (menu.classList.contains("tt-closing")) return; // a tool chosen just before keeps the focus
+  closeDialog(menu, () => $("tt-open-menu").focus());
 }
 
 /** Swaps the plan the dialog was opened for with its neighbour and keeps it open. */
@@ -1189,13 +1203,23 @@ function wireDraft() {
     else if (t.closest("#tt-open-menu")) openMenu();
   });
   const menu = $<HTMLDialogElement>("tt-menu");
-  $("tt-menu-close").addEventListener("click", () => closeDialog(menu));
+  for (const id of ["tt-menu-close", "tt-menu-close-end"])
+    $(id).addEventListener("click", closeMenuToOptions);
+  onEsc(menu, closeMenuToOptions);
+  // A tool opens once the menu has faded out: two dialogs never overlap.
+  for (const [id, open] of [
+    ["tt-menu-calendar", openCalendar],
+    ["tt-menu-sheet", openSheet],
+  ] as const)
+    $(id).addEventListener("click", () => {
+      if (menuPlan() !== null) closeDialog(menu, open);
+    });
   $("tt-name-save").addEventListener("click", () => {
     const slot = menuPlan();
     if (slot === null) return;
     const name = $<HTMLInputElement>("tt-name").value.trim();
     plans.change((s) => edit(s, state.term, slot, { name }));
-    closeDialog(menu);
+    closeMenuToOptions();
     refreshAll();
   });
   $("tt-clear").addEventListener("click", () => {
@@ -1207,7 +1231,7 @@ function wireDraft() {
       return;
     }
     plans.change((s) => edit(s, state.term, slot, { name: "", courseIds: [] }));
-    closeDialog(menu);
+    closeMenuToOptions();
     say("Plan cleared.");
     refreshAll();
   });
@@ -1240,16 +1264,13 @@ function wireDraft() {
   $("tt-sheet-print").addEventListener("click", () => window.print());
   $("tt-sheet-back").addEventListener("click", () => {
     closeSheet();
-    $("tt-open-sheet").focus();
+    toolOpener("tt-open-sheet").focus();
   });
   const cal = $<HTMLDialogElement>("tt-calendar");
   cal.addEventListener("click", (e) => {
     if (e.target === cal) closeCalendar(); // a tap on the backdrop
   });
-  cal.addEventListener("cancel", (e) => {
-    e.preventDefault(); // Esc fades out too
-    closeCalendar();
-  });
+  onEsc(cal, closeCalendar);
 }
 
 // The Calendar dialog: the plan as a calendar file. The file is built when the dialog opens.
@@ -1288,7 +1309,7 @@ function openCalendar() {
 }
 
 function closeCalendar() {
-  closeDialog($<HTMLDialogElement>("tt-calendar"), () => $("tt-open-calendar").focus());
+  closeDialog($<HTMLDialogElement>("tt-calendar"), () => toolOpener("tt-open-calendar").focus());
 }
 
 // The registration sheet: the plan as a printable table. It replaces the grid and the course list.
@@ -1424,10 +1445,7 @@ function wire() {
   changesDlg.addEventListener("click", (e) => {
     if (e.target === changesDlg) closeChanges(); // a tap on the backdrop
   });
-  changesDlg.addEventListener("cancel", (e) => {
-    e.preventDefault(); // Esc fades out too
-    closeChanges();
-  });
+  onEsc(changesDlg, closeChanges);
   const dlg = $<HTMLDialogElement>("tt-detail");
   $("tt-detail-close").addEventListener("click", () => closeDialog(dlg));
   $("tt-detail-remove").addEventListener("click", () => {
@@ -1440,13 +1458,8 @@ function wire() {
   dlg.addEventListener("click", (e) => {
     if (e.target === dlg) closeDialog(dlg); // a tap on the backdrop
   });
-  for (const d of [dlg, $<HTMLDialogElement>("tt-menu"), termsDialog()]) {
-    d.addEventListener("cancel", (e) => {
-      e.preventDefault(); // Esc fades out too
-      closeDialog(d);
-    });
-  }
   const terms = termsDialog();
+  for (const d of [dlg, terms]) onEsc(d, () => closeDialog(d));
   $("tt-edit-terms").addEventListener("click", openTerms);
   $("tt-add-go").addEventListener("click", addFromTerms);
   $("tt-remove").addEventListener("click", removeFromTerms);
@@ -1517,8 +1530,8 @@ async function start() {
     },
     ask,
     onWaiting: () => {
-      $("tt-signin-note").textContent =
-        "This device holds unsaved changes to an account. Sign in again to save them.";
+      $("tt-signin-note").hidden = true;
+      $("tt-waiting").hidden = false;
     },
     onObsolete: (terms) =>
       say(
