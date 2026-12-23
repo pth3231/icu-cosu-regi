@@ -1,8 +1,8 @@
 // The change list page, used to double-check the catalog diff. It reads only the grid, never the page
 // header (which shows who is signed in). Reports flags; it never blocks an update by itself.
-import type { Catalog } from "../../src/timetable/catalog";
-import { diffCatalogs } from "./diff";
-import { labels } from "./html";
+import type { Catalog } from "../../src/timetable/catalog.ts";
+import { diffCatalogs } from "./diff.ts";
+import { code, labels } from "./html.ts";
 
 export type ChangeEntry = {
   date: string;
@@ -17,9 +17,11 @@ export type ChangeEntry = {
 };
 
 export class ChangeListError extends Error {
-  constructor(readonly code: "no-grid" | "bad-row" | "bad-date") {
+  readonly code: "no-grid" | "bad-row" | "bad-date";
+  constructor(code: ChangeListError["code"]) {
     super(`Could not read the change list (${code}).`);
     this.name = "ChangeListError";
+    this.code = code;
   }
 }
 
@@ -172,21 +174,21 @@ export function renderCrossCheck(r: CrossCheck): string {
   if (r.flags.length) {
     out.push("", "### Flagged");
     for (const f of r.flags.slice(0, CAP))
-      out.push(`- \`${f.code}\` (reg \`${f.regNo}\`): ${FLAG_TEXT[f.kind]}`);
+      out.push(`- ${code(f.code)} (reg ${code(f.regNo)}): ${FLAG_TEXT[f.kind]}`);
     if (r.flags.length > CAP) out.push(`- …and ${r.flags.length - CAP} more`);
   }
   const kinds = Object.entries(r.notChecked);
   if (kinds.length)
     out.push(
       "",
-      `Not checked (kinds this check does not know): ${kinds.map(([k, n]) => `\`${k}\` ${n}`).join(", ")}.`,
+      `Not checked (kinds this check does not know): ${kinds.map(([k, n]) => `${code(k)} ${n}`).join(", ")}.`,
     );
   if (r.unlisted.length) {
     out.push(
       "",
       `Instructor or room changes in the catalog that the change list does not show (it shows only its first page): ${r.unlisted.length}.`,
     );
-    out.push(...r.unlisted.slice(0, 10).map((u) => `- \`${u.code}\` (reg \`${u.regNo}\`)`));
+    out.push(...r.unlisted.slice(0, 10).map((u) => `- ${code(u.code)} (reg ${code(u.regNo)})`));
     if (r.unlisted.length > 10) out.push(`- …and ${r.unlisted.length - 10} more`);
   }
   return `${out.join("\n")}\n`;

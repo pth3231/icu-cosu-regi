@@ -1,4 +1,4 @@
-import { type Day, parseSlot } from "./schedule";
+import { type Day, parseSlot } from "./schedule.ts";
 
 const SEASON = { S: "Spring", A: "Autumn", W: "Winter" } as const;
 const ORDER = { S: 0, A: 1, W: 2 } as const;

@@ -86,6 +86,32 @@ describe("validateCatalog", () => {
     expect(validateCatalog(catalog([course(over)])).ok).toBe(false);
   });
 
+  it.each([
+    ["an id that is not a number", { id: "300a1" }],
+    ["an id with a line break", { id: "30001\n" }],
+    ["an id of 11 digits", { id: "1".repeat(11) }],
+    ["a text over 500 characters", { title: "x".repeat(501) }],
+    ["a name over 500 characters", { instructors: ["x".repeat(501)] }],
+    ["more than 50 instructors", { instructors: Array(51).fill("SAMPLE, Aiko") }],
+    ["more than 50 slots", { slots: Array(51).fill("3/M") }],
+    ["more than 50 practice slots", { practice: Array(51).fill("3/M") }],
+  ])("rejects a course with %s", (_n, over) => {
+    expect(validateCatalog(catalog([course(over)])).ok).toBe(false);
+  });
+
+  it("accepts ids, texts and lists up to their limits", () => {
+    const c = course({
+      id: "1".repeat(10),
+      note: "x".repeat(500),
+      instructors: Array(50).fill("x".repeat(500)),
+    });
+    expect(errorsOf(catalog([c]))).toEqual([]);
+  });
+
+  it("does not repeat an id it refuses", () => {
+    expect(errorsOf(catalog([course({ id: "someone" })])).join("\n")).not.toContain("someone");
+  });
+
   it("rejects duplicate ids and names the id", () => {
     const errors = errorsOf(catalog([course(), course()]));
     expect(errors.join("\n")).toContain("30001");

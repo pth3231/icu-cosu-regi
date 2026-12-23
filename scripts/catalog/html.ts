@@ -74,6 +74,9 @@ export const plainText = (html: string): string =>
     .replace(/\s+/g, " ")
     .trim();
 
+/** Page text as a Markdown code span, which it cannot break out of. */
+export const code = (s: string) => `\`${s.replace(/`/g, "'").replace(/\s+/g, " ")}\``;
+
 /** ASP.NET labels in a row: `<span id="..._lbl_name">value</span>` gives { name: value }. First one wins. */
 export function labels(row: string): Record<string, string> {
   const out: Record<string, string> = {};

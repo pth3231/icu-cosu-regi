@@ -2,7 +2,7 @@
 // sign-in form once, follow the redirects and the posted forms. Nothing here logs, and errors carry
 // only a code, because page addresses hold one-time session ids.
 
-import { type Form, metaRefresh, readForms } from "./html";
+import { type Form, metaRefresh, readForms } from "./html.ts";
 
 export type SignInFailure = "bad-credentials" | "extra-step" | "unexpected";
 
@@ -14,9 +14,11 @@ const MESSAGES: Record<SignInFailure, string> = {
 };
 
 export class SignInError extends Error {
-  constructor(readonly code: SignInFailure) {
+  readonly code: SignInFailure;
+  constructor(code: SignInFailure) {
     super(MESSAGES[code]);
     this.name = "SignInError";
+    this.code = code;
   }
 }
 
