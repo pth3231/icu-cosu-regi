@@ -1,6 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { resetTimes, saveTimes } from "../src/db/period-times";
 import type { Bindings } from "../src/env";
 import app from "../src/index";
+import { OFFICIAL, readTimes, type Times } from "../src/timetable/schedule";
 import { noAssets } from "./helpers/assets";
 import { createTestDb } from "./helpers/db";
 
@@ -65,5 +67,32 @@ describe("GET /timetable", () => {
 
   it("marks its own link as the current page", async () => {
     expect(await (await call("/timetable")).text()).toContain('aria-current="page"');
+  });
+
+  const timesOn = (html: string) =>
+    /data-times="([^"]*)"/.exec(html)?.[1]?.replaceAll("&quot;", '"');
+
+  it("carries the official times, then the ones an admin saved", async () => {
+    const page = async () => readTimes(timesOn(await (await call("/timetable")).text()));
+    expect(await page()).toEqual(OFFICIAL);
+    const late: Times = { ...OFFICIAL, normal: { ...OFFICIAL.normal, 8: [1190, 1265] } };
+    await saveTimes(env.DB, late);
+    expect(await page()).toEqual(late);
+    await resetTimes(env.DB);
+  });
+
+  it("still opens when the times cannot be read: they are empty and the cause is logged", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await env.DB.prepare("ALTER TABLE period_times RENAME TO away").run();
+    try {
+      const res = await call("/timetable");
+      expect(res.status).toBe(200);
+      expect(timesOn(await res.text())).toBe("");
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(log.mock.calls.flat().join("\n")).toContain("no such table: period_times");
+    } finally {
+      await env.DB.prepare("ALTER TABLE away RENAME TO period_times").run();
+      log.mockRestore();
+    }
   });
 });

@@ -1,6 +1,8 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { saveTimes } from "../src/db/period-times";
 import type { Bindings } from "../src/env";
 import app from "../src/index";
+import { OFFICIAL } from "../src/timetable/schedule";
 import { currentTerm, jstDate } from "../src/timetable/terms";
 import { fixtureAssets } from "./helpers/assets";
 import { createTestDb } from "./helpers/db";
@@ -71,6 +73,7 @@ beforeEach(async () => {
     db.prepare("DELETE FROM plan_courses"),
     db.prepare("DELETE FROM plans"),
     db.prepare("DELETE FROM professor_requests"),
+    db.prepare("DELETE FROM period_times"),
     db.prepare("DELETE FROM users"),
   ]);
 });
@@ -258,6 +261,48 @@ describe("invalid plans", () => {
   it("checks the course against the term's own catalog", async () => {
     const c = await signInAs("ann@icu.ac.jp", "student");
     expect((await put(c, "2026W", 1, { name: "", courseIds: ["30001"] })).status).toBe(404);
+  });
+});
+
+describe("saved period times", () => {
+  const save = async (courseIds: string[]) =>
+    put(await signInAs("ann@icu.ac.jp", "student"), "2026A", 1, { name: "", courseIds });
+
+  it("refuses a plan that fits the official times once period 3 runs into super 4", async () => {
+    const pair = ["30001", "30011"]; // 3/M,3/W,3/F and *4/M,*4/W
+    expect((await save(pair)).status).toBe(200);
+    await saveTimes(db, {
+      ...OFFICIAL,
+      normal: { ...OFFICIAL.normal, 3: [720, 810], 4: [850, 915] },
+    });
+    const res = await save(pair);
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({
+      error: "invalid_plan",
+      errors: [{ id: "30011", reason: "clash", with: ["30001"] }],
+    });
+  });
+
+  it("accepts a plan that clashes at the official times once period 6 starts after super 5", async () => {
+    const pair = ["30012", "30006"]; // *5/TH,*5/F and 6/TU,6/TH
+    expect((await save(pair)).status).toBe(422);
+    await saveTimes(db, { ...OFFICIAL, normal: { ...OFFICIAL.normal, 6: [1040, 1085] } });
+    expect((await save(pair)).status).toBe(200);
+  });
+
+  it("answers 500 and stores nothing when the times cannot be read", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await db.prepare("ALTER TABLE period_times RENAME TO away").run();
+    try {
+      const res = await save(GOOD);
+      expect(res.status).toBe(500);
+      expect(await res.json()).toEqual({ error: "server_error" });
+      expect(log.mock.calls.flat().join("\n")).toContain("no such table: period_times");
+      expect(await count("plans")).toBe(0);
+    } finally {
+      await db.prepare("ALTER TABLE away RENAME TO period_times").run();
+      log.mockRestore();
+    }
   });
 });
 

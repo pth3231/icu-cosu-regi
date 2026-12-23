@@ -367,6 +367,27 @@
       display: inline;
     }
   }
+  /* One line above the grid and the list. It stays in the page when empty, so its text is announced. */
+  .tt-notice {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.3rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-danger);
+  }
+  .tt-notice:empty {
+    margin-top: -0.7rem; /* takes back the frame's gap */
+  }
+  .tt-notice-course {
+    min-width: 44px;
+    min-height: 44px;
+    font-weight: 800;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
   .tt-layout {
     display: grid;
     flex: 1;
@@ -933,6 +954,19 @@
     padding: 0 0.35rem;
     font-size: 0.58rem;
     color: var(--color-surface);
+  }
+  /* Half a phone column is too narrow for a code, so it reads downwards. Its spoken name still says Super. */
+  @media (max-width: 1023px) {
+    .tt-shared {
+      min-width: 24px; /* the smallest target that is still easy to hit */
+      border-width: 2px;
+      border-radius: 0.6rem;
+      writing-mode: vertical-rl;
+      font-size: 0.625rem;
+    }
+    .tt-shared .tt-block-tag {
+      display: none;
+    }
   }
   .tt-pulse {
     animation: pulse 0.9s ease-out 1;

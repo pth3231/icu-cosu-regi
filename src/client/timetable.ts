@@ -1,15 +1,8 @@
 import { type Catalog, type Course, validateCatalog } from "../timetable/catalog";
 import { searchCourses } from "../timetable/filter";
-import {
-  blocksOf,
-  clock,
-  gridShape,
-  HALF_BREAK,
-  periodRows,
-  refusalMessage,
-} from "../timetable/grid";
-import { canAdd, clashes, formatCredits, totalCredits } from "../timetable/plan";
-import { type Day, parseSlot, slotRange } from "../timetable/schedule";
+import { blocksOf, clock, gridShape, lanes, periodRows, refusalMessage } from "../timetable/grid";
+import { canAdd, clashes, formatCredits, planClashes, totalCredits } from "../timetable/plan";
+import { type Day, OFFICIAL, parseSlot, readTimes, slotRange } from "../timetable/schedule";
 import {
   addPlan,
   addTerm,
@@ -43,6 +36,10 @@ const PAGE = 40;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const root = $("timetable");
 
+/** The period times the server put in the page, or the official ones when it could not read them. */
+const loadTimes = () => readTimes(root.dataset.times) ?? OFFICIAL;
+const times = loadTimes();
+
 const state = {
   terms: [] as string[], // what the chips show: shownTerms of the plans store
   catalogTerms: [] as string[], // the terms that have a course list file (the index)
@@ -54,7 +51,8 @@ const state = {
   slot: null as { day: Day; period: number; super?: boolean } | null,
 };
 
-const PX_MIN = 0.6; // a 75 minute block stays 45px tall, the smallest comfortable tap target
+// The shortest period stays 45px tall, the smallest comfortable tap target.
+const PX_MIN = 45 / Math.min(...Object.values(times.normal).map(([start, end]) => end - start));
 const PX_MAX = 1.3;
 let lastGrid = { key: "", ids: new Set<string>() }; // what the grid showed last, to animate only what is new
 let px = 0.75; // pixels per minute on the grid, fitted to the space by renderPlan
@@ -62,7 +60,7 @@ let dragging = false;
 let previewId = ""; // the course card hovered while a time is picked: its blocks show where it would go
 const HEAD = 36; // height of the day header row, px
 const cellRange = (s: { day: Day; period: number; super?: boolean }) => ({
-  ...slotRange({ day: s.day, period: s.period, super: !!s.super }),
+  ...slotRange({ day: s.day, period: s.period, super: !!s.super }, times),
   super: !!s.super,
 });
 /** True when a placed block overlaps the cell, so it cannot be picked. */
@@ -217,12 +215,16 @@ function renderList() {
     return;
   }
   const slot = state.slot ? cellRange(state.slot) : null;
-  const found = searchCourses(catalog.courses, {
-    text: state.text,
-    lang: state.lang,
-    slot,
-    plan: planCourses(),
-  });
+  const found = searchCourses(
+    catalog.courses,
+    {
+      text: state.text,
+      lang: state.lang,
+      slot,
+      plan: planCourses(),
+    },
+    times,
+  );
   const list = $("tt-list");
   list.replaceChildren(...found.slice(0, state.shown).map(card));
   $("tt-more").hidden = found.length <= state.shown;
@@ -252,13 +254,38 @@ function courseColours(plan: Course[]) {
   );
 }
 
+/** Names the first pair of the plan that overlaps, which only a change of the period times can cause. */
+function renderNotice(plan: Course[]) {
+  const [pair] = planClashes(plan, times);
+  const box = $("tt-notice");
+  const key = pair ? [state.term, ...pair.map((c) => c.id)].join("/") : "";
+  if ((box.dataset.key ?? "") === key) return; // unchanged: not announced again, and focus stays
+  box.dataset.key = key;
+  if (!pair) return box.replaceChildren();
+  const open = (c: Course) => {
+    const btn = el("button", "tt-notice-course", c.code) as HTMLButtonElement;
+    btn.type = "button";
+    btn.dataset.course = c.id;
+    return btn;
+  };
+  const signedIn = root.dataset.signedIn === "true";
+  box.replaceChildren(
+    open(pair[0]),
+    " and ",
+    open(pair[1]),
+    el("span", "", " now overlap. Remove one."),
+    ...(signedIn ? [el("span", "", " Changes are not saved until then.")] : []),
+  );
+}
+
 /** The grid. While a card is dragged, `ghost` also shows where it would land, in green or red. */
 function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const plan = planCourses();
-  const blocks = blocksOf(plan);
+  renderNotice(plan); // first: it takes room from the grid
+  const blocks = blocksOf(plan, times);
   const at = plans.current().active;
   const key = `${state.term}/${at?.slot ?? 1}`;
-  const ghostBlocks = ghost ? blocksOf([ghost.course]) : [];
+  const ghostBlocks = ghost ? blocksOf([ghost.course], times) : [];
   // A placed course that now covers the picked cell ends the filter: there is no other way to clear it.
   if (state.slot && takenAt(blocks, state.slot)) {
     state.slot = null;
@@ -269,15 +296,13 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
     !ghost && state.slot && previewId && !plan.some((c) => c.id === previewId)
       ? courseById(previewId)
       : undefined;
-  const previewBlocks = preview ? blocksOf([preview]) : [];
-  const shape = gridShape([...blocks, ...ghostBlocks, ...previewBlocks]);
-  const rows = periodRows(shape.end);
+  const previewBlocks = preview ? blocksOf([preview], times) : [];
+  const shape = gridShape([...blocks, ...ghostBlocks, ...previewBlocks], times);
+  const rows = periodRows(times, shape);
   // Fit the grid to the room it has, so the frame does not scroll. It scrolls inside only on tiny screens.
   const room = $("tt-gridwrap").clientHeight;
-  px =
-    room > 0
-      ? Math.min(PX_MAX, Math.max(PX_MIN, (room - HEAD - 12) / (shape.end - shape.start)))
-      : 0.75;
+  const fit = room > 0 ? (room - HEAD - 12) / (shape.end - shape.start) : 0.75;
+  px = Math.max(PX_MIN, Math.min(PX_MAX, fit));
   const n = plan.length;
   const summary = $("tt-summary");
   if (n) {
@@ -316,7 +341,7 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
     }
   }
   // A time that is already a row line (15:25, 18:15) needs no line of its own.
-  for (const row of rows) marks.delete(row.start + HALF_BREAK);
+  for (const [start] of Object.values(times.normal)) marks.delete(start);
   for (const d of shape.days) {
     const th = el("th", "tt-day", DAY_LABEL[d]);
     th.setAttribute("scope", "col");
@@ -333,7 +358,7 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
     th.appendChild(el(row.label === "Lunch" ? "span" : "b", "", row.label));
     if (row.label !== "Lunch") {
       // The row also covers the break after the class, so print the class times, not the row's.
-      const at = slotRange({ day: "M", period: Number(row.label), super: false });
+      const at = slotRange({ day: "M", period: Number(row.label), super: false }, times);
       th.appendChild(el("span", "tt-time", clock(at.start)));
       th.appendChild(el("span", "tt-time", clock(at.end)));
     }
@@ -384,13 +409,15 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const layer = el("div", "tt-blocks");
   layer.style.top = `${HEAD}px`;
   const colours = courseColours(plan);
-  for (const b of blocks) {
+  const side = lanes(blocks);
+  for (const [i, b] of blocks.entries()) {
     const course = plan.find((c) => c.id === b.id) as Course;
     const btn = el("button", `tt-block tt-c${colours.get(b.id)}`) as HTMLButtonElement;
     if (lastGrid.key === key && !lastGrid.ids.has(b.id)) btn.classList.add("tt-new");
     btn.type = "button";
     btn.dataset.block = b.id;
-    place(btn, b, shape);
+    place(btn, b, shape, side[i]);
+    if ((side[i]?.of ?? 1) > 1) btn.classList.add("tt-shared");
     // The name starts with the visible text (code, and "Super" when shown), as WCAG label-in-name asks.
     const shownText = b.super
       ? `${course.code} Super ${clock(b.start)} to ${clock(b.end)}`
@@ -432,7 +459,7 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const clash = ghost && !ghost.ok ? ghostBlocks[0] : undefined;
   $("tt-gridwrap").classList.toggle("tt-clashing", !!clash);
   if (clash && ghost) {
-    const codes = clashes(plan, ghost.course).map((c) => c.code);
+    const codes = clashes(plan, ghost.course, times).map((c) => c.code);
     const pop = el("div", "tt-pop", `Overlaps ${codes.join(", ")}`);
     pop.setAttribute("aria-hidden", "true"); // the toast announces it
     const col = shape.days.indexOf(clash.day);
@@ -472,11 +499,16 @@ function place(
   node: HTMLElement,
   b: { day: Day; start: number; end: number },
   shape: { days: Day[]; start: number },
+  { lane, of } = { lane: 0, of: 1 },
 ) {
   node.style.top = `${(b.start - shape.start) * px}px`;
   node.style.height = `${(b.end - b.start) * px}px`;
-  node.style.left = `${(shape.days.indexOf(b.day) / shape.days.length) * 100}%`;
-  node.style.width = `${100 / shape.days.length}%`;
+  // The first of several lanes is held by its right edge, so its minimum width grows away from the next.
+  const first = lane === 0 && of > 1;
+  const edge = ((shape.days.indexOf(b.day) + (first ? 1 : lane) / of) / shape.days.length) * 100;
+  if (first) node.style.right = `${100 - edge}%`;
+  else node.style.left = `${edge}%`;
+  node.style.width = `${100 / shape.days.length / of}%`;
 }
 
 function syncButtons() {
@@ -504,10 +536,10 @@ let clashTimer = 0;
 
 function addCourse(c: Course) {
   const plan = planCourses();
-  const result = canAdd(plan, c);
+  const result = canAdd(plan, c, times);
   if (!result.ok) {
     const shown = result.reason === "clash" && $("tt-plan").offsetParent !== null;
-    say(refusalMessage(c, result, plan), shown);
+    say(refusalMessage(c, result, plan, times), shown);
     if (shown) {
       renderPlan({ course: c, ok: false }); // show where it would have gone, briefly
       clearTimeout(clashTimer);
@@ -563,7 +595,7 @@ function openDetail(c: Course) {
     ["Times", formatSlots(c.slots, c.practice)],
     [
       "Hours",
-      blocksOf([c])
+      blocksOf([c], times)
         .map((b) => `${DAY_LABEL[b.day]} ${clock(b.start)} to ${clock(b.end)}`)
         .join(", "),
     ],
@@ -981,7 +1013,7 @@ function wireDrag() {
         kind = "add";
         course = courseById(item.dataset.id);
         if ($("tt-plan").offsetParent === null) return false; // the grid is not on screen (phone)
-        const verdict = course ? canAdd(planCourses(), course) : null;
+        const verdict = course ? canAdd(planCourses(), course, times) : null;
         // Only a time clash has a place on the grid to show; a duplicate or a full plan is told on drop.
         if (course && verdict && (verdict.ok || verdict.reason === "clash")) {
           renderPlan({ course, ok: verdict.ok });
@@ -1151,6 +1183,10 @@ function wire() {
     }
     const b = (e.target as HTMLElement).closest<HTMLElement>("[data-block]");
     const c = courseById(b?.dataset.block);
+    if (c) openDetail(c);
+  });
+  $("tt-notice").addEventListener("click", (e) => {
+    const c = courseById((e.target as HTMLElement).closest<HTMLElement>("button")?.dataset.course);
     if (c) openDetail(c);
   });
   const dlg = $<HTMLDialogElement>("tt-detail");
