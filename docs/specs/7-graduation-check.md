@@ -56,7 +56,7 @@ Nothing here blocks the build.
 
 ## Data model
 
-One migration, `migrations/0008_grad_rules.sql`. It only adds a table. If another migration has taken a number first (the hardening plan adds some), use the next free one.
+One migration, `migrations/0010_grad_rules.sql`. It only adds a table. 0009 belongs to #224; the two do not depend on each other.
 
 ```sql
 CREATE TABLE grad_rules (
@@ -64,7 +64,7 @@ CREATE TABLE grad_rules (
   body       TEXT NOT NULL CHECK (json_valid(body) AND length(body) <= 65536),
   source_url TEXT NOT NULL CHECK (source_url LIKE 'https://%' AND length(source_url) <= 300),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
+) STRICT, WITHOUT ROWID; -- otherwise a missing year is saved as the next free number
 
 INSERT INTO grad_rules (entry_year, body, source_url) VALUES (2025, '{
 "total":130,
@@ -279,7 +279,7 @@ Order: 1 and 3 (#235), 2 (#127), then 4, 5, 6, 7. Item 6 also needs Milestone 5 
 
 ### 5. Rules table (SENSITIVE: migration)
 
-- Files: `migrations/0008_grad_rules.sql`, `src/db/grad-rules.ts`, `tests/grad-db.test.ts`.
+- Files: `migrations/0010_grad_rules.sql`, `src/db/grad-rules.ts`, `tests/grad-db.test.ts`.
 - Depends on: 4.
 - Done when: the migration applies to an empty and a current database; both seeded rows pass `parseRules`; constraints refuse bad year, bad JSON and a non-https source.
 - Tests first: seed, upsert, delete, each constraint.
