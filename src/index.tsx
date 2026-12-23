@@ -11,6 +11,7 @@ import { account, home } from "./routes/home";
 import { plans } from "./routes/plans";
 import { privacy } from "./routes/privacy";
 import { professor } from "./routes/professor";
+import { ratings } from "./routes/ratings";
 import { records } from "./routes/records";
 import { timetable } from "./routes/timetable";
 import { Layout } from "./views/layout";
@@ -47,7 +48,14 @@ app.use(
   }),
 );
 // Personal pages and answers are never cached.
-for (const path of ["/account/*", "/admin/*", "/api/*", "/professor/*", "/records/*"]) {
+for (const path of [
+  "/account/*",
+  "/admin/*",
+  "/api/*",
+  "/professor/*",
+  "/ratings/*",
+  "/records/*",
+]) {
   app.use(path, async (c, next) => {
     await next();
     c.header("Cache-Control", "private, no-store");
@@ -62,6 +70,7 @@ app.route("/dev", dev);
 app.route("/api/plans", plans);
 app.route("/privacy", privacy);
 app.route("/professor", professor);
+app.route("/ratings", ratings);
 app.route("/records", records);
 app.route("/timetable", timetable);
 app.route("/account", account);
