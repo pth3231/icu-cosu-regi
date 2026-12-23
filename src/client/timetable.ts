@@ -1,3 +1,4 @@
+import { calendarFile, TERM_DATES } from "../timetable/calendar";
 import { type Catalog, type Course, validateCatalog } from "../timetable/catalog";
 import { searchCourses } from "../timetable/filter";
 import { blocksOf, clock, gridShape, lanes, periodRows, refusalMessage } from "../timetable/grid";
@@ -30,6 +31,7 @@ import {
   termLabel,
 } from "../timetable/terms";
 import { makeDraggable } from "./drag";
+import { downloadFile } from "./export";
 import * as plans from "./plans";
 
 const PAGE = 40;
@@ -308,6 +310,7 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const fit = room > 0 ? (room - HEAD - 12) / (shape.end - shape.start) : 0.75;
   px = Math.max(PX_MIN, Math.min(PX_MAX, fit));
   const n = plan.length;
+  $<HTMLButtonElement>("tt-open-calendar").disabled = n === 0;
   const summary = $("tt-summary");
   if (n) {
     const credits = el("span", "tt-credits");
@@ -1139,6 +1142,58 @@ function wireDraft() {
     say("Plan deleted.");
   });
   $("tt-save-now").addEventListener("click", () => void plans.flush());
+  $("tt-open-calendar").addEventListener("click", openCalendar);
+  $("tt-cal-download").addEventListener("click", () =>
+    downloadFile(`icu-${state.term}-plan${slotNo()}.ics`, calendarText, "text/calendar"),
+  );
+  $("tt-cal-close").addEventListener("click", closeCalendar);
+  const cal = $<HTMLDialogElement>("tt-calendar");
+  cal.addEventListener("click", (e) => {
+    if (e.target === cal) closeCalendar(); // a tap on the backdrop
+  });
+  cal.addEventListener("cancel", (e) => {
+    e.preventDefault(); // Esc fades out too
+    closeCalendar();
+  });
+}
+
+// The Calendar dialog: the plan as a calendar file. The file is built when the dialog opens.
+let calendarText = "";
+
+function openCalendar() {
+  const dates = TERM_DATES[state.term];
+  const saved = readTimes(root.dataset.times);
+  const plan = planCourses();
+  const made = saved && calendarFile(plan, state.term, saved, new Date());
+  const ready = !!made && made.left.length < plan.length; // else the file would hold no class
+  calendarText = ready ? made.text : "";
+  $("tt-cal-dates").hidden = !ready;
+  if (dates)
+    $("tt-cal-dates").textContent =
+      `${termLabel(state.term)} classes: ${dates.first} to ${dates.last}`;
+  const left = $("tt-cal-left");
+  left.replaceChildren(
+    ...(made?.left ?? []).map(({ course, why }) =>
+      el(
+        "li",
+        "",
+        `${course.code} ${course.title}: not in the file, ${why === "recess" ? "meets in a recess" : "no class time"}`,
+      ),
+    ),
+  );
+  left.hidden = !made?.left.length;
+  $("tt-cal-help").hidden = !ready;
+  $("tt-cal-download").hidden = !ready;
+  const blocked = $("tt-cal-blocked");
+  blocked.hidden = ready;
+  if (!saved) blocked.textContent = "Period times could not be loaded. Reload to export.";
+  else if (!made) blocked.textContent = `${termLabel(state.term)} has no class dates yet.`;
+  else blocked.textContent = "No course in this plan has a weekly class to export.";
+  $<HTMLDialogElement>("tt-calendar").showModal();
+}
+
+function closeCalendar() {
+  closeDialog($<HTMLDialogElement>("tt-calendar"), () => $("tt-open-calendar").focus());
 }
 
 function wire() {

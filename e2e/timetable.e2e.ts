@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import type { Course } from "../src/timetable/catalog";
 import { searchCourses } from "../src/timetable/filter";
@@ -1853,18 +1854,19 @@ test.describe("timetable page: visual polish (#122)", () => {
     expect(bar.shadow).toBe("none");
     if (info.project.name !== "laptop") return;
     const grid = (await page.locator("#tt-gridwrap").boundingBox()) as { x: number; width: number };
-    const sum = (await page.locator("#tt-summary").boundingBox()) as { x: number };
-    // The right-most visible item in the bar (the save state, or the Save now button) ends at the grid's edge.
-    const right = await page.locator(".tt-bar").evaluate((bar) =>
-      Math.max(
-        ...[...bar.children]
-          .map((c) => c.getBoundingClientRect())
-          .filter((r) => r.width > 0)
-          .map((r) => r.right),
-      ),
+    // The visible items (summary first) stand side by side, and the last one ends at the grid's edge.
+    const items = await page.locator(".tt-bar").evaluate((bar) =>
+      [...bar.children]
+        .filter((c) => c.getBoundingClientRect().width > 0)
+        .map((c) => {
+          const r = c.getBoundingClientRect();
+          return { id: c.id, left: r.left, right: r.right };
+        }),
     );
-    expect(sum.x).toBeGreaterThan(grid.x + grid.width * 0.5);
-    expect(grid.x + grid.width - right).toBeLessThanOrEqual(16);
+    expect(items[0]?.id).toBe("tt-summary");
+    const gaps = items.slice(1).map((item, i) => item.left - (items[i]?.right ?? 0));
+    expect(gaps.every((gap) => gap >= 0 && gap <= 16)).toBe(true);
+    expect(grid.x + grid.width - (items.at(-1)?.right ?? 0)).toBeLessThanOrEqual(16);
   });
 
   test("course cards have roomy vertical padding", async ({ page }) => {
@@ -2295,6 +2297,17 @@ test("a plan added while signed in keeps the focus after it is saved", async ({ 
   await expect(page.locator('#tt-plans button[aria-pressed="true"]')).toBeFocused();
 });
 
+// The database is shared with tests running at the same time, so the page is given its times here.
+// Null stands for times the server could not read.
+async function useTimes(page: Page, times: Times | null) {
+  await page.route("**/timetable", async (route) => {
+    const res = await route.fetch();
+    const json = times ? JSON.stringify(times).replaceAll('"', "&quot;") : "";
+    const body = (await res.text()).replace(/data-times="[^"]*"/, `data-times="${json}"`);
+    await route.fulfill({ response: res, body });
+  });
+}
+
 test("the grid keeps the focused course or cell when it redraws (#194)", async ({ page }, info) => {
   await openPlanPage(page);
   const { a } = await pickPair(page);
@@ -2315,15 +2328,6 @@ test("the grid keeps the focused course or cell when it redraws (#194)", async (
 });
 
 test.describe("timetable page: saved period times (#138)", () => {
-  // The database is shared with tests running at the same time, so the page is given its times here.
-  async function useTimes(page: Page, times: Times) {
-    await page.route("**/timetable", async (route) => {
-      const res = await route.fetch();
-      const json = JSON.stringify(times).replaceAll('"', "&quot;");
-      const body = (await res.text()).replace(/data-times="[^"]*"/, `data-times="${json}"`);
-      await route.fulfill({ response: res, body });
-    });
-  }
   // Period 3 runs into super period 4.
   const late: Times = {
     ...OFFICIAL,
@@ -2498,5 +2502,126 @@ test.describe("timetable page: saved period times (#138)", () => {
     );
     await expect(status(page)).toBeInViewport({ ratio: 1 });
     expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+});
+
+test.describe("timetable page: calendar file (#139)", () => {
+  const calendar = (page: Page) => page.getByRole("button", { name: "Calendar", exact: true });
+  const dialog = (page: Page) => page.getByRole("dialog", { name: "Calendar file" });
+  const download = (page: Page) => dialog(page).getByRole("button", { name: "Download file" });
+
+  /** Opens 2026A with a Monday period 1 course and a course that is made to meet in a recess. */
+  async function openWithRecess(page: Page) {
+    let picked: Course[] = [];
+    await page.route("**/catalog/2026A.json", async (route) => {
+      const res = await route.fetch();
+      const catalog = (await res.json()) as { courses: Course[] };
+      const a = catalog.courses.find((c) => c.slots.includes("1/M") && !c.note) as Course;
+      const recess = catalog.courses.find((c) => canAdd([a], c, OFFICIAL).ok) as Course;
+      recess.note = "SUMMER RECESS";
+      picked = [a, recess];
+      await route.fulfill({ response: res, json: catalog });
+    });
+    await openPlanPage(page);
+    await page.getByRole("button", { name: "2026 Autumn" }).click();
+    await expect.poll(() => picked.length).toBe(2);
+    return { a: picked[0] as Course, recess: picked[1] as Course };
+  }
+
+  test("a plan downloads as a calendar file on the saved times", async ({ page }, info) => {
+    const problems: string[] = [];
+    page.on("console", (m) => problems.push(m.text()));
+    page.on("pageerror", (e) => problems.push(e.message));
+    await useTimes(page, { ...OFFICIAL, normal: { ...OFFICIAL.normal, 1: [540, 600] } });
+    const { a, recess } = await openWithRecess(page);
+    await showPlan(page, info);
+    await expect(calendar(page)).toBeDisabled(); // an empty plan
+    for (const c of [a, recess]) {
+      await showCourses(page, info);
+      await add(page, c);
+    }
+    await showPlan(page, info);
+    const calls: string[] = [];
+    page.on("request", (r) => {
+      if (!r.url().startsWith("blob:")) calls.push(r.url());
+    });
+    await calendar(page).click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(page.locator("#tt-cal-dates")).toContainText("2026 Autumn");
+    await expect(page.locator("#tt-cal-dates")).toContainText("2026-09-05");
+    await expect(page.locator("#tt-cal-dates")).toContainText("2026-11-10");
+    await expect(page.locator("#tt-cal-left li")).toHaveCount(1);
+    await expect(page.locator("#tt-cal-left li")).toContainText(recess.code);
+    await expect(page.locator("#tt-cal-left li")).toContainText(
+      "not in the file, meets in a recess",
+    );
+    await expect(page.locator("#tt-cal-blocked")).toBeHidden();
+
+    const [got] = await Promise.all([page.waitForEvent("download"), download(page).click()]);
+    expect(got.suggestedFilename()).toBe("icu-2026A-plan1.ics");
+    const lines = (await readFile(await got.path(), "utf8")).replaceAll("\r\n ", "").split("\r\n");
+    expect(lines[0]).toBe("BEGIN:VCALENDAR");
+    expect(lines.filter((l) => l === "BEGIN:VEVENT")).toHaveLength(a.slots.length);
+    // The first Monday of the term, from 9:00 as the admin set it, without the October break.
+    expect(lines).toContain("DTSTART;TZID=Asia/Tokyo:20260907T090000");
+    expect(lines).toContain("DTEND;TZID=Asia/Tokyo:20260907T100000");
+    expect(lines).toContain("RRULE:FREQ=WEEKLY;UNTIL=20261110T145959Z");
+    expect(lines).toContain("EXDATE;TZID=Asia/Tokyo:20261012T090000");
+    expect(lines).toContain(`UID:2026A-${a.id}-M-1@icu-cosu-regi`);
+    expect(lines.join("\n")).not.toContain(`2026A-${recess.id}-`);
+    expect(calls).toEqual([]);
+
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    await dialog(page).getByRole("button", { name: "Close" }).click();
+    await expect(dialog(page)).toBeHidden();
+    await expect(calendar(page)).toBeFocused();
+    expect(problems).toEqual([]);
+  });
+
+  test("no calendar file when every course is left out", async ({ page }, info) => {
+    const { recess } = await openWithRecess(page);
+    await add(page, recess);
+    await showPlan(page, info);
+    await calendar(page).click();
+    await expect(page.locator("#tt-cal-left li")).toContainText(recess.code);
+    await expect(page.locator("#tt-cal-blocked")).toHaveText(
+      "No course in this plan has a weekly class to export.",
+    );
+    await expect(page.locator("#tt-cal-help")).toBeHidden();
+    await expect(download(page)).toBeHidden();
+  });
+
+  test("no calendar file when the period times could not be loaded", async ({ page }, info) => {
+    await useTimes(page, null);
+    const { a } = await openWithRecess(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await calendar(page).click();
+    await expect(page.locator("#tt-cal-blocked")).toHaveText(
+      "Period times could not be loaded. Reload to export.",
+    );
+    await expect(download(page)).toBeHidden();
+  });
+
+  test("no calendar file for a term without class dates", async ({ page }, info) => {
+    // 2031 Spring gets the course list of 2026 Autumn. No official dates exist for it.
+    await page.route("**/catalog/index.json", async (route) => {
+      const res = await route.fetch();
+      const index = await res.json();
+      index.terms.push({ term: "2031S", season: "Spring", updated: "2026-12-21" });
+      await route.fulfill({ response: res, json: index });
+    });
+    await page.route("**/catalog/2031S.json", async (route) => {
+      const res = await page.request.get("/catalog/2026A.json");
+      await route.fulfill({ json: { ...(await res.json()), term: "2031S", season: "Spring" } });
+    });
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await page.getByRole("button", { name: "2031 Spring" }).click();
+    await add(page, a);
+    await showPlan(page, info);
+    await calendar(page).click();
+    await expect(page.locator("#tt-cal-blocked")).toContainText("2031 Spring");
+    await expect(download(page)).toBeHidden();
   });
 });
