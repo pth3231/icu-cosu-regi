@@ -31,7 +31,11 @@ export async function startSession(
   });
 }
 
-export const endSession = (c: Context<SessionEnv>) => deleteCookie(c, COOKIE, { path: "/" });
+export const endSession = (c: Context<SessionEnv>) => {
+  deleteCookie(c, COOKIE, { path: "/" });
+  // Back must not show the last user's pages. Never "storage": it holds guest plans and drafts.
+  c.header("Clear-Site-Data", '"cache"');
+};
 
 async function readSession(c: Context<SessionEnv>): Promise<Session | null> {
   const raw = await getSignedCookie(c, c.env.SESSION_SECRET, COOKIE);

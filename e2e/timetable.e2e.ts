@@ -1,11 +1,11 @@
 import { readFile } from "node:fs/promises";
-import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import type { Course } from "../src/timetable/catalog";
 import { searchCourses } from "../src/timetable/filter";
 import { blocksOf } from "../src/timetable/grid";
 import { canAdd, clashes, formatCredits, totalCredits } from "../src/timetable/plan";
 import { type Day, OFFICIAL, slotRange, type Times } from "../src/timetable/schedule";
 import { formatSlots } from "../src/timetable/terms";
+import { expect, type Page, type TestInfo, test } from "./test";
 
 const run = Math.random().toString(36).slice(2, 8);
 
