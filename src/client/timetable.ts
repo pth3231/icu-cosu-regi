@@ -11,6 +11,7 @@ import {
   totalCredits,
 } from "../timetable/plan";
 import { type Day, OFFICIAL, parseSlot, readTimes, slotRange } from "../timetable/schedule";
+import type { Change } from "../timetable/seen";
 import {
   addPlan,
   addTerm,
@@ -37,6 +38,7 @@ import {
   termAge,
   termLabel,
 } from "../timetable/terms";
+import * as seen from "./changes";
 import { makeDraggable } from "./drag";
 import { downloadFile } from "./export";
 import * as plans from "./plans";
@@ -153,9 +155,9 @@ const slotNo = () => {
 const draft = () => getPlan(plans.current(), state.term, slotNo());
 const planIds = () => draft().courseIds;
 
-const planCourses = (): Course[] => {
+const planCourses = (ids = planIds()): Course[] => {
   const catalog = state.catalogs.get(state.term);
-  return planIds().flatMap((id) => catalog?.courses.find((c) => c.id === id) ?? []);
+  return ids.flatMap((id) => catalog?.courses.find((c) => c.id === id) ?? []);
 };
 
 function paintButton(li: HTMLElement, c: Course) {
@@ -267,14 +269,15 @@ function courseColours(plan: Course[]) {
   );
 }
 
-/** Names the first pair of the plan that overlaps, which only a change of the period times can cause. */
+/** Names the first pair of the plan that overlaps, and says how many courses changed since they were last dismissed. */
 function renderNotice(plan: Course[]) {
   const [pair] = planClashes(plan, times);
+  const changed = seen.changes(state.term, state.catalogs.get(state.term)?.courses ?? []);
   const box = $("tt-notice");
-  const key = pair ? [state.term, ...pair.map((c) => c.id)].join("/") : "";
+  const key = JSON.stringify([state.term, pair?.map((c) => c.id), changed.map((c) => c.id)]);
   if ((box.dataset.key ?? "") === key) return; // unchanged: not announced again, and focus stays
   box.dataset.key = key;
-  if (!pair) return box.replaceChildren();
+  if (!pair && !changed.length) return box.replaceChildren();
   const open = (c: Course) => {
     const btn = el("button", "tt-notice-course", c.code) as HTMLButtonElement;
     btn.type = "button";
@@ -282,13 +285,25 @@ function renderNotice(plan: Course[]) {
     return btn;
   };
   const signedIn = root.dataset.signedIn === "true";
-  box.replaceChildren(
-    open(pair[0]),
-    " and ",
-    open(pair[1]),
-    el("span", "", " now overlap. Remove one."),
-    ...(signedIn ? [el("span", "", " Changes are not saved until then.")] : []),
-  );
+  const parts: (Node | string)[] = [];
+  if (pair)
+    parts.push(
+      open(pair[0]),
+      " and ",
+      open(pair[1]),
+      el("span", "", " now overlap. Remove one."),
+      ...(signedIn ? [el("span", "", " Changes are not saved until then.")] : []),
+    );
+  if (changed.length) {
+    const btn = el("button", "btn btn-quiet", "See changes") as HTMLButtonElement;
+    btn.type = "button";
+    btn.dataset.changes = "";
+    parts.push(
+      el("span", "", `${changed.length} ${changed.length === 1 ? "course" : "courses"} changed`),
+      btn,
+    );
+  }
+  box.replaceChildren(...parts);
 }
 
 /** The grid. While a card is dragged, `ghost` also shows where it would land, in green or red. */
@@ -791,11 +806,63 @@ function pruneUnknown(term: string) {
     removed += ids.length - keep.length;
     plans.change((s) => edit(s, term, n, { courseIds: keep }));
   }
-  if (removed) {
+  // Storage that works shows the courses in the change notice instead.
+  if (removed && !seen.works()) {
     say(
       `${removed} ${removed === 1 ? "course" : "courses"} in your plans ${removed === 1 ? "is" : "are"} no longer offered and ${removed === 1 ? "was" : "were"} removed.`,
     );
   }
+}
+
+/** Every course in any plan of the term: its changes are kept, whichever plan it is in. */
+function termPlanned(term: string): string[] {
+  const s = plans.current();
+  return slotsOf(s, term).flatMap((n) => getPlan(s, term, n).courseIds);
+}
+
+/** Takes the snapshot of the term's plans. Only with its course list loaded, so a failed load keeps the old one. */
+function trackChanges(term: string) {
+  const catalog = state.catalogs.get(term);
+  if (catalog) seen.track(term, termPlanned(term), catalog.courses);
+}
+
+const CHANGE_LABEL: Record<Change["fields"][number]["field"], string> = {
+  time: "Time",
+  room: "Room",
+  instructors: "Instructors",
+  credits: "Credits",
+};
+
+/** Codes that overlap the course inside a plan. Courses of different plans may overlap: they are options. */
+function overlapping(id: string): string[] {
+  const s = plans.current();
+  const codes = slotsOf(s, state.term)
+    .flatMap((n) => planClashes(planCourses(getPlan(s, state.term, n).courseIds), times))
+    .flatMap(([a, b]) => (a.id === id ? b.code : b.id === id ? a.code : []));
+  return [...new Set(codes)];
+}
+
+function changeItem(ch: Change): HTMLLIElement {
+  const li = el("li", "tt-change") as HTMLLIElement;
+  const lines = [el("p", "font-bold", ch.code ? `${ch.code} ${ch.title}` : `Course no. ${ch.id}`)];
+  if (ch.removed) lines.push(el("p", "", "No longer offered"));
+  for (const f of ch.fields) {
+    const show = (v: string) =>
+      f.field === "time" ? formatSlots(v ? v.split(",") : []) : v || "none";
+    const text = `${CHANGE_LABEL[f.field]}: Was ${show(f.before)}. Now ${show(f.after)}.`;
+    lines.push(el("p", "", text));
+  }
+  const overlap = overlapping(ch.id);
+  if (overlap.length) lines.push(el("p", "", `Now overlaps ${overlap.join(", ")}`));
+  li.replaceChildren(...lines);
+  return li;
+}
+
+// The Course changes dialog: what changed in the open term's plans since the notice was dismissed.
+function openChanges() {
+  const catalog = state.catalogs.get(state.term)?.courses ?? [];
+  $("tt-changes-list").replaceChildren(...seen.changes(state.term, catalog).map(changeItem));
+  $<HTMLDialogElement>("tt-changes").showModal();
 }
 
 function renderTerms() {
@@ -876,6 +943,7 @@ async function pickTerm(term: string) {
     if (pick !== picks) return; // a later click won
     listed = term;
     $("tt-error").hidden = true;
+    trackChanges(term); // before pruneUnknown: a course it removes is still reported
     pruneUnknown(term);
     refreshAll();
   } catch {
@@ -1330,8 +1398,30 @@ function wire() {
     if (c) openDetail(c);
   });
   $("tt-notice").addEventListener("click", (e) => {
-    const c = courseById((e.target as HTMLElement).closest<HTMLElement>("button")?.dataset.course);
+    const btn = (e.target as HTMLElement).closest<HTMLElement>("button");
+    if (btn?.dataset.changes !== undefined) return openChanges();
+    const c = courseById(btn?.dataset.course);
     if (c) openDetail(c);
+  });
+  const changesDlg = $<HTMLDialogElement>("tt-changes");
+  const closeChanges = () =>
+    closeDialog(changesDlg, () => {
+      const btn = $("tt-notice").querySelector<HTMLElement>("[data-changes]");
+      if (btn) btn.focus();
+      else focusChip(); // dismissed: the button is gone
+    });
+  $("tt-changes-close").addEventListener("click", closeChanges);
+  $("tt-changes-dismiss").addEventListener("click", () => {
+    seen.dismissChanges(state.term, state.catalogs.get(state.term)?.courses ?? []);
+    closeChanges();
+    renderNotice(planCourses());
+  });
+  changesDlg.addEventListener("click", (e) => {
+    if (e.target === changesDlg) closeChanges(); // a tap on the backdrop
+  });
+  changesDlg.addEventListener("cancel", (e) => {
+    e.preventDefault(); // Esc fades out too
+    closeChanges();
   });
   const dlg = $<HTMLDialogElement>("tt-detail");
   $("tt-detail-close").addEventListener("click", () => closeDialog(dlg));
@@ -1401,10 +1491,12 @@ function wire() {
 
 async function start() {
   wire();
+  seen.open(root.dataset.signedIn === "true" ? root.dataset.user : undefined);
   plans.init({
     signedIn: root.dataset.signedIn === "true",
     onChange: () => {
       refreshTerms();
+      trackChanges(state.term); // a course added now is known on the next visit
       renderPlanBar();
     },
     onData: () => {
@@ -1412,8 +1504,11 @@ async function start() {
       const gone = state.term && state.catalogTerms.length && !state.terms.includes(state.term);
       // Removed or hidden elsewhere: move on rather than keep adding to it.
       if (gone) void pickTerm(state.terms.at(-1) as string);
-      else if (state.catalogs.has(state.term) || !state.catalogTerms.includes(state.term))
+      else if (state.catalogs.has(state.term) || !state.catalogTerms.includes(state.term)) {
+        trackChanges(state.term);
+        pruneUnknown(state.term);
         refreshAll();
+      }
     },
     ask,
     onObsolete: (terms) =>

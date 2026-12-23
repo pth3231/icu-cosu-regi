@@ -2923,3 +2923,408 @@ test.describe("timetable page: registration sheet (#170)", () => {
     await expect(total(page)).toHaveText("Credits not known");
   });
 });
+
+test.describe("timetable page: changed courses (#169)", () => {
+  const notice = (page: Page) => page.locator("#tt-notice");
+  const see = (page: Page) => notice(page).getByRole("button", { name: "See changes" });
+  const dialog = (page: Page) => page.getByRole("dialog", { name: "Course changes" });
+  const items = (page: Page) => page.locator("#tt-changes-list > li");
+  const press = (page: Page, name: "Dismiss" | "Close") =>
+    dialog(page).getByRole("button", { name, exact: true }).click();
+  const seenKeys = (page: Page) =>
+    page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("icu:seen:")));
+
+  /** The page gets this 2026A list from now on, as after a weekly update. */
+  const serve = (page: Page, all: Course[], changed: Record<string, Partial<Course> | null>) =>
+    page.route("**/catalog/2026A.json", async (route) => {
+      const json = await (await route.fetch()).json();
+      const courses = all.flatMap((c) => {
+        const over = changed[c.id];
+        return over === null ? [] : [{ ...c, ...over }];
+      });
+      await route.fulfill({ json: { ...json, courses } });
+    });
+
+  /** The 2026A list, and three of its courses that fit in one plan. */
+  async function pickThree(page: Page) {
+    const { courses: all } = (await (await page.request.get("/catalog/2026A.json")).json()) as {
+      courses: Course[];
+    };
+    const three: Course[] = [];
+    for (const c of all)
+      if (three.length < 3 && c.slots.length && c.room && !c.practice)
+        if (canAdd(three, c, OFFICIAL).ok) three.push(c);
+    expect(three).toHaveLength(3);
+    const [a, b, c] = three as [Course, Course, Course];
+    return { all, a, b, c };
+  }
+
+  test("a guest is told what changed, until the notice is dismissed", async ({ page }, info) => {
+    const problems: string[] = [];
+    page.on("console", (m) => problems.push(m.text()));
+    page.on("pageerror", (e) => problems.push(e.message));
+    const calls: string[] = [];
+    page.on("request", (r) => calls.push(new URL(r.url()).pathname));
+    if (isPhone(info)) await page.setViewportSize({ width: 360, height: 640 });
+    const { all, a, b, c } = await pickThree(page);
+    // The plan is stored once. 00000 left the list before this browser ever saw it.
+    await page.addInitScript(
+      (courseIds) => {
+        if (localStorage.getItem("icu:timetable:v1")) return;
+        localStorage.setItem(
+          "icu:timetable:v1",
+          JSON.stringify({
+            v: 1,
+            active: { term: "2026A", slot: 1 },
+            plans: { "2026A/1": { name: "", courseIds, savedAt: null, dirty: true } },
+          }),
+        );
+      },
+      [a.id, b.id, c.id, "00000"],
+    );
+
+    await openPlanPage(page);
+    await expect(notice(page)).toContainText("1 course changed");
+    await expect(page.locator("#tt-toast")).toBeHidden();
+    await see(page).click();
+    await expect(items(page)).toHaveCount(1);
+    await expect(items(page)).toContainText("Course no. 00000");
+    await expect(items(page)).toContainText("No longer offered");
+    await press(page, "Dismiss");
+    await expect(dialog(page)).toBeHidden();
+    await expect(notice(page)).toBeEmpty();
+    expect(await seenKeys(page)).toEqual(["icu:seen:v1"]);
+
+    // The first course moves onto the second and changes room; the third is no longer offered.
+    const moved = { slots: b.slots, room: "Z-901" };
+    await serve(page, all, { [a.id]: moved, [c.id]: null });
+    await openPlanPage(page);
+    const clash = `${a.code} and ${b.code} now overlap. Remove one.`;
+    await expect(notice(page)).toContainText(clash);
+    await expect(notice(page)).toContainText("2 courses changed");
+    await expect(page.locator("#tt-toast")).toBeHidden();
+    const fit = await notice(page).evaluate((e) => ({
+      small: [...e.querySelectorAll("button")].filter((x) => {
+        const r = x.getBoundingClientRect();
+        return r.height < 43.5 || r.width < 43.5;
+      }).length,
+      inside: e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= innerWidth,
+      above:
+        e.getBoundingClientRect().bottom <=
+        (document.querySelector(".tt-layout") as HTMLElement).getBoundingClientRect().top,
+    }));
+    expect(fit).toEqual({ small: 0, inside: true, above: true });
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+    await see(page).click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(items(page)).toHaveCount(2);
+    const first = items(page).filter({ hasText: a.code });
+    for (const text of [
+      a.title,
+      `Was ${formatSlots(a.slots)}`,
+      `Now ${formatSlots(b.slots)}`,
+      `Was ${a.room}`,
+      "Now Z-901",
+      `Now overlaps ${b.code}`,
+    ])
+      await expect(first).toContainText(text);
+    const third = items(page).filter({ hasText: c.code });
+    await expect(third).toContainText(c.title);
+    await expect(third).toContainText("No longer offered");
+
+    // Close keeps the notice, also over a reload. Dismiss clears it, and the clash stays named.
+    await press(page, "Close");
+    await expect(dialog(page)).toBeHidden();
+    await expect(see(page)).toBeFocused();
+    await openPlanPage(page);
+    await expect(notice(page)).toContainText("2 courses changed");
+    await see(page).click();
+    await press(page, "Dismiss");
+    await expect(notice(page)).toHaveText(clash);
+    await openPlanPage(page);
+    await expect(notice(page)).toHaveText(clash);
+
+    // Only a further change brings it back, with the values that were dismissed as the old ones.
+    await serve(page, all, { [a.id]: { ...moved, room: "Z-902" }, [c.id]: null });
+    await openPlanPage(page);
+    await expect(notice(page)).toContainText("1 course changed");
+    await see(page).click();
+    await expect(items(page)).toHaveCount(1);
+    await expect(items(page)).toContainText("Was Z-901");
+    await expect(items(page)).toContainText("Now Z-902");
+    await expect(items(page)).not.toContainText(`Was ${formatSlots(a.slots)}`);
+    expect(calls.filter((p) => p.startsWith("/api/"))).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+
+  test("signed in: a change is told once and stays dismissed", async ({ page }, info) => {
+    /** Opens the page and waits for the account's plans. */
+    const visit = async () => {
+      const pulled = page.waitForResponse("**/api/plans");
+      await openPlanPage(page);
+      await pulled;
+      await showPlan(page, info);
+      await expect(status(page)).toHaveText("Saved");
+    };
+    await signIn(page, "student");
+    await openPlanPage(page);
+    await page.getByRole("button", { name: "2026 Autumn" }).click();
+    const { all, a, c } = await pickThree(page);
+    for (const x of [a, c]) {
+      await showCourses(page, info);
+      await add(page, x);
+    }
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Saved");
+    await visit(); // with the plan in the account, before anything changes
+    await expect(notice(page)).toBeEmpty();
+    const keys = await seenKeys(page);
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).toMatch(/^icu:seen:v1:u.+/);
+
+    // The account still lists the course that is gone when the page opens.
+    await serve(page, all, { [a.id]: { room: "Z-901" }, [c.id]: null });
+    await openPlanPage(page);
+    await expect(notice(page)).toContainText("2 courses changed");
+    await see(page).click();
+    await expect(items(page).filter({ hasText: a.code })).toContainText("Now Z-901");
+    await expect(items(page).filter({ hasText: c.code })).toContainText("No longer offered");
+    await press(page, "Dismiss");
+    await expect(notice(page)).toBeEmpty();
+    await visit();
+    await expect(notice(page)).toBeEmpty();
+  });
+
+  /** Stores guest plans once, by slot, unless this browser already has some. */
+  const seed = (page: Page, slots: Record<string, string[]>) =>
+    page.addInitScript((slots) => {
+      if (localStorage.getItem("icu:timetable:v1")) return;
+      const plans = Object.fromEntries(
+        Object.entries(slots).map(([n, courseIds]) => [
+          `2026A/${n}`,
+          { name: "", courseIds, savedAt: null, dirty: true },
+        ]),
+      );
+      const store = { v: 1, active: { term: "2026A", slot: 1 }, plans };
+      localStorage.setItem("icu:timetable:v1", JSON.stringify(store));
+    }, slots);
+  const stored = (page: Page) => page.evaluate(() => localStorage.getItem("icu:seen:v1"));
+
+  test("a course added in one visit is told on the next, and one taken out is not", async ({
+    page,
+  }, info) => {
+    const { all, a, b } = await pickThree(page);
+    await seed(page, { 1: [a.id] });
+    await openPlanPage(page);
+    await showCourses(page, info);
+    await add(page, b);
+    await serve(page, all, { [a.id]: { room: "Z-901" }, [b.id]: { room: "Z-902" } });
+    await openPlanPage(page);
+    await expect(notice(page)).toContainText("2 courses changed");
+    await showCourses(page, info);
+    await page.getByLabel("Search courses").fill(b.code);
+    await page
+      .locator(`li[data-id="${b.id}"]`)
+      .getByRole("button", { name: `Remove ${b.code}` })
+      .click();
+    await expect(notice(page)).toContainText("1 course changed");
+    await see(page).click();
+    await expect(items(page)).toHaveCount(1);
+    await expect(items(page)).toContainText(a.code);
+  });
+
+  test("an overlap is only named between courses of one plan", async ({ page }) => {
+    const { all, a, b, c } = await pickThree(page);
+    // Plan 2 holds the first course as another option. It moves onto a course of plan 1 only.
+    await seed(page, { 1: [b.id], 2: [a.id, c.id] });
+    await openPlanPage(page);
+    await serve(page, all, { [a.id]: { slots: b.slots } });
+    await openPlanPage(page);
+    await see(page).click();
+    await expect(items(page)).toContainText(a.code);
+    await expect(items(page)).not.toContainText("Now overlaps");
+    // It moves onto a course of plan 2, which is not the open plan.
+    await serve(page, all, { [a.id]: { slots: c.slots } });
+    await openPlanPage(page);
+    await see(page).click();
+    await expect(items(page)).toContainText(`Now overlaps ${c.code}`);
+  });
+
+  test("a change is announced once, and Dismiss keeps the focus on the page", async ({ page }) => {
+    const { all, a, b } = await pickThree(page);
+    await seed(page, { 1: [a.id, b.id] });
+    await openPlanPage(page);
+    await serve(page, all, { [a.id]: { slots: b.slots }, [b.id]: { room: "Z-901" } });
+    await page.addInitScript(() => {
+      const told: string[] = [];
+      Object.assign(window, { told });
+      document.addEventListener("DOMContentLoaded", () => {
+        const box = document.getElementById("tt-notice") as HTMLElement;
+        new MutationObserver((all) => {
+          if (all.some((m) => m.addedNodes.length)) told.push(box.textContent ?? "");
+        }).observe(box, { childList: true, subtree: true });
+      });
+    });
+    const told = () => page.evaluate(() => (window as unknown as { told: string[] }).told);
+    await openPlanPage(page);
+    await expect(notice(page)).toContainText("2 courses changed");
+    expect(await told()).toHaveLength(1);
+    await see(page).click();
+    await press(page, "Dismiss");
+    await expect(dialog(page)).toBeHidden();
+    await expect(page.locator("#tt-terms button[aria-pressed=true]")).toBeFocused();
+  });
+
+  test("a removed course that only the account lists is told once its copy arrives", async ({
+    page,
+    browser,
+  }, info) => {
+    const { all, a, b } = await pickThree(page);
+    const mail = await signIn(page, "student");
+    await openPlanPage(page);
+    // Another device saves a plan; this one has never seen it.
+    const context = await browser.newContext({ baseURL: new URL(page.url()).origin });
+    const other = await context.newPage();
+    await signIn(other, "student", mail);
+    const put = await other.request.put("/api/plans/2026A/1", {
+      headers: { origin: new URL(page.url()).origin },
+      data: { name: "", courseIds: [a.id, b.id], position: 0, base: null },
+    });
+    expect(put.status()).toBe(200);
+    await context.close();
+    await serve(page, all, { [a.id]: null });
+    let arrive = () => {};
+    const held = new Promise<void>((done) => {
+      arrive = done;
+    });
+    await page.route("**/api/plans", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await openPlanPage(page);
+    await page.getByRole("button", { name: "2026 Autumn" }).click();
+    await expect(notice(page)).toBeEmpty();
+    arrive();
+    await expect(notice(page)).toContainText("1 course changed");
+    await expect(page.locator("#tt-toast")).toBeHidden();
+    await see(page).click();
+    await expect(items(page)).toContainText(`Course no. ${a.id}`);
+    await press(page, "Dismiss");
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Saved");
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await expect(status(page)).toHaveText("Saved");
+    await expect(notice(page)).toBeEmpty();
+    expect((await saved(page)).find((p) => p.term === "2026A")?.courseIds).toEqual([b.id]);
+  });
+
+  test("a long list of changes opens at its top", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    const { all } = await pickThree(page);
+    const ids = all.slice(0, 10).map((c) => c.id);
+    await seed(page, { 1: ids });
+    await openPlanPage(page);
+    await serve(page, all, Object.fromEntries(ids.map((id) => [id, { room: "Z-901" }])));
+    await openPlanPage(page);
+    await see(page).click();
+    await expect(items(page)).toHaveCount(10);
+    await expect(page.locator("#tt-changes-title")).toBeInViewport({ ratio: 1 });
+    await expect(items(page).first()).toBeInViewport({ ratio: 1 });
+  });
+
+  test("a notice dismissed in one tab does not come back through another", async ({
+    page,
+    context,
+  }, info) => {
+    const { all, a, b } = await pickThree(page);
+    await seed(page, { 1: [a.id] });
+    await openPlanPage(page);
+    const other = await context.newPage();
+    for (const p of [page, other]) {
+      await serve(p, all, { [a.id]: { room: "Z-901" } });
+      await openPlanPage(p);
+      await expect(notice(p)).toContainText("1 course changed");
+    }
+    await see(page).click();
+    await press(page, "Dismiss");
+    await expect(dialog(page)).toBeHidden();
+    // The other tab still holds the old snapshot when this change reaches it.
+    await showCourses(page, info);
+    await add(page, b);
+    await expect(other.locator(`[data-block="${b.id}"]`).first()).toBeAttached();
+    await openPlanPage(page);
+    await expect(notice(page)).toBeEmpty();
+    await expect(notice(other)).toBeEmpty();
+  });
+
+  test("blocked storage: no change notice, and a message for a removed course", async ({
+    page,
+  }) => {
+    const problems: string[] = [];
+    page.on("console", (m) => problems.push(m.text()));
+    page.on("pageerror", (e) => problems.push(e.message));
+    const { all, a, b } = await pickThree(page);
+    await seed(page, { 1: [a.id, b.id] });
+    await openPlanPage(page);
+    await serve(page, all, { [a.id]: { room: "Z-901" }, [b.id]: null });
+    await page.addInitScript(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException("full", "QuotaExceededError");
+      };
+    });
+    await openPlanPage(page);
+    await expect(page.locator("#tt-toast")).toHaveText(
+      "1 course in your plans is no longer offered and was removed.",
+    );
+    await expect(notice(page)).toBeEmpty();
+    expect(problems).toEqual([]);
+  });
+
+  test("a broken copy is silent, and a failed course list leaves the copy alone", async ({
+    page,
+  }) => {
+    const { all, a } = await pickThree(page);
+    await seed(page, { 1: [a.id] });
+    await openPlanPage(page);
+    const before = await stored(page);
+    expect(before).toContain(a.id);
+    await page.route("**/catalog/2026A.json", (r) => r.fulfill({ status: 503 }));
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-error")).toBeVisible();
+    expect(await stored(page)).toBe(before);
+    await expect(notice(page)).toBeEmpty();
+    await serve(page, all, { [a.id]: { room: "Z-901" } });
+    await openPlanPage(page);
+    await expect(notice(page)).toContainText("1 course changed");
+    await page.evaluate(() => localStorage.setItem("icu:seen:v1", '{"v":1,"courses":{"x":1}}'));
+    await openPlanPage(page);
+    await expect(notice(page)).toBeEmpty();
+    expect(await stored(page)).toContain("Z-901");
+  });
+
+  test("two accounts on one browser keep their own notices", async ({ page }, info) => {
+    const { all, a } = await pickThree(page);
+    const mails: string[] = [];
+    for (const _ of [1, 2]) {
+      mails.push(await signIn(page, "student"));
+      await openPlanPage(page);
+      await page.getByRole("button", { name: "2026 Autumn" }).click();
+      await showCourses(page, info);
+      await add(page, a);
+      await showPlan(page, info);
+      await expect(status(page)).toHaveText("Saved");
+    }
+    await serve(page, all, { [a.id]: { room: "Z-901" } });
+    for (const mail of mails) {
+      await signIn(page, "student", mail);
+      await openPlanPage(page);
+      await expect(notice(page)).toContainText("1 course changed");
+      await see(page).click();
+      await press(page, "Dismiss");
+      await expect(notice(page)).toBeEmpty();
+    }
+    expect(await seenKeys(page)).toHaveLength(2);
+  });
+});
