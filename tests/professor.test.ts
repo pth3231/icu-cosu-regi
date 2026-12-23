@@ -64,6 +64,20 @@ describe("professor role request", () => {
     expect((await call("/professor/request", formInit(""))).status).toBe(401);
   });
 
+  it("keeps the typed note when the session ended on another device", async () => {
+    const cookie = await signInAs("ann@icu.ac.jp", "student");
+    await call("/auth/logout", formInit(await signInAs("ann@icu.ac.jp", "student")));
+    const res = await ask(cookie, { note: "Faculty <page>" });
+    expect(res.status).toBe(401);
+    const html = await res.text();
+    expect(html).toContain("Faculty &lt;page&gt;</textarea>");
+    expect(html).toMatch(/name="user" value="\d+"/);
+    expect(html).toMatch(/<a href="\/auth\/login" target="_blank"/);
+    expect(await requests()).toEqual([]);
+    const long = await call("/professor/request", formInit("", { note: "x".repeat(9000) }));
+    expect(long.status).toBe(413);
+  });
+
   it("lets a student ask, with an optional note, and shows the status", async () => {
     const cookie = await signInAs("ann@icu.ac.jp", "student");
     const res = await ask(cookie, { note: "  Faculty page: x  " });

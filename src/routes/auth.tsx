@@ -17,11 +17,17 @@ const b64url = (bytes: Uint8Array) =>
     .replace(/=+$/, "");
 const random = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
 
-const notice = (title: string, message: string) => (
+const TIMETABLE = "/timetable"; // its script sends the plans that wait in this browser
+type Next = "/" | typeof TIMETABLE;
+
+const notice = (title: string, message: string, next: Next = "/") => (
   <Layout title={title}>
     <h1 class="text-2xl font-bold tracking-tight">{title}</h1>
     <p class="mt-2 max-w-prose text-ink-soft">{message}</p>
-    <a class="btn btn-primary mt-5" href="/auth/login">
+    <a
+      class="btn btn-primary mt-5"
+      href={next === "/" ? "/auth/login" : "/auth/login?from=timetable"}
+    >
       Try again
     </a>
   </Layout>
@@ -36,11 +42,12 @@ auth.get("/login", async (c) => {
   const challenge = b64url(
     new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))),
   );
+  const next: Next = c.req.query("from") === "timetable" ? TIMETABLE : "/";
   // State, nonce and the PKCE verifier stay in a short-lived signed cookie, never in the URL.
   await setSignedCookie(
     c,
     OAUTH_COOKIE,
-    JSON.stringify({ state, nonce, verifier }),
+    JSON.stringify({ state, nonce, verifier, next }),
     cookieSecret(c.env, "oauth"),
     { httpOnly: true, secure: true, sameSite: "Lax", path: "/auth", maxAge: 600 },
   );
@@ -64,15 +71,17 @@ auth.get("/login", async (c) => {
 auth.get("/callback", async (c) => {
   const raw = await getSignedCookie(c, cookieSecret(c.env, "oauth"), OAUTH_COOKIE);
   deleteCookie(c, OAUTH_COOKIE, { path: "/auth" });
-  let saved: { state: string; nonce: string; verifier: string } | null = null;
+  let saved: { state: string; nonce: string; verifier: string; next: Next } | null = null;
   try {
     saved = raw ? JSON.parse(raw) : null;
   } catch {
     saved = null;
   }
   const code = c.req.query("code");
+  const refuse = (title: string, message: string, status: 400 | 403 | 502) =>
+    c.html(notice(title, message, saved?.next), status);
   if (!saved || c.req.query("state") !== saved.state || c.req.query("error") || !code) {
-    return c.html(notice("Sign-in failed", "The sign-in was cancelled or expired."), 400);
+    return refuse("Sign-in failed", "The sign-in was cancelled or expired.", 400);
   }
 
   const tokenRes = await fetch(GOOGLE_TOKEN, {
@@ -92,7 +101,7 @@ auth.get("/callback", async (c) => {
     : null;
   const claims = body?.id_token ? decodeIdTokenPayload(body.id_token) : null;
   if (!claims) {
-    return c.html(notice("Sign-in failed", "Google could not complete the sign-in."), 502);
+    return refuse("Sign-in failed", "Google could not complete the sign-in.", 502);
   }
 
   const checked = validateClaims(claims, {
@@ -103,7 +112,7 @@ auth.get("/callback", async (c) => {
   });
   if (!checked.ok) {
     console.log("sign-in rejected", checked.reason);
-    return c.html(notice("Sign-in refused", "Only ICU Google accounts can sign in."), 403);
+    return refuse("Sign-in refused", "Only ICU Google accounts can sign in.", 403);
   }
 
   const found = await findOrCreateUser(c.env.DB, {
@@ -111,14 +120,15 @@ auth.get("/callback", async (c) => {
     googleSub: checked.googleSub,
   });
   if ("error" in found) {
-    return c.html(
-      notice("Sign-in refused", "This email is already linked to another Google account."),
+    return refuse(
+      "Sign-in refused",
+      "This email is already linked to another Google account.",
       403,
     );
   }
   const user = await promoteIfAdmin(c.env.DB, found.user, c.env.ADMIN_EMAIL);
   await startSession(c, user);
-  return c.redirect("/", 302);
+  return c.redirect(saved.next, 302);
 });
 
 const signOutTo = (next: string) => async (c: Context<Env>) => {

@@ -101,13 +101,14 @@ export const sessionMiddleware = createMiddleware<SessionEnv>(async (c, next) =>
 
 // Reloads the user row, so an ended session and a deleted or demoted user are blocked at once. The
 // key is random for each account, so a row id that SQLite reuses after a delete does not match.
-const guard = (refuse: (c: Context<SessionEnv>) => Response) =>
+export const guard = (refuse: (c: Context<SessionEnv>) => Response | Promise<Response>) =>
   createMiddleware<SessionEnv>(async (c, next) => {
     const session = c.get("session");
     const found = session ? await findUserById(c.env.DB, session.id) : null;
     const user = found && found.sessionKey === session?.key ? found : null;
     if (!session || !user) {
       if (session) endSession(c);
+      c.set("session", null); // the refusal is a signed-out page
       return refuse(c);
     }
     const now = nowSeconds();
@@ -117,7 +118,7 @@ const guard = (refuse: (c: Context<SessionEnv>) => Response) =>
     await next();
   });
 
-// For routes that write: answers 401.
+// For routes that write: answers 401. A form with typed text uses guard() and gives the text back.
 export const requireUser = guard((c) => c.text("Sign in required", 401));
 // For pages: sends the visitor to sign in.
 export const requireUserPage = guard((c) => c.redirect("/auth/login", 302));

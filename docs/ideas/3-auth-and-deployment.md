@@ -39,9 +39,11 @@ Not saved: name, picture, OAuth tokens, IP address, user agent. `google_sub` is 
 - **Ending it.** The session key is a random value on the user row. Signing out or switching account replaces it, which ends every session of that account on every device. Only a session that is itself valid can do it. If the database cannot be written, this browser is still signed out and the page says that other devices may not be.
 - **Checking it.** `/`, `/timetable` and `/privacy` trust the cookie for their header only. Every route that shows or writes personal data loads the user row, so an ended session and a deleted or demoted user are refused immediately. The key is in that row: no extra read.
 - **Signing.** Each cookie has its own key, `SESSION_SECRET` plus its purpose, so a value signed for one is never accepted as another. Changing the secret signs everyone out.
-- **`__Host-user`.** A second cookie that the page's script can read. It holds only the user id, or 0 after a sign-out, for 30 days. An open timetable compares it with its own account and reloads when someone else has taken over the browser. The server never trusts it.
+- **`__Host-user`.** A second cookie that the page's script can read. It holds only the user id, or 0 after a sign-out, for 30 days. An open timetable compares it with its own account and reloads when someone else has taken over the browser, unless that would lose the only copy of an unsaved plan. The server never trusts it.
 - **Local development.** Browsers accept `Secure` and `__Host-` cookies on `http://localhost`, checked in Chromium. Another host name over plain http cannot sign in.
 - **Cost.** One row written per sign-out, and one per account at its first sign-in after this change.
+
+**What was typed is not lost.** A records, period times or professor form posted after the session ended comes back filled in, with a link to sign in in a new tab. The way back after a sign-in (`/` or `/timetable`, nothing else) is kept in the signed sign-in cookie.
 
 **Switching accounts.** Sign out as above, then redirect to Google with `prompt=select_account`. Two accounts at once need two browser profiles.
 

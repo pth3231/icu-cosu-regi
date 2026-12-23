@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { getSignedCookie } from "hono/cookie";
+import { setSignedCookie } from "hono/cookie";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cookieSecret } from "../src/auth/session";
 import type { Bindings } from "../src/env";
@@ -146,23 +146,23 @@ describe("GET /auth/callback", () => {
     expect(await count()).toBe(0);
   });
 
-  it("does not accept the value of one signed cookie in place of the other", async () => {
-    const { url, oauth } = await startLogin();
-    const session = await signIn();
-    const signedPart = (cookie: string) => cookie.slice(cookie.indexOf("=") + 1);
-    const asOauth = `oauth=${signedPart(session)}`;
-    const asSession = `__Host-session=${signedPart(oauth)}`;
-    // The same signature check as the app's, with the other cookie's key.
-    const read = async (cookie: string, name: string, purpose: "session" | "oauth") => {
-      const probe = new Hono<{ Bindings: Bindings }>();
-      probe.get("/", async (c) =>
-        c.json((await getSignedCookie(c, cookieSecret(c.env, purpose), name)) || null),
-      );
-      return (await probe.request("/", { headers: { cookie } }, env)).json();
+  it("refuses a session signed with the key of the sign-in cookie", async () => {
+    const value = decodeURIComponent((await signIn()).slice("__Host-session=".length));
+    const session = value.slice(0, value.lastIndexOf("."));
+    const accountWith = async (purpose: "session" | "oauth") => {
+      const signer = new Hono<{ Bindings: Bindings }>();
+      signer.get("/", async (c) => {
+        await setSignedCookie(c, "__Host-session", session, cookieSecret(c.env, purpose), {
+          path: "/",
+          secure: true,
+        });
+        return c.text("");
+      });
+      const cookie = cookieOf(await signer.request("/", {}, env), "__Host-session");
+      return (await call("/account", { headers: { cookie } })).status;
     };
-    expect(await read(oauth, "oauth", "oauth")).toContain(url.searchParams.get("state"));
-    expect(await read(asOauth, "oauth", "oauth")).toBeNull();
-    expect(await read(asSession, "__Host-session", "session")).toBeNull();
+    expect(await accountWith("session")).toBe(200);
+    expect(await accountWith("oauth")).toBe(302);
   });
 
   it("rejects a callback with no sign-in in progress", async () => {
@@ -213,6 +213,40 @@ describe("GET /auth/callback", () => {
     });
     expect(res.status).toBe(502);
     expect(await res.text()).not.toContain("client-secret-1");
+  });
+});
+
+describe("where a sign-in ends", () => {
+  const landing = async (login: string) => {
+    const { url, oauth } = await startLogin(login);
+    mockToken(jwt(goodClaims(url.searchParams.get("nonce") ?? "")));
+    const res = await call(`/auth/callback?code=abc&state=${url.searchParams.get("state")}`, {
+      headers: { cookie: oauth },
+    });
+    return res.headers.get("location");
+  };
+
+  it("returns to the timetable, which sends unsaved plans, from every sign-in link there", async () => {
+    const html = await (await call("/timetable")).text();
+    const links = [...html.matchAll(/href="\/auth\/login([^"]*)"/g)].map((m) =>
+      (m[1] ?? "").replaceAll("&amp;", "&"),
+    );
+    expect(links).toHaveLength(3); // the header, the phone menu and the save line
+    for (const query of links) expect(await landing(query), query).toBe("/timetable");
+  });
+
+  it("goes home from anywhere else, whatever the address says", async () => {
+    for (const query of ["", "?from=records", "?from=//evil.example", "?from=/timetable"])
+      expect(await landing(query), query).toBe("/");
+  });
+
+  it("keeps the way back when the sign-in is refused and tried again", async () => {
+    const { url, oauth } = await startLogin("?from=timetable");
+    const res = await call(
+      `/auth/callback?error=access_denied&state=${url.searchParams.get("state")}`,
+      { headers: { cookie: oauth } },
+    );
+    expect(await res.text()).toContain('href="/auth/login?from=timetable">');
   });
 });
 

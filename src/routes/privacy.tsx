@@ -45,10 +45,11 @@ privacy.get("/", (c) =>
           every device.
         </p>
         <p class="mt-2 leading-relaxed">
-          Your timetable is also kept in the browser. After you sign out, that copy goes the next
-          time the timetable is opened there with nobody signed in. Changes not yet saved to your
-          account and your list of terms stay, so that you do not lose them. On a shared computer,
-          clear the site data to remove everything.
+          Your timetable is also kept in the browser. After you press Sign out in this browser, that
+          copy goes the next time the timetable is opened here with nobody signed in. On your other
+          devices the copy can stay for up to 30 days after you signed in there, and then goes in
+          the same way. Changes not yet saved to your account and your list of terms stay, so that
+          you do not lose them. On a shared computer, clear the site data to remove everything.
         </p>
         <h2 class="mt-8 text-lg font-semibold">No advertising, no selling</h2>
         <p class="mt-2 leading-relaxed">

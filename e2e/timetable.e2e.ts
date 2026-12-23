@@ -1282,7 +1282,8 @@ test.describe("timetable page: plans, draft and account", () => {
     await showPlan(page, info);
     await expect(status(page)).toHaveText("Kept on this device. Sign in again to save");
     const again = page.getByRole("link", { name: "Sign in again" });
-    await expect(again).toHaveAttribute("href", "/auth/login");
+    // Google is out of reach here: tests/auth.test.ts checks that this address ends on the timetable.
+    await expect(again).toHaveAttribute("href", /^\/auth\/login\?from=timetable\b/);
     await expect(page.getByRole("button", { name: "Save now" })).toBeHidden();
     await expect(page.locator(`[data-block="${free.id}"]`).first()).toBeVisible();
     expect(await overflow(page)).toBeLessThanOrEqual(0);
@@ -1315,6 +1316,40 @@ test.describe("timetable page: plans, draft and account", () => {
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await expect(status(page)).toHaveText("Saved");
     await expect(page.getByRole("link", { name: "Sign in again" })).toBeHidden();
+    expect((await courses(page)).sort()).toEqual([a.id, free.id].sort());
+  });
+
+  test("without storage, an unsaved plan stays on the page when another account signs in", async ({
+    page,
+    context,
+  }, info) => {
+    await page.addInitScript(() => {
+      Storage.prototype.setItem = () => {
+        throw new Error("full");
+      };
+    });
+    const { mail, a, free } = await savedPlan(page, info);
+    await context.clearCookies({ name: "__Host-session" }); // as when it expires
+    await showCourses(page, info);
+    await add(page, free);
+    const other = await context.newPage();
+    await signIn(other, "student");
+    const back = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await back();
+    await showPlan(page, info);
+    await expect(status(page)).toContainText("this page is for another account");
+    await expect(page.getByRole("link", { name: "Sign in again" })).toBeVisible();
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+    // It takes no edits, and says so.
+    await page.locator(`[data-block="${a.id}"]`).first().click();
+    await page.locator("#tt-detail-remove").click();
+    await expect(page.locator("#tt-toast")).toContainText("Nothing changed");
+    await expect(page.locator(`[data-block="${a.id}"]`).first()).toBeVisible();
+
+    await signIn(other, "student", mail);
+    await back();
+    await expect(status(page)).toHaveText("Saved");
     expect((await courses(page)).sort()).toEqual([a.id, free.id].sort());
   });
 

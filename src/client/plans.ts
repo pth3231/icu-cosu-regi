@@ -37,6 +37,7 @@ let timer = 0;
 let retryTimer = 0;
 let serverProblem = false; // the last call got a 5xx answer
 let ended = false; // the account refused the session: drafts stay here until the student signs in again
+let foreign = false; // the browser went to someone else, and this page holds the only copy of a plan
 let mine: string | undefined; // the account this page was made for
 let noted: string | undefined; // whose browser it was when the page loaded
 let loaded = false; // the saved plans were read once: until then nothing is sent, so nothing is overwritten
@@ -48,6 +49,8 @@ const waiting = new Set<string>(); // plan keys whose conflict the student has n
 
 export const current = () => store;
 export const storageWorks = () => canStore;
+/** True while this page only keeps an unsaved plan for its account, and takes no edits. */
+export const takenByOther = () => foreign;
 const sig = (d: Draft) => JSON.stringify([d.name, d.courseIds, d.position ?? 0]);
 
 function persist() {
@@ -60,12 +63,20 @@ function persist() {
   return canStore;
 }
 
+/** Shows the page of whoever has the browser now, unless a plan that exists nowhere else would go. */
+function leave() {
+  foreign = !canStore && pending(store).length > 0;
+  if (!foreign) return window.location.reload();
+  ended = true; // offers the sign-in, and reads the account again once the student is back
+  onChange();
+}
+
 /** Another account signed in since this page loaded: show that account's page instead. */
 async function otherAccount(res: Response) {
   if (res.status !== 403) return false;
   const body = (await res.json().catch(() => null)) as { error?: string } | null;
   if (body?.error !== "other_account") return false;
-  window.location.reload();
+  leave();
   return true;
 }
 
@@ -78,8 +89,9 @@ const browserUser = () => /(?:^|; )__Host-user=([^;]*)/.exec(document.cookie)?.[
  */
 function takenOver() {
   const now = browserUser();
+  foreign = false;
   if (!mine || !now || now === mine || now === noted) return false;
-  window.location.reload();
+  leave();
   return true;
 }
 
@@ -180,7 +192,7 @@ export function init(opts: {
 
 /** A change by the student or a move between plans. Saved to the browser at once, to the account soon. */
 export function change(fn: (s: Store) => Store, opts: { quiet?: boolean } = {}) {
-  if (takenOver()) return;
+  if (takenOver() && !(foreign && opts.quiet)) return; // looking at the other plans stays possible
   store = fn(store);
   persist();
   onChange();
@@ -235,6 +247,7 @@ async function push(ref: PlanRef): Promise<"ok" | "retry" | "rejected"> {
   }
   serverProblem = res.status >= 500;
   if (!res.ok) return "retry"; // the session ended, or a server error
+  foreign = false;
   rejected.delete(key);
   const saved: ServerPlan = empty
     ? { ...ref, name: "", courseIds: [], updatedAt: new Date().toISOString() }
@@ -357,6 +370,10 @@ export function status(ref: PlanRef): Status {
       kind: "guest",
       text: canStore ? "Saved on this device only" : "Not kept: this browser blocks storage",
     };
+  }
+  if (foreign) {
+    const text = "Not saved: this page is for another account. Sign in to it again";
+    return { kind: "ended", text };
   }
   if (waiting.has(key)) return { kind: "choose", text: "Choose which version to keep" };
   const bad = rejected.get(key);

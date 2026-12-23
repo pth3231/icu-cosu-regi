@@ -37,6 +37,9 @@ describe("/privacy", () => {
     expect(html).toContain("30 days");
     expect(html).toContain("on every device");
     expect(html).toContain("In your browser");
+    // Only the browser where the button was pressed knows about the sign-out.
+    expect(html).toContain("After you press Sign out in this browser");
+    expect(html).toMatch(/other devices .* up to 30 days/);
   });
 
   it("is not contradicted by the home page", async () => {

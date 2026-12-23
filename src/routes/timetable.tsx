@@ -129,7 +129,13 @@ timetable.get("/", async (c) => {
               <button type="button" id="tt-save-now" class="btn btn-quiet" hidden>
                 Save now
               </button>
-              <a id="tt-sign-in" href="/auth/login" class="btn btn-quiet" hidden>
+              {/* The chooser: this browser may be signed in to another account by now. */}
+              <a
+                id="tt-sign-in"
+                href="/auth/login?from=timetable&prompt=select_account"
+                class="btn btn-quiet"
+                hidden
+              >
                 Sign in again
               </a>
               <button type="button" id="tt-open-calendar" class="btn btn-quiet" disabled>

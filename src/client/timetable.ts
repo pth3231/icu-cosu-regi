@@ -173,6 +173,7 @@ function paintButton(li: HTMLElement, c: Course) {
 /** `quiet`: read out by screen readers only, when the grid's own pop-up already shows it. */
 function say(message: string, quiet = false) {
   const t = $("tt-toast");
+  if (message && plans.takenByOther()) message = "Nothing changed. Sign in again to edit.";
   clearTimeout(toastTimer);
   clearTimeout(toastHide);
   if (message) {

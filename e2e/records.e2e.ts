@@ -104,6 +104,30 @@ test("a refused save leads to the field and keeps what was typed", async ({ page
   await expect(page.getByRole("status")).toHaveText("Transfer and other credits saved.");
 });
 
+test("a form sent after the session ended keeps what was typed and saves after signing in", async ({
+  page,
+  context,
+}, info) => {
+  const mail = `ended-${run}-${info.project.name}@icu.ac.jp`;
+  await devLogin(page, mail);
+  await page.goto("/records/2020A");
+  const first = page.getByRole("group", { name: "Course 1" });
+  await first.getByLabel("Code").fill("GEX001");
+  await first.getByLabel("Title").fill("Typed by hand");
+  await first.getByLabel("Credits").fill("3");
+  await context.clearCookies({ name: "__Host-session" }); // as when it was ended elsewhere
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(page.getByRole("alert")).toContainText("You were signed out");
+  await expect(page.getByRole("alert").getByRole("link")).toHaveAttribute("target", "_blank");
+  await expect(first.getByLabel("Title")).toHaveValue("Typed by hand");
+  await expectGoodLayout(page);
+
+  await devLogin(await context.newPage(), mail);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("status")).toHaveText("2020 Autumn saved.");
+});
+
 test("going Back never mixes old fields into a term that changed", async ({ page }, info) => {
   await devLogin(page, `back-${run}-${info.project.name}@icu.ac.jp`);
   await page.goto("/records/2020S");
