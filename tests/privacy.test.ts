@@ -22,6 +22,21 @@ describe("/privacy", () => {
     }
   });
 
+  it("lists saved timetables and records as stored today", async () => {
+    const html = await (await app.request("/privacy", {}, env)).text();
+    expect(html).toContain(
+      "The courses you record as taken: term, code, title, credits, and passed or not passed. No grades.",
+    );
+    expect(html).toContain("Your saved timetables.");
+    expect(html).toContain("Later: your course ratings.");
+  });
+
+  it("is not contradicted by the home page", async () => {
+    const html = await (await app.request("/", {}, env)).text();
+    expect(html).not.toContain("nothing else");
+    expect(html).toContain("what you save here");
+  });
+
   it("is linked from the home page", async () => {
     const html = await (await app.request("/", {}, env)).text();
     expect(html).toContain('href="/privacy"');

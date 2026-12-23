@@ -4,7 +4,7 @@ import { requireUser } from "../auth/session";
 import { readTimeRows } from "../db/period-times";
 import { deletePlan, listPlans, purgePlansBefore, savedAtOf, savePlan } from "../db/plans";
 import type { Env } from "../env";
-import { validateCatalog } from "../timetable/catalog";
+import { loadCatalog } from "../timetable/load";
 import { validatePlan } from "../timetable/plan";
 import { timesFrom } from "../timetable/schedule";
 
@@ -96,20 +96,14 @@ plans.put("/:term/:slot", async (c) => {
 
   if (await isStale(c, where, base as string | null | undefined)) return stale(c);
 
-  // The catalog is a static file; the Worker reads it only here, once per save.
-  if (!c.env.ASSETS) {
-    throw new Error(
-      "ASSETS binding is missing: restart the dev server and check the assets block in wrangler.jsonc",
-    );
-  }
-  const file = await c.env.ASSETS.fetch(new URL(`/catalog/${where.term}.json`, c.req.url));
-  if (!file.ok) return c.json({ error: "unknown_term" }, 404);
-  const catalog = validateCatalog(await file.json());
-  if (!catalog.ok) return c.json({ error: "catalog_unavailable" }, 500);
+  // The catalog is a static file; read once per save.
+  const loaded = await loadCatalog(c.env.ASSETS, c.req.url, where.term);
+  if (!loaded.ok)
+    return c.json({ error: loaded.reason }, loaded.reason === "unknown_term" ? 404 : 500);
 
   // No fallback to the official times: a read error is a 500, and the page tries again.
   const times = timesFrom(await readTimeRows(c.env.DB));
-  const checked = validatePlan(courseIds as string[], catalog.catalog.courses, times);
+  const checked = validatePlan(courseIds as string[], loaded.catalog.courses, times);
   if (!checked.ok) return c.json({ error: "invalid_plan", errors: checked.errors }, 422);
 
   return c.json(

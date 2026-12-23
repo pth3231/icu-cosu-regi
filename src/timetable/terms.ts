@@ -29,6 +29,18 @@ export function currentTerm(date: string): string {
   return `${year - 1}W`;
 }
 
+/** A number that grows with time for real terms: Spring, Autumn, Winter, then the next year's Spring. */
+export const termOrder = (term: string) => Number(term.slice(0, 4)) * 3 + ORDER[split(term).letter];
+
+/** The term the timetable opens on: the remembered one while it is not finished, else the current one, else the remembered one, else the latest shown. */
+export function openingTerm(shown: string[], remembered: string, today: string): string {
+  const current = currentTerm(today);
+  if (shown.includes(remembered) && termOrder(remembered) >= termOrder(current)) return remembered;
+  if (shown.includes(current)) return current;
+  if (shown.includes(remembered)) return remembered;
+  return sortTerms(shown).at(-1) ?? remembered;
+}
+
 /** The date in Japan (YYYY-MM-DD) at a moment given in milliseconds. */
 export const jstDate = (ms: number): string =>
   new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
