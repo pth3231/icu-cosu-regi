@@ -102,7 +102,11 @@ Each fix starts with a failing test taken from the attack script. Expected from 
 
 In order of measured gain:
 
-1. **One row per plan.** Course ids move into the plan row. The migration adds and fills the column first; the old table is dropped in a later release, because migrations run before the new code is live.
+1. **One row per plan.** Course ids move into the plan row. Record terms get the same change.
+
+   Result (#224): a changed plan or term writes 1 row, a new plan 2, an unchanged one none. Building an 8-course plan writes 9 rows, down from 109. Opening the records page with one term of 8 courses reads 4 rows, down from 52.
+
+   Migrations run before the new code is live, so `0009_one_row.sql` fills the new columns and puts views with the old names, `plan_courses` and `records`, over them. The released code keeps reading and writing through the views until the deploy, and after a rollback. The old tables stay for one release as `plan_courses_old` and `records_old`. **The release after that drops both tables and both views** (their triggers go with them), and `tests/helpers/previous-release/`.
 2. **Remove what is unused:** `htmx.org`, `sortablejs`, `@types/sortablejs`, `app.js` and their build steps. `hono` is then the only runtime dependency.
 3. **Static timetable page and one personal call,** as described above.
 4. **Fewer saves.** Send a plan when the student pauses or leaves the page, not one second after each change. The browser copy already protects the draft.
