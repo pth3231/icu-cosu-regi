@@ -6,8 +6,8 @@ const files = readdirSync("migrations")
   .sort();
 
 /** Applies the migrations numbered `from` to `to`, each one whole or not at all, as a deploy does. */
-export async function migrate(db: D1Database, from = 1, to = files.length) {
-  for (const file of files.slice(from - 1, to)) {
+export async function migrate(db: D1Database, from = 1, to = Number.POSITIVE_INFINITY) {
+  for (const file of files.filter((f) => parseInt(f, 10) >= from && parseInt(f, 10) <= to)) {
     // D1 runs one statement at a time: strip comments, split on ";" (not on the one inside a trigger).
     const sql = readFileSync(`migrations/${file}`, "utf8").replace(/--.*$/gm, "");
     const statements = sql

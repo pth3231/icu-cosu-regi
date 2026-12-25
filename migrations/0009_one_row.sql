@@ -29,7 +29,9 @@ ALTER TABLE plan_courses RENAME TO plan_courses_old;
 ALTER TABLE records RENAME TO records_old;
 
 -- The released code runs until the deploy, and again after a rollback. Under the old names it reads and
--- writes the new columns, so there is only one copy of the truth. Drop these with the old tables.
+-- writes the new columns, so there is only one copy of the truth. Drop these with the old tables (#236).
+-- While they exist a full export cannot be imported as it is: it lists the triggers before their views.
+-- Back up with --no-schema, see "Backup and restore" in docs/ideas/3-auth-and-deployment.md.
 CREATE VIEW plan_courses AS
   SELECT p.user_id, p.term, p.slot, c.value AS course_id, c.key AS rowid
   FROM plans p, json_each(p.course_ids) c;
