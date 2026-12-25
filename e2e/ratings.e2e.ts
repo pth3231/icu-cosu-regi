@@ -1,0 +1,97 @@
+import type { Course } from "../src/timetable/catalog";
+import { expect, type Page, test } from "./test";
+
+const run = Math.random().toString(36).slice(2, 8);
+
+async function devLogin(page: Page, email: string) {
+  await page.goto("/dev/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL("/");
+}
+
+/** No sideways scroll, and every control is at least 44px tall and wide. */
+async function expectGoodLayout(page: Page) {
+  // A heading can be found before the stylesheet has arrived, and unstyled controls are small.
+  await page.waitForLoadState();
+  const found = await page.evaluate(() => ({
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    small: [...document.querySelectorAll("main :is(a, button, select, summary)")]
+      .filter((el) => {
+        const { width, height } = el.getBoundingClientRect();
+        return width > 0 && (height < 43.5 || width < 43.5);
+      })
+      .map((el) => `${el.tagName} ${el.textContent?.trim().slice(0, 20)}`),
+  }));
+  expect(found).toEqual({ overflow: 0, small: [] });
+}
+
+test("a student rates a course, changes the rating and deletes it", async ({ page }, info) => {
+  const messages: string[] = [];
+  page.on("console", (m) => messages.push(m.text()));
+  page.on("pageerror", (e) => messages.push(e.message));
+
+  await devLogin(page, `rate-${run}-${info.project.name}@icu.ac.jp`);
+  const { terms } = await (await page.request.get("/catalog/index.json")).json();
+  const term: string = terms[0].term;
+  const { courses } = await (await page.request.get(`/catalog/${term}.json`)).json();
+  const pairs = courses.flatMap((c: Course) =>
+    c.instructors.map((name) => ({ code: c.code, name })),
+  );
+  // The longest name, to check that it fits a phone.
+  const { code, name } = pairs
+    .filter((p: { name: string }) => p.name !== "STAFF" && p.name !== "TBA")
+    .sort((a: { name: string }, b: { name: string }) => b.name.length - a.name.length)[0];
+  await page.goto(`/ratings/pairing?${new URLSearchParams({ code, name, term })}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(code);
+  await expect(page.getByText("Not enough ratings yet (5 needed)")).toBeVisible();
+  await expectGoodLayout(page);
+
+  await page.getByLabel("Teaching").selectOption("9");
+  await page.getByLabel("Attitude").selectOption("7");
+  await page.getByLabel("Difficulty").selectOption("10");
+  await page.getByRole("button", { name: "Save your rating" }).click();
+  await expect(page.getByLabel("Difficulty")).toHaveValue("10");
+  await page.getByLabel("Teaching").selectOption("2");
+  await page.getByRole("button", { name: "Change your rating" }).click();
+  await expect(page.getByLabel("Teaching")).toHaveValue("2");
+
+  await page.getByText("Delete your rating", { exact: true }).click();
+  await expectGoodLayout(page);
+  await page.getByRole("button", { name: `Delete your rating of ${code}` }).click();
+  await expect(page.getByRole("button", { name: "Save your rating" })).toBeVisible();
+  await expect(page.getByLabel("Teaching")).toHaveValue("");
+  expect(messages).toEqual([]);
+});
+
+test("the header and the tab bar never cover the focused field when a student rates a course by keyboard", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await devLogin(page, `keys-${run}-${info.project.name}@icu.ac.jp`);
+  const { terms } = await (await page.request.get("/catalog/index.json")).json();
+  const term: string = terms[0].term;
+  const { courses } = await (await page.request.get(`/catalog/${term}.json`)).json();
+  const course = courses.find((c: Course) => c.instructors[0] && c.instructors[0] !== "STAFF");
+  const pairing = { code: course.code, name: course.instructors[0], term };
+  await page.goto(`/ratings/pairing?${new URLSearchParams(pairing)}`);
+  await page.evaluate(() => {
+    document.addEventListener("focusin", () =>
+      requestAnimationFrame(() => {
+        const field = document.activeElement?.closest("main select, main button");
+        if (!field) return;
+        const { top, bottom } = field.getBoundingClientRect();
+        const header = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+        const bar = document.querySelector(".tabbar")?.getBoundingClientRect().top ?? 0;
+        const seen = top >= header && bottom <= bar ? "seen" : "covered";
+        document.body.dataset.focus = `${document.body.dataset.focus ?? ""} ${seen}`;
+      }),
+    );
+  });
+  await page.getByLabel("Teaching").focus();
+  for (const key of ["Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab"]) {
+    await page.keyboard.press(key);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
+  }
+  await expect(page.locator("body")).toHaveAttribute("data-focus", " seen".repeat(7));
+});

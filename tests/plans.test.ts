@@ -71,7 +71,6 @@ beforeAll(async () => {
 afterAll(() => dispose());
 beforeEach(async () => {
   await db.batch([
-    db.prepare("DELETE FROM plan_courses"),
     db.prepare("DELETE FROM plans"),
     db.prepare("DELETE FROM professor_requests"),
     db.prepare("DELETE FROM period_times"),
@@ -120,7 +119,6 @@ describe("save and load", () => {
     const plans = await list(c);
     expect(plans).toHaveLength(1);
     expect(plans[0]).toMatchObject({ name: "B", courseIds: ["30001"] });
-    expect(await count("plan_courses")).toBe(1);
   });
 
   it("keeps an empty plan and its name", async () => {
@@ -350,7 +348,7 @@ describe("delete", () => {
     await put(c, "2026A", 1, { name: "x", courseIds: GOOD });
     expect((await call("/api/plans/2026A/1", json("DELETE", c))).status).toBe(204);
     expect(await list(c)).toEqual([]);
-    expect(await count("plan_courses")).toBe(0);
+    expect(await count("plans")).toBe(0);
     expect((await call("/api/plans/2026A/1", json("DELETE", c))).status).toBe(204);
   });
 
@@ -421,6 +419,71 @@ describe("version check", () => {
     expect((await put(c, "2026A", 1, { name: "B", courseIds: GOOD })).status).toBe(200);
   });
 
+  it("lets only one of two saves at once through, and keeps the winner's plan", async () => {
+    const c = await signInAs("ann@icu.ac.jp", "student");
+    let base: string | null = null; // the first round creates the plan, the others change it
+    for (let round = 0; round < 10; round++) {
+      const answers = await Promise.all(
+        ["phone", "laptop"].map((name, i) =>
+          put(c, "2026A", 1, { name: `${name} ${round}`, courseIds: GOOD.slice(i), base }),
+        ),
+      );
+      expect(answers.map((r) => r.status).sort()).toEqual([200, 409]);
+      const won = (await answers.find((r) => r.status === 200)?.json()) as Plan;
+      expect(await list(c)).toEqual([won]);
+      base = won.updatedAt;
+    }
+  });
+
+  it("lets a save or a delete through when both come at once, not both", async () => {
+    const c = await signInAs("ann@icu.ac.jp", "student");
+    for (let round = 0; round < 5; round++) {
+      const res = await put(c, "2026A", 1, { name: "A", courseIds: GOOD });
+      const { updatedAt } = (await res.json()) as Plan;
+      const [saved, deleted] = await Promise.all([
+        put(c, "2026A", 1, { name: `B${round}`, courseIds: GOOD, base: updatedAt }),
+        call(`/api/plans/2026A/1?base=${updatedAt}`, json("DELETE", c)),
+      ]);
+      expect([saved?.status, deleted?.status]).toEqual(
+        saved?.status === 200 ? [200, 409] : [409, 204],
+      );
+      expect(await list(c)).toHaveLength(saved?.status === 200 ? 1 : 0);
+    }
+  });
+
+  it("does not bring back a plan that was deleted since the page read it", async () => {
+    const c = await signInAs("ann@icu.ac.jp", "student");
+    const first = (await (await put(c, "2026A", 1, { name: "A", courseIds: GOOD })).json()) as Plan;
+    await call("/api/plans/2026A/1", json("DELETE", c));
+    const res = await put(c, "2026A", 1, { name: "B", courseIds: GOOD, base: first.updatedAt });
+    expect(res.status).toBe(409);
+    expect(await list(c)).toEqual([]);
+  });
+
+  it("writes nothing when nothing changed, and keeps the save time", async () => {
+    const c = await signInAs("ann@icu.ac.jp", "student");
+    const plan = { name: "A", courseIds: GOOD, position: 2 };
+    const first = (await (await put(c, "2026A", 1, plan)).json()) as Plan;
+    for (const same of [plan, { ...plan, base: first.updatedAt }, { name: "A", courseIds: GOOD }]) {
+      const res = await put(c, "2026A", 1, same);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual(first);
+    }
+    for (const change of [
+      { name: "B" },
+      { courseIds: [...GOOD].reverse() },
+      { courseIds: [] },
+      { position: 1 },
+      { position: 0 },
+    ]) {
+      const before = (await list(c))[0]?.updatedAt ?? "";
+      const res = await put(c, "2026A", 1, { ...plan, ...change, base: before });
+      const saved = (await res.json()) as Plan;
+      expect(saved.updatedAt > before, JSON.stringify(change)).toBe(true);
+      expect(await list(c)).toEqual([saved]);
+    }
+  });
+
   it("a delete with a stale base removes nothing; the matching base removes the plan", async () => {
     const c = await signInAs("ann@icu.ac.jp", "student");
     const first = (await (await put(c, "2026A", 1, { name: "A", courseIds: GOOD })).json()) as Plan;
@@ -476,16 +539,7 @@ describe("terms older than seven academic years", () => {
     await db
       .prepare("UPDATE plans SET term = ?1 WHERE term = ?2")
       .bind(`${year - 7}A`, `${year}A`)
-      .run()
-      .catch(async () => {
-        // Foreign keys forbid moving a plan that has courses: write an old row directly.
-        await db
-          .prepare(
-            "INSERT INTO plans (user_id, term, slot, name, updated_at) SELECT user_id, ?1, 1, '', updated_at FROM plans WHERE term = ?2",
-          )
-          .bind(`${year - 7}A`, `${year}A`)
-          .run();
-      });
+      .run();
     expect((await list(cookie)).map((p) => p.term)).not.toContain(`${year - 7}A`);
     expect(
       (
