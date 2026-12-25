@@ -101,16 +101,10 @@ export function updateSeen(seen: Seen, term: string, planned: string[], catalog:
     const key = prefix + id;
     const entry = courses[key];
     const current = catalog.find((c) => c.id === id);
-    if (!current) {
-      courses[key] = {
-        snap: entry?.snap ?? null,
-        gone: entry?.gone === "seen" ? "seen" : "new",
-      };
-    } else if (!entry) {
-      courses[key] = { snap: snapOf(current) };
-    } else if (entry.gone) {
-      courses[key] = entry.snap ? { snap: entry.snap } : { snap: snapOf(current) };
-    }
+    // A snapshot already there stays: it is what the course is compared with.
+    courses[key] = current
+      ? { snap: entry?.snap ?? snapOf(current) }
+      : { snap: entry?.snap ?? null, gone: entry?.gone ?? "new" };
   }
   return { v: 1, courses };
 }

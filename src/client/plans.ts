@@ -41,6 +41,7 @@ let noted: string | undefined; // whose browser it was when the page loaded
 let loaded = false; // the saved plans were read once: until then nothing is sent, so nothing is overwritten
 let onChange: () => void = () => {};
 let onData: () => unknown = () => {};
+let onRefused: (term: string) => unknown = () => {};
 let ask: (c: Conflict) => Promise<"mine" | "saved"> = async () => "mine";
 const rejected = new Map<string, { sig: string; message: string }>(); // plan key -> why the account refused it
 const waiting = new Set<string>(); // plan keys whose conflict the student has not answered yet
@@ -137,9 +138,12 @@ export function init(opts: {
   onWaiting: () => void;
   /** Terms whose schedules were deleted as too old. */
   onObsolete: (terms: string[]) => void;
+  /** The account refused a plan of this term: the page's course list may be too old for it. */
+  onRefused: (term: string) => unknown;
 }) {
   onChange = opts.onChange;
   onData = opts.onData;
+  onRefused = opts.onRefused;
   ask = opts.ask;
   mine = document.getElementById("timetable")?.dataset.user;
   key = keyOf(mine);
@@ -165,8 +169,11 @@ export function init(opts: {
   window.addEventListener("online", () => void flush());
   // Another tab of this browser changed the plans: take its copy, so this page does not overwrite it.
   const take = (text: string | null) => {
+    const theirs = parseStore(text);
+    // Unsent changes that could not be stored are only here: they stay, next to the other tab's plans.
+    const plans = { ...theirs.plans, ...(canStore ? {} : unsavedOnly(store)?.plans) };
     // The plans are shared between tabs; which one is on screen is this tab's own.
-    store = pruneObsolete({ ...parseStore(text), active: store.active }, today()).store;
+    store = pruneObsolete({ ...theirs, plans, active: store.active }, today()).store;
     onData();
   };
   window.addEventListener("storage", (e) => {
@@ -202,9 +209,12 @@ export function init(opts: {
   window.addEventListener("beforeunload", (e) => {
     if (!canStore && pending(store).length) e.preventDefault();
   });
-  // Back from the browser's page cache: this page was not told what other pages stored meanwhile.
+  // Back from the browser's page cache: this page was not told what other pages stored meanwhile, nor
+  // that the connection returned.
   window.addEventListener("pageshow", (e) => {
-    if (e.persisted && !takenOver() && canStore) take(localStorage.getItem(key));
+    if (!e.persisted || takenOver()) return;
+    if (canStore) take(localStorage.getItem(key));
+    if (!ended) void flush(); // else "visibilitychange" reads the account first
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) now();
@@ -283,6 +293,10 @@ async function push(ref: PlanRef): Promise<"ok" | "retry" | "rejected"> {
   }
   if (res.status === 422 || res.status === 400 || res.status === 404) {
     rejected.set(key, { sig: sig(sent), message: await refusalText(res) });
+    if (res.status === 422) {
+      await onRefused(ref.term);
+      again = true; // sent once more if the newest course list changed the plan
+    }
     return "rejected";
   }
   serverProblem = inTrouble(res);
@@ -303,12 +317,11 @@ async function refusalText(res: Response): Promise<string> {
     const body = (await res.json()) as { error?: string; errors?: { reason: string }[] };
     if (body.error === "obsolete_term") return "this term's schedule is obsolete, reload the page";
     const reasons = new Set((body.errors ?? []).map((e) => e.reason));
-    if (reasons.has("unknown")) return "a course is no longer offered";
+    if (reasons.has("unknown")) return "a course is no longer offered; reload the page";
     if (reasons.has("clash"))
       return "two courses overlap in time; reload the page if no overlap is shown";
     if (reasons.has("duplicate")) return "the same course is in the plan twice";
     if (reasons.has("no_time")) return "a course has no set time";
-    if (reasons.has("too_many")) return "a plan holds at most 20 courses";
   } catch {
     // fall through to the general text
   }

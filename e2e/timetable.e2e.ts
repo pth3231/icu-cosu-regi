@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import type { Course } from "../src/timetable/catalog";
+import type { Catalog, Course } from "../src/timetable/catalog";
 import { searchCourses } from "../src/timetable/filter";
 import { blocksOf } from "../src/timetable/grid";
 import { canAdd, clashes, formatCredits, totalCredits } from "../src/timetable/plan";
@@ -3660,7 +3660,7 @@ test.describe("timetable page: changed courses (#169)", () => {
     });
     await openPlanPage(page);
     await expect(page.locator("#tt-toast")).toHaveText(
-      "1 course in your plans is no longer offered and was removed.",
+      "No longer offered and removed from your plans: 1 course.",
     );
     await expect(notice(page)).toBeEmpty();
     expect(problems).toEqual([]);
@@ -4323,5 +4323,86 @@ test.describe("timetable page: kept files (#228)", () => {
     await expect(page.locator("#tt-notice")).toBeEmpty();
     await page.goto("/privacy");
     expect((await saved(page))[0]?.courseIds).toEqual(ids);
+  });
+
+  /** Serves the kept list, and the newest one only when the page asks past the browser's copy. */
+  async function serveLists(
+    page: Page,
+    lists: { kept?: (json: Catalog) => object; newest?: (json: Catalog) => object },
+  ) {
+    // The network does not show the cache mode, so it goes into the address.
+    await page.addInitScript(() => {
+      const real = window.fetch;
+      window.fetch = (url, init) => real(init?.cache === "no-cache" ? `${url}?newest` : url, init);
+    });
+    await page.route(`${LIST}*`, async (route) => {
+      const change = route.request().url().endsWith("?newest") ? lists.newest : lists.kept;
+      const json = await (await route.fetch()).json();
+      await route.fulfill({ json: change ? change(json) : json });
+    });
+  }
+
+  /**
+   * Opens a saved plan on the kept list and renames it, after the published list changed one of its
+   * courses. The account checks against the new list, so it refuses the plan while that course is in it.
+   */
+  async function saveOutdated(
+    page: Page,
+    info: TestInfo,
+    reason: "unknown" | "clash",
+    change: (list: Course[], id: string) => Course[],
+  ) {
+    const { ids, free } = await planAhead(page);
+    await serveLists(page, {
+      newest: (json) => ({ ...json, courses: change(json.courses, free.id) }),
+    });
+    await page.route("**/api/plans/2026A/1", (route) =>
+      route.request().postDataJSON().courseIds.includes(free.id)
+        ? route.fulfill({
+            status: 422,
+            json: { error: "invalid_plan", errors: [{ id: free.id, reason }] },
+          })
+        : route.continue(),
+    );
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("2 courses");
+    await expect(page.locator("#tt-notice")).toBeEmpty();
+    await page.locator("#tt-open-menu").click();
+    await page.locator("#tt-name").fill("Mine");
+    await page.locator("#tt-name-save").click();
+    await page.getByRole("button", { name: "Save now" }).click();
+    return { ids, free };
+  }
+
+  test("a refused plan loses the course that is no longer offered, and is saved", async ({
+    page,
+  }, info) => {
+    const { ids, free } = await saveOutdated(page, info, "unknown", (list, id) =>
+      list.filter((c) => c.id !== id),
+    );
+    await expect(page.locator("#tt-notice")).toContainText("1 course changed");
+    await expect(page.locator(`[data-block="${free.id}"]`)).toHaveCount(0);
+    await expect(status(page)).toHaveText("Saved");
+    expect((await saved(page))[0]).toMatchObject({ name: "Mine", courseIds: [ids[0]] });
+  });
+
+  test("a refused plan shows the new time that makes two courses overlap", async ({
+    page,
+  }, info) => {
+    const { free } = await saveOutdated(page, info, "clash", (list, id) => {
+      const slots = list.find((c) => c.slots.length > 0)?.slots ?? [];
+      return list.map((c) => (c.id === id ? { ...c, slots } : c));
+    });
+    await expect(page.locator("#tt-notice")).toContainText("now overlap. Remove one.");
+    await expect(page.locator("#tt-notice")).toContainText(free.code);
+    await expect(status(page)).toContainText("Not saved: two courses overlap in time");
+  });
+
+  test("a kept list that this page cannot read is replaced by the newest", async ({ page }) => {
+    await serveLists(page, { kept: (json) => ({ ...json, format: "old" }) }); // a key the page refuses
+    await openPlanPage(page);
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    await expect(page.locator("#tt-error")).toBeHidden();
   });
 });

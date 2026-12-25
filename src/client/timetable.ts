@@ -134,7 +134,8 @@ function loadCatalog(term: string, cache?: RequestCache): Promise<boolean> {
       const v = validateCatalog(file?.body);
       if (v.ok) state.catalogs.set(term, v.catalog);
       loading.delete(term);
-      return v.ok;
+      // The kept copy may have a shape from before the last deploy.
+      return v.ok || (!!file && !cache && loadCatalog(term, "no-cache"));
     });
   loading.set(term, p);
   return p;
@@ -845,8 +846,8 @@ function trackChanges(term: string) {
  * Shows the term's plans, without the courses that are no longer offered. The browser may have kept an
  * older list than the one a course was added from, so only the newest list can take a course out.
  */
-async function showPlans(term: string) {
-  if (unknown(term).length) {
+async function showPlans(term: string, outdated = unknown(term).length > 0) {
+  if (outdated) {
     refreshAll();
     if (!(await loadCatalog(term, "no-cache")) || term !== state.term) return;
   }
@@ -859,9 +860,7 @@ async function showPlans(term: string) {
   }
   // Storage that works shows the courses in the change notice instead.
   if (gone.length && !seen.works())
-    say(
-      `${courses(gone.length)} in your plans ${gone.length === 1 ? "is" : "are"} no longer offered and ${gone.length === 1 ? "was" : "were"} removed.`,
-    );
+    say(`No longer offered and removed from your plans: ${courses(gone.length)}.`);
   refreshAll();
 }
 
@@ -919,9 +918,7 @@ function keepInView(chip: HTMLElement, row: HTMLElement) {
   const r = chip.getBoundingClientRect();
   const box = row.getBoundingClientRect();
   // Clear of the edge fades (2rem); the browser clamps at both ends.
-  const fade = 32;
-  if (r.left < box.left + fade) row.scrollLeft -= box.left + fade - r.left;
-  else if (r.right > box.right - fade) row.scrollLeft += r.right - box.right + fade;
+  row.scrollLeft += Math.min(0, r.left - box.left - 32) || Math.max(0, r.right - box.right + 32);
 }
 
 /** A fade shows on an edge only when there are chips past that edge. */
@@ -1045,21 +1042,25 @@ function openTerms() {
   dlg.showModal();
 }
 
-function yearOf(input: HTMLInputElement): number | null {
-  const year = Number(input.value);
-  return Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : null;
+/** The term typed to add or to enrol in, or null after saying what is wrong with it. */
+function typedTerm(to: "add" | "enroll"): string | null {
+  const year = Number($<HTMLInputElement>(`tt-${to}-year`).value);
+  const term = `${year}${$<HTMLElement & { value: string }>(`tt-${to}-season`).value}`;
+  if (!Number.isInteger(year) || year < 2000 || year > 2100)
+    termMsg("Enter a year from 2000 to 2100.");
+  else if (termAge(term, plans.today()) === "future")
+    termMsg(`${term} is more than ${KEEP_YEARS} years ahead.`);
+  else return term;
+  return null;
 }
 
 function addFromTerms() {
   const t = termPlan();
   if (t === null) return;
-  const year = yearOf($<HTMLInputElement>("tt-add-year"));
-  if (year === null) return termMsg("Enter a year from 2000 to 2100.");
-  const term = `${year}${$<HTMLElement & { value: string }>("tt-add-season").value}`;
-  const age = termAge(term, plans.today());
-  if (age === "obsolete")
+  const term = typedTerm("add");
+  if (!term) return;
+  if (termAge(term, plans.today()) === "obsolete")
     return termMsg(`The ${term} schedule is obsolete: it is over ${KEEP_YEARS} years old.`);
-  if (age === "future") return termMsg(`${term} is more than ${KEEP_YEARS} years ahead.`);
   const s = plans.current();
   if (shownTerms(s, state.catalogTerms).includes(term))
     return termMsg(`${term} is already in your list.`);
@@ -1098,11 +1099,8 @@ function removeFromTerms() {
 function enrollFromTerms() {
   const t = termPlan();
   if (t === null) return;
-  const year = yearOf($<HTMLInputElement>("tt-enroll-year"));
-  if (year === null) return termMsg("Enter a year from 2000 to 2100.");
-  const term = `${year}${$<HTMLElement & { value: string }>("tt-enroll-season").value}`;
-  if (termAge(term, plans.today()) === "future")
-    return termMsg(`${term} is more than ${KEEP_YEARS} years ahead.`);
+  const term = typedTerm("enroll");
+  if (!term) return;
   plans.change((s) => setEnrolled(s, term));
   // Earlier terms may have dropped out of the list: move to the enrolled term if so.
   if (!state.terms.includes(state.term)) void pickTerm(term);
@@ -1571,6 +1569,7 @@ async function start(): Promise<void> {
         return showPlans(state.term);
       }
     },
+    onRefused: (term) => showPlans(term, true),
     ask,
     onWaiting: () => {
       $("tt-signin-note").hidden = true;

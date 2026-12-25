@@ -8,6 +8,7 @@ const REF = { term: TERM, slot: 1 };
 let cookie: string;
 let full: boolean; // storage refuses every write
 let answer: () => Response;
+let onRefused: ReturnType<typeof vi.fn<(term: string) => unknown>>;
 let reload: ReturnType<typeof vi.fn>;
 let stored: Map<string, string>;
 let page: EventTarget & { hidden: boolean };
@@ -29,6 +30,7 @@ beforeEach(async () => {
   full = false;
   answer = () => new Response("Sign in required", { status: 401 });
   reload = vi.fn();
+  onRefused = vi.fn();
   stored = new Map();
   page = Object.assign(new EventTarget(), {
     hidden: false,
@@ -61,6 +63,7 @@ beforeEach(async () => {
     ask: async () => "mine",
     onWaiting: none,
     onObsolete: none,
+    onRefused,
   });
 });
 afterEach(() => {
@@ -278,6 +281,37 @@ describe("how much the page asks of the server", () => {
       expect(ids()).toEqual(["1", "2"]);
     });
 
+    it("keeps the only copy of a change when another tab stores something", async () => {
+      await plans.pull([]);
+      add("1");
+      full = true;
+      add("2");
+      const told = {
+        key: "icu:timetable:v1:u1",
+        newValue: otherTab("9"),
+        storageArea: localStorage,
+      };
+      window.dispatchEvent(Object.assign(new Event("storage"), told));
+      expect(ids()).toEqual(["1", "2"]);
+      expect(leave()).toBe(true);
+      // The other tab's change stays too, once there is room to store both.
+      full = false;
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(getPlan(parseStore(kept()), TERM, 1).courseIds).toEqual(["1", "2"]);
+      expect(getPlan(parseStore(kept()), TERM, 2).courseIds).toEqual(["9"]);
+    });
+
+    it("sends what is still unsent when the page comes back with the Back button", async () => {
+      await plans.pull([]);
+      add("1");
+      vi.stubGlobal("navigator", { onLine: false });
+      window.dispatchEvent(new Event("pagehide"));
+      vi.stubGlobal("navigator", { onLine: true }); // the page was set aside: no "online" event
+      window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(account).toEqual(["1"]);
+    });
+
     it("warns before the page closes only while it holds the only copy", async () => {
       await plans.pull([]);
       add("1");
@@ -288,6 +322,45 @@ describe("how much the page asks of the server", () => {
       await vi.advanceTimersByTimeAsync(1000);
       expect(account).toEqual(["1", "2"]);
       expect(leave()).toBe(false);
+    });
+  });
+
+  describe("a plan the account refuses", () => {
+    /** The account no longer knows course "2". */
+    beforeEach(() => {
+      vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+        const { name, courseIds } = JSON.parse(String(init.body));
+        calls.push(courseIds.join());
+        if (courseIds.includes("2")) {
+          const errors = [{ id: "2", reason: "unknown" }];
+          return Response.json({ error: "invalid_plan", errors }, { status: 422 });
+        }
+        return Response.json({ ...REF, name, courseIds, updatedAt: new Date().toISOString() });
+      });
+    });
+
+    it("is sent again once the newest course list has corrected it", async () => {
+      await plans.pull([]);
+      onRefused.mockImplementation(async (term) => {
+        plans.change((s) => edit(s, term, 1, { courseIds: ids().filter((id) => id !== "2") }));
+      });
+      add("1");
+      add("2");
+      await vi.advanceTimersByTimeAsync(7000);
+      expect(onRefused.mock.calls).toEqual([[TERM]]);
+      expect(calls).toEqual(["1,2", "1"]);
+      expect(plans.status(REF).text).toBe("Saved");
+    });
+
+    it("is not sent again when the newest list changes nothing", async () => {
+      await plans.pull([]);
+      add("2");
+      await vi.advanceTimersByTimeAsync(600_000);
+      expect(calls).toEqual(["2"]);
+      expect(onRefused).toHaveBeenCalledTimes(1);
+      expect(plans.status(REF).text).toBe(
+        "Not saved: a course is no longer offered; reload the page",
+      );
     });
   });
 
