@@ -1,0 +1,70 @@
+name: Catalog majors
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Validate and report only, change nothing
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: catalog-update
+  cancel-in-progress: false
+jobs:
+  # Holds the ICU login, never the repository token. It runs only this repository's code: no packages.
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: catalog
+    outputs:
+      changed: ${{ steps.scrape.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Read, check and write the majors
+        id: scrape
+        run: npm run catalog:majors
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          ICU_USER: ${{ secrets.ICU_USER }}
+          ICU_PASS: ${{ secrets.ICU_PASS }}
+      - name: Hand over the checked files
+        if: steps.scrape.outputs.changed == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: catalog-majors
+          path: |
+            public/catalog/*.json
+            .build/catalog-report.md
+          include-hidden-files: true # the report is in .build
+          if-no-files-found: error
+          retention-days: 1
+  # A fresh machine that holds the repository token, never the login.
+  publish:
+    needs: scrape
+    if: needs.scrape.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: catalog
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: catalog-majors
+          path: .build/update
+      - name: Open pull request
+        run: .github/scripts/open-catalog-pr.sh
+        env:
+          GH_TOKEN: ${{ secrets.CATALOG_BOT_TOKEN }}
+          TARGET: ${{ vars.CATALOG_TARGET_BRANCH || 'main' }}
+          ISSUE: "235"
+          # Never "publish", so the owner always reads the run first.
+          VERDICT: review
+          REPO: ${{ github.repository }}

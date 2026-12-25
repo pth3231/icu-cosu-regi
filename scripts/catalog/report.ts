@@ -7,7 +7,7 @@ import { code } from "./html.ts";
 
 const LIST_MAX = 40;
 const VALUE_MAX = 80;
-const HEADLINE: Record<Verdict, string> = {
+export const HEADLINE: Record<Verdict, string> = {
   publish: "publish",
   review: "needs review (never auto-merged)",
   reject: "rejected, nothing is published",

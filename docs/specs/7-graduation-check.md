@@ -243,7 +243,7 @@ The import uses no Worker requests. It makes about 45 paced searches for one aca
 
 ## Work items
 
-Order: 1, 2, 3 (#127), then 4, 5, 6, 7. Item 6 also needs Milestone 5 work items 1 to 3.
+Order: 1 and 3 (#235), 2 (#127), then 4, 5, 6, 7. Item 6 also needs Milestone 5 work items 1 to 3.
 
 ### 1. Major data and filter rule (STANDARD)
 

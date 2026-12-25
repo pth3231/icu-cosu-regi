@@ -91,6 +91,15 @@ describe("buildUpdate", () => {
     ]);
   });
 
+  it("keeps the date of the major list in the index, and adds none without one", () => {
+    const index = (majors?: string) => {
+      const r = buildUpdate({ prev: [], pages: [page()], date: DATE, majors });
+      return JSON.parse(r.files.find((f) => f.path.endsWith("index.json"))?.content ?? "{}");
+    };
+    expect(index("2026-11-05").majors).toBe("2026-11-05");
+    expect(index()).not.toHaveProperty("majors");
+  });
+
   it("keeps the past year's terms after April, and reports no change as unchanged", () => {
     const courses = base()[0]?.courses ?? [];
     const past: Catalog[] = base();

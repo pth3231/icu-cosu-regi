@@ -74,7 +74,8 @@ describe("the scripts that get the ICU login", () => {
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  it.each(["catalog:update", "catalog:login-check"])("%s runs without any package", (name) => {
+  const jobs = ["catalog:update", "catalog:login-check", "catalog:majors"];
+  it.each(jobs)("%s runs without any package", (name) => {
     // A copy outside the repository, so no node_modules folder can be found.
     for (const p of ["package.json", "scripts", "src"])
       cpSync(p, join(dir, p), { recursive: true });
@@ -93,7 +94,7 @@ describe("the script that opens the catalog pull request", () => {
     mkdirSync(join(dir, path, ".."), { recursive: true });
     writeFileSync(join(dir, path), content, { mode: 0o755 });
   };
-  const run = () =>
+  const run = (env: Record<string, string> = {}) =>
     spawnSync(script, {
       cwd: dir,
       encoding: "utf8",
@@ -104,6 +105,7 @@ describe("the script that opens the catalog pull request", () => {
         ISSUE: "89",
         VERDICT: "publish",
         REPO: "o/r",
+        ...env,
       },
     });
   const calls = () =>
@@ -131,7 +133,15 @@ describe("the script that opens the catalog pull request", () => {
     expect(calls()).toMatch(/gh pr merge .*--auto --merge/);
   });
 
-  it.each(["other.json", "2026X.json", "2026A.json.js", "a 2026A.json"])(
+  it("takes the major list too, and leaves the pull request of a review run open", () => {
+    put(".build/update/public/catalog/majors.json", "new majors");
+    expect(run({ VERDICT: "review" }).status).toBe(0);
+    expect(readFileSync(join(dir, "public/catalog/majors.json"), "utf8")).toBe("new majors");
+    expect(calls()).toMatch(/gh pr create/);
+    expect(calls()).not.toMatch(/gh pr merge/);
+  });
+
+  it.each(["other.json", "majors.json.js", "2026X.json", "2026A.json.js", "a 2026A.json"])(
     "stops before it touches git when the update holds %s",
     (name) => {
       put(`.build/update/public/catalog/${name}`, "x");
@@ -149,7 +159,6 @@ describe("the script that opens the catalog pull request", () => {
 
 describe("the catalog update workflow", () => {
   const text = source("catalog-update.yml");
-  const jobs = jobsOf(text);
   const prScript = readFileSync(".github/scripts/open-catalog-pr.sh", "utf8");
 
   it("is a dry run by default when started by hand", () => {
@@ -179,6 +188,19 @@ describe("the catalog update workflow", () => {
     expect(prScript).not.toMatch(/--admin/);
   });
 
+  it("opens the pull request without force, without touching main or develop directly", () => {
+    expect(prScript).not.toMatch(/--force|push -f|--force-with-lease|set -x/);
+    expect(prScript).not.toMatch(/push[^\n]*\b(main|develop)\b/);
+    expect(prScript).toMatch(/gh pr create[^\n]*--base "\$TARGET"/);
+    expect(prScript).toMatch(/git add public\/catalog\b/);
+    expect(prScript).not.toMatch(/git add (-A|\.)/);
+  });
+});
+
+describe.each(["catalog-update.yml", "catalog-majors.yml"])("the two jobs of %s", (f) => {
+  const text = source(f);
+  const jobs = jobsOf(text);
+
   it("does not leave the workflow token in git, and uses the repository token only to open the pull request", () => {
     expect(text).toMatch(/persist-credentials:\s*false/);
     const lines = text.split("\n").filter((l) => l.includes("CATALOG_BOT_TOKEN"));
@@ -207,13 +229,29 @@ describe("the catalog update workflow", () => {
     );
     expect(jobs.get("publish")).toMatch(/path: \.build\/update\n/);
   });
+});
 
-  it("opens the pull request without force, without touching main or develop directly", () => {
-    expect(prScript).not.toMatch(/--force|push -f|--force-with-lease|set -x/);
-    expect(prScript).not.toMatch(/push[^\n]*\b(main|develop)\b/);
-    expect(prScript).toMatch(/gh pr create[^\n]*--base "\$TARGET"/);
-    expect(prScript).toMatch(/git add public\/catalog\b/);
-    expect(prScript).not.toMatch(/git add (-A|\.)/);
+describe("the major import workflow", () => {
+  const text = source("catalog-majors.yml");
+
+  it("starts by hand only, as a dry run by default", () => {
+    const triggers = text.slice(text.indexOf("\non:"), text.indexOf("\npermissions:"));
+    expect(triggers.match(/^ {2}\w+:/gm)).toEqual(["  workflow_dispatch:"]);
+    expect(triggers).toMatch(/dry_run:[\s\S]*?default:\s*true/);
+    expect(text).toMatch(/DRY_RUN:\s*\$\{\{ inputs\.dry_run \}\}/);
+  });
+
+  it("never runs beside the weekly update, and stops after 30 minutes", () => {
+    expect(text).toMatch(
+      /concurrency:\s*\n\s+group:\s*catalog-update\s*\n\s+cancel-in-progress:\s*false/,
+    );
+    expect(text).toMatch(/timeout-minutes:\s*30\n/);
+  });
+
+  it("opens a pull request that never merges itself", () => {
+    expect(text).toMatch(/run: \.github\/scripts\/open-catalog-pr\.sh/);
+    expect(text).toMatch(/^\s+VERDICT: review$/m);
+    expect(text).not.toMatch(/merge|contents: write|pull-requests/);
   });
 });
 

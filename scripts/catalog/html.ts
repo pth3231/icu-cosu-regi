@@ -56,6 +56,31 @@ export function readForms(html: string): Form[] {
   return forms;
 }
 
+export type Select = { name: string; options: { value: string; label: string }[] };
+
+/** Every named dropdown with its options. An option without a value sends its text, as in a browser. */
+export function readSelects(html: string): Select[] {
+  const selects = html.matchAll(new RegExp(`<select\\b${TAG_BODY}>([\\s\\S]*?)</select>`, "gi"));
+  return [...selects].map((s) => ({
+    name: attributes(s[1] ?? "").name ?? "",
+    options: [
+      ...(s[2] ?? "").matchAll(new RegExp(`<option\\b${TAG_BODY}>([\\s\\S]*?)(?=</?opt|$)`, "gi")),
+    ].map((o) => {
+      const label = plainText(o[2] ?? "");
+      return { value: attributes(o[1] ?? "").value ?? label, label };
+    }),
+  }));
+}
+
+/** The names of the page's form controls, never their values. */
+export const controlNames = (html: string): string[] => [
+  ...new Set(
+    [...html.matchAll(new RegExp(`<(?:input|select|textarea)\\b${TAG_BODY}>`, "gi"))].map(
+      (m) => attributes(m[1] ?? "").name ?? "",
+    ),
+  ),
+];
+
 /** The address of a `<meta http-equiv="refresh">` redirect, if the page has one. */
 export function metaRefresh(html: string): string | null {
   for (const m of html.matchAll(new RegExp(`<meta\\b${TAG_BODY}>`, "gi"))) {
