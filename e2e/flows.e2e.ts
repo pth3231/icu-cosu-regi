@@ -303,7 +303,7 @@ test.describe("admin graduation rules", () => {
     await page.getByRole("button", { name: "Open" }).click();
     await expect(page.getByRole("status")).toContainText("Copied from 2025. Not saved yet");
 
-    const text = page.getByLabel("Rules (JSON text)");
+    const text = page.getByLabel("Rules (JSON text, at most 64 KB)");
     const copied = await text.inputValue();
     const wrong = copied.replace('"total":130', '"total":"many"');
     await text.fill(wrong);
@@ -314,6 +314,16 @@ test.describe("admin graduation rules", () => {
     await expect(text).toHaveAccessibleDescription(/total must be a number from 1 to 300/);
     await expectGoodLayout();
     await alert.getByRole("link", { name: /^total/ }).click();
+    // Below the sticky header, with room for the label.
+    await expect
+      .poll(() =>
+        text.evaluate(
+          (e) =>
+            (e.closest("label") as Element).getBoundingClientRect().top -
+            (document.querySelector("header") as Element).getBoundingClientRect().bottom,
+        ),
+      )
+      .toBeGreaterThanOrEqual(0);
     await expect(text).toBeInViewport();
 
     await text.fill(copied.replace('"total":130', '"total":131'));

@@ -318,6 +318,26 @@ describe("saving", () => {
     expect(html.match(/<li>/g)?.length).toBeLessThan(30);
   });
 
+  it("refuses a name that is used twice, but not in two places or inside a text", async () => {
+    const cookie = await signInAs("admin");
+    const twice = [
+      body().replace('"total":', '"total":130,"total":'),
+      body().replace('"total":', '"to\\u0074al" : 130, "total":'),
+      body().replace('"min":', '"min":1,"min":'),
+    ];
+    for (const text of twice) {
+      const res = await post("/admin/rules/2025", cookie, save({ body: text }));
+      expect(res.status).toBe(422);
+      const html = await res.text();
+      expect(plain(html)).toMatch(/"(total|min)" is there twice/);
+      expect(typed(html)).toBe(text);
+    }
+    expect(await contents()).toEqual(seeded());
+    const once = body().replace('"Biology"', JSON.stringify('{"a": 1, "a": \\"'));
+    expect(once).not.toBe(body());
+    expect((await post("/admin/rules/2025", cookie, save({ body: once }))).status).toBe(303);
+  });
+
   it("counts the size of the rules in bytes", async () => {
     const cookie = await signInAs("admin");
     const max = 64 * 1024;
@@ -325,9 +345,17 @@ describe("saving", () => {
     const wide = body().replace('"Biology"', `"${"生".repeat(60)}"`);
     const bytes = new TextEncoder().encode(wide).length;
     const fits = wide + " ".repeat(max - bytes);
+    withMajors(); // the page then looks for the typed rules' majors
+    const parse = vi.spyOn(JSON, "parse");
     const over = await post("/admin/rules/2025", cookie, save({ body: `${fits} ` }));
+    expect(parse.mock.calls.filter(([text]) => text === `${fits} `)).toEqual([]);
+    parse.mockRestore();
     expect(over.status).toBe(422);
-    expect(await over.text()).toContain("64 KB");
+    const html = await over.text();
+    expect(html).toContain("The rules can have at most 64 KB of text.");
+    // The browser stops typing at the limit, so a form is not refused as a whole and lost.
+    expect(html).toMatch(/<textarea[^>]* maxlength="65536"/);
+    expect(html).toContain("Rules (JSON text, at most 64 KB)");
     expect(await contents()).toEqual(seeded());
     expect((await post("/admin/rules/2025", cookie, save({ body: fits }))).status).toBe(303);
     expect((await contents())[0]?.[1]).toBe(fits);
@@ -381,7 +409,10 @@ describe("a session that ended while the page was open", () => {
     await post("/auth/logout", cookie, "");
     for (const intent of ["save", "add-major"]) {
       const fields = save({ intent, body: '{"mine": "<b>"', major: "12", into: "biology" });
+      const parse = vi.spyOn(JSON, "parse");
       const res = await post("/admin/rules/2025", cookie, fields);
+      expect(parse.mock.calls.filter(([text]) => text === fields.body)).toEqual([]);
+      parse.mockRestore();
       expect(res.status).toBe(401);
       const html = await res.text();
       expect(typed(html)).toBe(fields.body);
@@ -537,7 +568,18 @@ describe("a database that cannot be read or written", () => {
     for (const path of ["/admin/rules", "/admin/rules/2025"]) {
       expect((await call(path, { headers: { cookie } })).status).toBe(500);
     }
-    expect((await post("/admin/rules/2025", cookie, save())).status).toBe(500);
+    for (const intent of ["save", "add-major"]) {
+      const fields = save({ intent, major: "12", into: "biology" });
+      const res = await post("/admin/rules/2025", cookie, fields);
+      expect(res.status).toBe(500);
+      const html = await res.text();
+      expect(html).toContain("Nothing was saved");
+      expect(typed(html)).toBe(fields.body);
+      expect(sourceOf(html)).toBe(SOURCE);
+      expect(log.mock.lastCall?.[0]).toMatch(
+        /^POST \/admin\/rules\/2025: rules not saved: .*grad_rules/,
+      );
+    }
     const gone = { intent: "delete", confirm: "yes" };
     expect((await post("/admin/rules/2025", cookie, gone)).status).toBe(500);
     expect(log.mock.calls.join("\n")).not.toContain("@");

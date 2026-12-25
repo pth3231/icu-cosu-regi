@@ -193,11 +193,14 @@ const editor = (
     done,
     errors = [],
     signedOut = false,
-  }: { done?: string; errors?: Problem[]; signedOut?: boolean } = {},
+    failed = false,
+  }: { done?: string; errors?: Problem[]; signedOut?: boolean; failed?: boolean } = {},
 ) => {
   const savedRules = saved && parseRules(saved.body);
-  const typedRules = parseRules(body);
-  const targets = (typedRules.ok ? typedRules : savedRules?.ok ? savedRules : null)?.rules.majors;
+  const typedRules = majors && readRules(body); // only the add-major form needs them
+  const targets = (
+    typedRules && "rules" in typedRules ? typedRules : savedRules?.ok ? savedRules : null
+  )?.rules.majors;
   const described = (field: Problem["field"]) => ({
     id: field,
     "aria-invalid": errors.some((e) => e.field === field) ? ("true" as const) : undefined,
@@ -211,6 +214,12 @@ const editor = (
       <h1 class="text-2xl font-bold tracking-tight">Rules for {year}</h1>
       {done && <Done text={done} />}
       {signedOut && <SignInAgain />}
+      {failed && (
+        <p role="alert" class="tt-error">
+          Nothing was saved. The server had a problem. Your text is still here: try again in a
+          moment.
+        </p>
+      )}
       {errors.length > 0 && (
         <div role="alert" id="errors" class="tt-error">
           <p>Nothing was saved. Correct this:</p>
@@ -248,10 +257,11 @@ const editor = (
             />
           </label>
           <label class="font-medium">
-            Rules (JSON text)
+            Rules (JSON text, at most 64 KB)
             <textarea
               name="body"
               rows={24}
+              maxlength={MAX_BODY}
               spellcheck={false}
               autocapitalize="off"
               class="field mt-1 block font-mono font-normal"
@@ -341,7 +351,7 @@ const editor = (
         )}
       </div>
     </Layout>,
-    signedOut ? 401 : errors.length > 0 ? 422 : 200,
+    signedOut ? 401 : failed ? 500 : errors.length > 0 ? 422 : 200,
   );
 };
 
@@ -378,12 +388,31 @@ const checkSource = (source: string): Problem[] =>
         },
       ];
 
+/** A name used twice in one object of valid JSON. The parser would keep the last and drop the rest. */
+function repeatedName(json: string): string | undefined {
+  const open: Set<string>[] = [];
+  for (const [token, text, colon] of json.matchAll(/("[^"\\]*(?:\\.[^"\\]*)*")(\s*:)?|[{}]/g)) {
+    if (token === "{") open.push(new Set());
+    else if (token === "}") open.pop();
+    else if (text && colon) {
+      const name: string = JSON.parse(text); // the same name can be written with escapes
+      if (open.at(-1)?.has(name)) return name;
+      open.at(-1)?.add(name);
+    }
+  }
+}
+
 /** The rules in the text box. The size is counted in bytes; the table's own limit counts characters. */
 function readRules(body: string): { rules: Rules } | { errors: Problem[] } {
   if (new TextEncoder().encode(body).length > MAX_BODY) {
     return { errors: [{ field: "body", text: "The rules can have at most 64 KB of text." }] };
   }
   const parsed = parseRules(body);
+  const twice = parsed.ok ? repeatedName(body) : undefined;
+  if (twice !== undefined) {
+    const text = `"${twice}" is there twice in the same { }. Keep one.`;
+    return { errors: [{ field: "body", text }] };
+  }
   if (parsed.ok) return parsed;
   return { errors: parsed.errors.map((text) => ({ field: "body", text })) };
 }
@@ -473,13 +502,20 @@ adminRules.post("/:year", formLimit, requireUserKeepTyped, adminOnly, async (c) 
   }
   const { intent, typed } = post;
   const errors = intent === "save" ? saveProblems(typed) : [];
-  if (intent === "save" && errors.length === 0) {
-    // shortcut: the last save wins, compare the saved date first when there is a second admin.
-    await saveRules(c.env.DB, year, typed.body, typed.source);
-    return c.redirect(`/admin/rules/${year}?done=saved`, 303);
+  try {
+    if (intent === "save" && errors.length === 0) {
+      // shortcut: the last save wins, compare the saved date first when there is a second admin.
+      await saveRules(c.env.DB, year, typed.body, typed.source);
+      return c.redirect(`/admin/rules/${year}?done=saved`, 303);
+    }
+    const [rows, majors] = await Promise.all([listRules(c.env.DB), loadMajors(c)]);
+    const result = intent === "save" ? { errors } : addMajor(typed, majors);
+    const saved = rows.find((r) => r.entryYear === year);
+    return editor(c, year, saved, majors, { ...typed, ...result }, result);
+  } catch (err) {
+    // The app's error page would lose the typed text.
+    const cause = err instanceof Error ? err.message : String(err);
+    console.error(`${c.req.method} ${c.req.path}: rules not saved: ${cause.slice(0, 300)}`);
+    return editor(c, year, undefined, null, typed, { failed: true });
   }
-  const [rows, majors] = await Promise.all([listRules(c.env.DB), loadMajors(c)]);
-  const result = intent === "save" ? { errors } : addMajor(typed, majors);
-  const saved = rows.find((r) => r.entryYear === year);
-  return editor(c, year, saved, majors, { ...typed, ...result }, result);
 });

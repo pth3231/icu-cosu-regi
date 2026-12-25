@@ -203,6 +203,8 @@
     border-radius: 0.875rem;
     background: var(--color-surface);
     padding: 0.5rem 0.9rem;
+    /* Links from an error list must not leave the field under the sticky header. */
+    scroll-margin-top: 7rem;
   }
   .field::placeholder {
     color: var(--color-ink-soft);
@@ -259,10 +261,6 @@
   }
   .record-wide {
     grid-column: 1 / -1;
-  }
-  /* Links from the error list must not leave the field under the sticky header. */
-  .record-row .field {
-    scroll-margin-top: 7rem;
   }
   .record-check {
     position: relative;
