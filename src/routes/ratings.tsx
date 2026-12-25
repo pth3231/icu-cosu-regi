@@ -3,7 +3,17 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { Child } from "hono/jsx";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { requireUser, requireUserPage } from "../auth/session";
+import { guard, requireUser, requireUserPage } from "../auth/session";
+import {
+  addComment,
+  addReply,
+  type Comment,
+  deletePost,
+  discussedPairings,
+  listComments,
+  type Post,
+  placeOf,
+} from "../db/posts";
 import {
   deleteRating,
   type Group,
@@ -15,6 +25,7 @@ import {
 import type { Env } from "../env";
 import {
   type Criterion,
+  cleanBody,
   instructorsOf,
   isKnownInCatalog,
   isPerson,
@@ -25,10 +36,14 @@ import type { Course } from "../timetable/catalog";
 import { loadCatalog } from "../timetable/load";
 import { currentTerm, jstDate } from "../timetable/terms";
 import { Layout } from "../views/layout";
+import { SignInAgain } from "../views/sign-in-again";
 
 const MAX_BODY = 16 * 1024;
 const CODE = /^[A-Z0-9]{1,10}$/;
 const TERM = /^\d{4}[SAW]$/;
+const POST_ID = /^\d{1,16}$/;
+const PAGE = /^([1-9]\d{0,2}|1000)$/;
+const MAX_POST = 1000;
 const FORM = /^application\/x-www-form-urlencoded\b/i;
 const LABEL: Record<Criterion, string> = {
   teaching: "Teaching",
@@ -41,7 +56,8 @@ type Fields = Record<string, unknown>;
 
 export const ratings = new Hono<Env>();
 
-const pairingUrl = (pairing: Pairing) => `/ratings/pairing?${new URLSearchParams(pairing)}`;
+const pairingUrl = (pairing: Pairing, page = 1) =>
+  `/ratings/pairing?${new URLSearchParams({ ...pairing, ...(page > 1 && { page: String(page) }) })}`;
 /** Keeps the chosen term in a link, when there is one. */
 const inTerm = (term?: string): Record<string, string> => (term ? { term } : {});
 
@@ -110,13 +126,19 @@ async function findPairings(
   group: Group,
   term = currentTerm(jstDate(Date.now())),
 ): Promise<Awaited<ReturnType<typeof groupRatings>> | Response> {
-  const known = await groupRatings(c.env.DB, c.get("user").id, group);
+  const [known, discussed] = await Promise.all([
+    groupRatings(c.env.DB, c.get("user").id, group),
+    discussedPairings(c.env.DB, group),
+  ]);
   const rated = known.pairings;
   // One pairing that is found already needs no catalog.
   if (group.code !== undefined && group.name !== undefined && rated.length) return known;
   const loaded = await loadCatalog(c.env.ASSETS, c.req.url, term);
-  const unrated = (loaded.ok ? listed(loaded.catalog.courses, group) : [])
-    .filter((p) => !rated.some((r) => r.code === p.code && r.name === p.name))
+  const inCatalog = loaded.ok ? listed(loaded.catalog.courses, group) : [];
+  const key = (p: { code: string; name: string }) => `${p.code} ${p.name}`;
+  const have = new Set(rated.map(key));
+  const unrated = [...new Map([...inCatalog, ...discussed].map((p) => [key(p), p])).values()]
+    .filter((p) => !have.has(key(p)))
     .map((p) => ({
       ...p,
       scores: { teaching: null, attitude: null, difficulty: null },
@@ -128,7 +150,6 @@ async function findPairings(
     }
     return refuse(c, 404, "Not found", missing(group));
   }
-  const key = (p: PairingRatings) => `${p.code} ${p.name}`;
   const pairings = [...rated, ...unrated].sort((a, b) => (key(a) < key(b) ? -1 : 1));
   return { ...known, pairings };
 }
@@ -228,6 +249,122 @@ const RatingForm = ({ pairing, own }: { pairing: Pairing; own: PairingRatings["o
   </form>
 );
 
+const PostForm = ({
+  action,
+  label,
+  submit,
+  pairing,
+  text = "",
+  badge = false,
+}: {
+  action: string;
+  label: string;
+  submit: string;
+  pairing?: Pairing;
+  text?: string;
+  /** Whether the post will show the Professor badge. */
+  badge?: boolean;
+}) => (
+  <form method="post" action={action} class="grid gap-3">
+    <p class="text-sm text-ink-soft">
+      Your instructor can read this. Do not include details that identify you. The way you write can
+      also give you away.
+      {badge &&
+        " Your reply shows a Professor badge and no name. Few professors have an account here, so readers may guess who you are."}
+    </p>
+    {pairing && <PairingFields pairing={pairing} />}
+    <label class="font-medium">
+      {label}
+      <textarea name="body" required maxlength={MAX_POST} rows={4} class="field mt-1 font-normal">
+        {text}
+      </textarea>
+    </label>
+    <button type="submit" class="btn btn-primary">
+      {submit}
+    </button>
+  </form>
+);
+
+const CommentForm = ({ pairing, text }: { pairing: Pairing; text?: string }) => (
+  <PostForm
+    action="/ratings/comments"
+    label="Your comment"
+    submit="Post your comment"
+    pairing={pairing}
+    text={text}
+  />
+);
+
+const ReplyForm = ({ id, text, badge }: { id: number; text?: string; badge?: boolean }) => (
+  <PostForm
+    action={`/ratings/posts/${id}/reply`}
+    label="Your reply"
+    submit="Post your reply"
+    text={text}
+    badge={badge}
+  />
+);
+
+const monthText = (month: string) =>
+  new Date(`${month}-01`).toLocaleDateString("en", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
+const PostText = ({ post }: { post: Post }) => {
+  const kind = post.parentId === null ? "comment" : "reply";
+  if (post.state === "removed") return <p class="text-ink-soft">Removed by its author</p>;
+  return (
+    <>
+      <p class="text-sm text-ink-soft">
+        {post.asProfessor === 1 && (
+          <span class="rounded-full bg-sunken px-2 py-0.5 font-medium text-ink">Professor</span>
+        )}{" "}
+        {monthText(post.month)}
+        {post.mine === 1 && `, your ${kind}`}
+      </p>
+      {post.state === "hidden" ? (
+        <p class="mt-1 text-ink-soft">Hidden by the admin</p>
+      ) : (
+        <p class="mt-1 whitespace-pre-wrap wrap-anywhere">{post.body}</p>
+      )}
+      {post.mine === 1 && (
+        <details>
+          <summary class="w-fit py-3 font-medium">Delete your {kind}</summary>
+          <form method="post" action={`/ratings/posts/${post.id}/delete`}>
+            <p class="text-ink-soft">This cannot be undone.</p>
+            <button type="submit" class="btn btn-quiet mt-2">
+              Delete your {kind} now
+            </button>
+          </form>
+        </details>
+      )}
+    </>
+  );
+};
+
+const CommentItem = ({ comment, badge }: { comment: Comment; badge: boolean }) => (
+  <li id={`p${comment.id}`} class="panel scroll-mt-20">
+    <PostText post={comment} />
+    {comment.replies.length > 0 && (
+      <ul class="mt-3 grid gap-4 pl-5" aria-label="Replies">
+        {comment.replies.map((reply) => (
+          <li>
+            <PostText post={reply} />
+          </li>
+        ))}
+      </ul>
+    )}
+    {comment.takesReplies && (
+      <details>
+        <summary class="w-fit py-3 font-medium">Reply to this comment</summary>
+        <ReplyForm id={comment.id} badge={badge} />
+      </details>
+    )}
+  </li>
+);
+
 ratings.get("/", requireUserPage, async (c) => {
   const user = c.get("user");
   const own = await ownRatings(c.env.DB, user.id);
@@ -319,10 +456,13 @@ ratings.get("/professor", requireUserPage, async (c) => {
 
 ratings.get("/pairing", requireUserPage, async (c) => {
   const user = c.get("user");
-  const pairing = parsePairing(c.req.query());
-  if (!pairing) return badRequest(c);
+  const query = c.req.query();
+  const pairing = parsePairing(query);
+  if (!pairing || !PAGE.test(query.page ?? "1")) return badRequest(c);
   const found = await findPairing(c, pairing);
   if (found instanceof Response) return found;
+  const page = Number(query.page ?? 1);
+  const { comments, more } = await listComments(c.env.DB, user.id, pairing, page);
   const { code, name, term } = pairing;
   const canRate = user.role !== "professor";
   return c.html(
@@ -345,35 +485,72 @@ ratings.get("/pairing", requireUserPage, async (c) => {
         )}
       </div>
       <div class="mt-6 grid items-start gap-6 lg:grid-cols-2">
-        <PublicScores criteria={criteriaOf(name)} scores={found.scores} />
-        <section class="panel">
-          <h2 class="text-lg font-semibold">Your rating</h2>
+        <div class="grid gap-6">
+          <PublicScores criteria={criteriaOf(name)} scores={found.scores} />
+          <section class="panel">
+            <h2 class="text-lg font-semibold">Your rating</h2>
+            {canRate ? (
+              <>
+                <p id="scale" class="mt-1 text-ink-soft">
+                  From 1 (lowest) to 10 (highest). For difficulty, 10 is the hardest.
+                </p>
+                <RatingForm pairing={pairing} own={found.own} />
+                <p class="mt-3 text-sm text-ink-soft">
+                  Other students and professors cannot see who rated. The scores you see leave out
+                  your own rating.
+                </p>
+              </>
+            ) : (
+              <p class="mt-1 text-ink-soft">Professors cannot rate courses.</p>
+            )}
+            {found.own && (
+              <details class="mt-4">
+                <summary class="w-fit py-3 font-medium">Delete your rating</summary>
+                <form method="post" action="/ratings/pairing/delete">
+                  <PairingFields pairing={pairing} />
+                  <p class="text-ink-soft">This cannot be undone. You can rate again later.</p>
+                  <button type="submit" class="btn btn-quiet mt-2">
+                    Delete your rating of {code}
+                  </button>
+                </form>
+              </details>
+            )}
+          </section>
+        </div>
+        <section id="comments" class="scroll-mt-20">
+          <h2 class="text-lg font-semibold">Comments</h2>
+          <p class="mt-1 text-ink-soft">
+            Students and professors can reply. Names are not shown. The Professor badge does not
+            mean the instructor of this class.
+          </p>
           {canRate ? (
-            <>
-              <p id="scale" class="mt-1 text-ink-soft">
-                From 1 (lowest) to 10 (highest). For difficulty, 10 is the hardest.
-              </p>
-              <RatingForm pairing={pairing} own={found.own} />
-              <p class="mt-3 text-sm text-ink-soft">
-                Other students and professors cannot see who rated. The scores you see leave out
-                your own rating.
-              </p>
-            </>
+            <div class="panel mt-3">
+              <CommentForm pairing={pairing} />
+            </div>
           ) : (
-            <p class="mt-1 text-ink-soft">Professors cannot rate courses.</p>
+            <p class="mt-3">Professors can reply, but cannot start a comment.</p>
           )}
-          {found.own && (
-            <details class="mt-4">
-              <summary class="w-fit py-3 font-medium">Delete your rating</summary>
-              <form method="post" action="/ratings/pairing/delete">
-                <PairingFields pairing={pairing} />
-                <p class="text-ink-soft">This cannot be undone. You can rate again later.</p>
-                <button type="submit" class="btn btn-quiet mt-2">
-                  Delete your rating of {code}
-                </button>
-              </form>
-            </details>
+          {comments.length === 0 ? (
+            <p class="panel mt-4">{page === 1 ? "No comments yet" : "No more comments"}</p>
+          ) : (
+            <ul class="mt-4 grid gap-4">
+              {comments.map((comment) => (
+                <CommentItem comment={comment} badge={user.role === "professor"} />
+              ))}
+            </ul>
           )}
+          <div class="mt-4 flex flex-wrap gap-2">
+            {page > 1 && (
+              <a href={`${pairingUrl(pairing, page - 1)}#comments`} class="btn btn-quiet">
+                Newer comments
+              </a>
+            )}
+            {more && page < 1000 && (
+              <a href={`${pairingUrl(pairing, page + 1)}#comments`} class="btn btn-quiet">
+                Older comments
+              </a>
+            )}
+          </div>
         </section>
       </div>
     </Layout>,
@@ -419,4 +596,98 @@ ratings.post("/pairing/delete", requireUser, limitBody, async (c) => {
   // Without the viewer's rating an old pairing may be gone, and its page with it.
   const gone = (await findPairing(c, pairing)) instanceof Response;
   return c.redirect(gone ? "/ratings" : pairingUrl(pairing), 303);
+});
+
+/** A post that was not saved: why, and its form again with the typed text. */
+const keepTyped = (c: Context<Env>, status: 400 | 401 | 404 | 429, why: Child, form: Child) =>
+  c.html(
+    <Layout title="Nothing was saved" user={c.get("user")}>
+      <h1 class="text-2xl font-bold tracking-tight">Nothing was saved</h1>
+      <div class="mt-2 grid max-w-prose gap-4">
+        {why}
+        {form}
+      </div>
+    </Layout>,
+    status,
+  );
+const BAD_TEXT = (
+  <p>Write 1 to {MAX_POST} characters, without control characters. Correct the text and send it.</p>
+);
+const DAILY_LIMIT = (
+  <p>You have reached the daily limit for comments and replies. Copy your text for tomorrow.</p>
+);
+const typed = (fields: Fields | null) => (typeof fields?.body === "string" ? fields.body : null);
+
+async function commentFields(c: Context<Env>) {
+  const fields = await formFields(c, ["code", "name", "term", "body"]);
+  const pairing = fields && parsePairing(fields);
+  const text = typed(fields);
+  return pairing && text !== null ? { pairing, text } : null;
+}
+const requireUserComment = guard(async (c) => {
+  const sent = await commentFields(c);
+  if (!sent) return c.text("Sign in required", 401);
+  return keepTyped(c, 401, <SignInAgain />, <CommentForm {...sent} />);
+});
+
+ratings.post("/comments", limitBody, requireUserComment, async (c) => {
+  const user = c.get("user");
+  if (user.role === "professor") {
+    return refuse(c, 403, "Nothing was saved", "Professors can reply, but cannot start a comment.");
+  }
+  const sent = await commentFields(c);
+  if (!sent) return badRequest(c);
+  const { pairing } = sent;
+  const body = cleanBody(sent.text, MAX_POST);
+  if (body === null) return keepTyped(c, 400, BAD_TEXT, <CommentForm {...sent} />);
+  const found = await findPairing(c, pairing);
+  if (found instanceof Response) return found;
+  const id = await addComment(c.env.DB, user.id, pairing, body);
+  if (id === "limit") return keepTyped(c, 429, DAILY_LIMIT, <CommentForm {...sent} />);
+  const place = await placeOf(c.env.DB, id);
+  return c.redirect(`${pairingUrl(pairing, place?.page)}#p${id}`, 303);
+});
+
+/** The id in the address, or null. */
+const postId = (c: Context<Env>) => {
+  const id = c.req.param("id") ?? "";
+  return POST_ID.test(id) ? Number(id) : null;
+};
+async function replyFields(c: Context<Env>) {
+  const id = postId(c);
+  const text = typed(await formFields(c, ["body"]));
+  return id !== null && text !== null ? { id, text } : null;
+}
+const requireUserReply = guard(async (c) => {
+  const sent = await replyFields(c);
+  if (!sent) return c.text("Sign in required", 401);
+  return keepTyped(c, 401, <SignInAgain />, <ReplyForm {...sent} />);
+});
+
+ratings.post("/posts/:id/reply", limitBody, requireUserReply, async (c) => {
+  const sent = await replyFields(c);
+  if (!sent) return badRequest(c);
+  const form = <ReplyForm {...sent} badge={c.get("user").role === "professor"} />;
+  const body = cleanBody(sent.text, MAX_POST);
+  if (body === null) return keepTyped(c, 400, BAD_TEXT, form);
+  const id = await addReply(c.env.DB, c.get("user").id, sent.id, body);
+  if (id === "limit") return keepTyped(c, 429, DAILY_LIMIT, form);
+  const place = id === "missing" ? null : await placeOf(c.env.DB, id);
+  if (!place) {
+    const why = <p>The comment is gone or takes no more replies. Your text is below.</p>;
+    return keepTyped(c, 404, why, form);
+  }
+  const { code, name, page, commentId } = place;
+  return c.redirect(`${pairingUrl({ code, name }, page)}#p${commentId}`, 303);
+});
+
+ratings.post("/posts/:id/delete", requireUser, limitBody, async (c) => {
+  const id = postId(c);
+  if (id === null || !(await formFields(c, []))) return badRequest(c);
+  const place = (await deletePost(c.env.DB, c.get("user").id, id)) && (await placeOf(c.env.DB, id));
+  if (!place) return refuse(c, 404, "Not found", "You have no such comment or reply.");
+  const { code, name, page, commentId } = place;
+  // Without this post an old pairing may be gone, and its page with it.
+  const gone = (await findPairing(c, { code, name })) instanceof Response;
+  return c.redirect(gone ? "/ratings" : `${pairingUrl({ code, name }, page)}#p${commentId}`, 303);
 });

@@ -1,4 +1,5 @@
 import { type Criterion, type Published, publish, type Scores } from "../ratings/rules";
+import { countedWrite } from "./write-quota";
 
 type PublicScores = Record<Criterion, Published | null>;
 export type PairingRatings = {
@@ -125,33 +126,19 @@ export async function saveRating(
   instructor: string,
   scores: Scores,
 ): Promise<boolean> {
-  try {
-    await db.batch([
-      db
-        .prepare(
-          `INSERT INTO write_quota (user_id, day, ratings) VALUES (?1, date('now', '+9 hours'), 1)
-           ON CONFLICT (user_id) DO UPDATE SET
-             ratings = CASE WHEN day = excluded.day THEN ratings + 1 ELSE 1 END,
-             posts = CASE WHEN day = excluded.day THEN posts ELSE 0 END,
-             flags = CASE WHEN day = excluded.day THEN flags ELSE 0 END,
-             course_reports = CASE WHEN day = excluded.day THEN course_reports ELSE 0 END,
-             day = excluded.day`,
-        )
-        .bind(userId),
-      db
-        .prepare(
-          `INSERT INTO ratings (user_id, course_code, instructor, teaching, attitude, difficulty)
-           VALUES (?, ?, ?, ?, ?, ?)
-           ON CONFLICT (user_id, course_code, instructor) DO UPDATE SET
-             teaching = excluded.teaching, attitude = excluded.attitude, difficulty = excluded.difficulty`,
-        )
-        .bind(userId, code, instructor, scores.teaching, scores.attitude, scores.difficulty),
-    ]);
-    return true;
-  } catch (err) {
-    if (String(err).includes("quota_ratings")) return false;
-    throw err;
-  }
+  return countedWrite(
+    db,
+    userId,
+    "ratings",
+    db
+      .prepare(
+        `INSERT INTO ratings (user_id, course_code, instructor, teaching, attitude, difficulty)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (user_id, course_code, instructor) DO UPDATE SET
+           teaching = excluded.teaching, attitude = excluded.attitude, difficulty = excluded.difficulty`,
+      )
+      .bind(userId, code, instructor, scores.teaching, scores.attitude, scores.difficulty),
+  );
 }
 
 export async function deleteRating(

@@ -66,6 +66,12 @@ async function fill(db: D1Database) {
       `${users} INSERT INTO record_terms (user_id, term, updated_at, entries) SELECT i, '2025A', 'x', ${list(entry)} FROM n`,
       // Ten ratings of each of ten classes by one instructor.
       `${users} INSERT INTO ratings SELECT i, CASE WHEN i % 10 THEN 'C' || i % 10 ELSE 'GEX001' END, 'SAMPLE, Aiko', 8, 7, 4 FROM n`,
+      // Three pages of comments on the class, one comment on each of the others, ten replies.
+      `${users} INSERT INTO posts (id, author_id, course_code, instructor, depth, body)
+       SELECT i, i, CASE WHEN i % 2 THEN 'C' || i ELSE 'GEX001' END, 'SAMPLE, Aiko', 0, 'text' FROM n`,
+      `INSERT INTO posts (id, author_id, course_code, instructor, depth, parent_id, parent_depth, body)
+       SELECT i + 1000, i, course_code, instructor, 1, id, 0, 'text' FROM
+         (SELECT value AS i FROM json_each('[1001,1002,1003,1004,1005,1006,1007,1008,1009,1010]')), posts WHERE id = 1002`,
       `INSERT INTO professor_requests (user_id) SELECT id FROM users WHERE id <= 1005`,
     ].map((sql) => db.prepare(sql)),
   );
@@ -230,6 +236,19 @@ export async function measureActions() {
     await action("change that rating", () => rate("8"));
     await action("delete that rating", () =>
       send("POST", "/ratings/pairing/delete", ann, new URLSearchParams(pairing)),
+    );
+
+    const newest = async () =>
+      db.prepare("SELECT id FROM posts WHERE author_id = ?").bind(annId).first<number>("id");
+    await action("comment on a class with 50 comments", () =>
+      send("POST", "/ratings/comments", ann, new URLSearchParams({ ...pairing, body: "text" })),
+    );
+    const comment = `/ratings/posts/${await newest()}`;
+    await action("reply to a comment", () =>
+      send("POST", `${comment}/reply`, ann, new URLSearchParams({ body: "text" })),
+    );
+    await action("delete a comment", () =>
+      send("POST", `${comment}/delete`, ann, new URLSearchParams()),
     );
 
     await action("open the professor page", () => send("GET", "/professor", ann));

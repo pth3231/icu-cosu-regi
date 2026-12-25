@@ -22,16 +22,28 @@ privacy.get("/", (c) =>
             The courses you record as taken: term, code, title, credits, and passed or not passed.
             No grades.
           </li>
-          <li>Later: your course ratings.</li>
+          <li>Your course ratings.</li>
+          <li>The comments and replies you write, and when you sent them.</li>
         </ul>
         <h2 class="mt-8 text-lg font-semibold">What we do not store</h2>
         <p class="mt-2 leading-relaxed">
           We do not store your name, your photo, Google tokens or your IP address. Sign-in asks
           Google only for your email.
         </p>
-        <h2 class="mt-8 text-lg font-semibold">Ratings are anonymous</h2>
+        <h2 class="mt-8 text-lg font-semibold">Ratings and comments are anonymous</h2>
         <p class="mt-2 leading-relaxed">
-          Nobody sees who wrote a rating except the site admin, who can see it to deal with abuse.
+          No page shows who wrote a rating, a comment or a reply. Comments and replies show only the
+          month, and a reply by a professor shows a Professor badge. Only the site admin can find
+          out who wrote something, to deal with abuse.
+        </p>
+        <p class="mt-2 leading-relaxed">
+          Some things can still give a writer away: the way you write, and details in the text.
+          Someone who reloads a page over time can see when a comment appears or a score moves, and
+          a score where everyone agrees tells what each of them gave.
+        </p>
+        <p class="mt-2 leading-relaxed">
+          You can delete your own comments and replies. Their text is then gone from the site. The
+          replies of others stay.
         </p>
         <h2 class="mt-8 text-lg font-semibold">Where it lives</h2>
         <p class="mt-2 leading-relaxed">

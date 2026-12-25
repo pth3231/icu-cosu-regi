@@ -66,6 +66,9 @@ it("brings back every row, and both releases can go on", { timeout: 60_000 }, as
     await db.batch(
       [
         "INSERT INTO users (id, email, google_sub) VALUES (1, 'a', 'a'), (2, 'b', 'b')",
+        // Ids are random: a reply can come before its comment in the export.
+        "INSERT INTO posts (id, author_id, course_code, instructor, depth, body) VALUES (9, 1, 'A1', 'B', 0, 'Why?')",
+        "INSERT INTO posts (id, author_id, course_code, instructor, depth, parent_id, parent_depth, body) VALUES (5, 2, 'A1', 'B', 1, 9, 0, 'So.')",
         "INSERT INTO professor_requests (user_id, note) VALUES (2, 'It''s' || char(13, 10) || 'CREATE VIEW')",
       ].map((sql) => db.prepare(sql)),
     );
@@ -88,6 +91,7 @@ it("brings back every row, and both releases can go on", { timeout: 60_000 }, as
   });
   expect(before.rows.plan_courses).toHaveLength(2);
   expect(before.rows.records).toHaveLength(1);
+  expect(before.rows.posts).toHaveLength(2);
 
   const file = join(dir, "backup.sql");
   d1("live", "export", "DB", "--no-schema", "--output", file);
