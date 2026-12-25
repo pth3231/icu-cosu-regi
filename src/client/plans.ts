@@ -24,6 +24,8 @@ import { jstDate } from "../timetable/terms";
 
 const GUEST_KEY = "icu:timetable:v1";
 const AUTOSAVE_MS = 1000;
+const RETRY_MS = 30_000;
+const RETRY_MAX_MS = 600_000;
 
 let store: Store = emptyStore();
 let key = GUEST_KEY; // where this page keeps the plans: per account once signed in
@@ -35,7 +37,8 @@ let pulling = false; // one read of the account at a time: a late older answer m
 let again = false; // a save was asked for while one was running
 let timer = 0;
 let retryTimer = 0;
-let serverProblem = false; // the last call got a 5xx answer
+let retryMs = RETRY_MS;
+let serverProblem = false; // the last call got a 5xx answer, or a 429: too many requests
 let ended = false; // the account refused the session: drafts stay here until the student signs in again
 let foreign = false; // the browser went to someone else, and this page holds the only copy of a plan
 let mine: string | undefined; // the account this page was made for
@@ -114,9 +117,25 @@ function forgetAccounts() {
   return waits;
 }
 
+/**
+ * Tries again by itself, after twice the wait each time. Every open page does this, so the waits differ,
+ * and a hidden page sends nothing until it is shown: they must not keep a server in trouble.
+ */
 function retryLater(again: () => unknown) {
   clearTimeout(retryTimer);
-  retryTimer = window.setTimeout(again, 30_000);
+  retryTimer = window.setTimeout(
+    () => {
+      retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
+      if (!document.hidden) again();
+    },
+    retryMs * (1 + Math.random() / 2),
+  );
+}
+
+function noteAnswer({ status }: Response) {
+  ended = status === 401;
+  serverProblem = status >= 500 || status === 429;
+  if (!serverProblem) retryMs = RETRY_MS;
 }
 
 // The server's date: a device clock set years ahead must not delete anyone's plans.
@@ -186,7 +205,7 @@ export function init(opts: {
   window.addEventListener("pageshow", (e) => e.persisted && takenOver());
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) now();
-    else if (!takenOver() && ended) void pull(); // perhaps signed in again in another tab
+    else if (!takenOver()) void (ended ? pull() : flush()); // perhaps signed in again in another tab
   });
 }
 
@@ -235,7 +254,7 @@ async function push(ref: PlanRef): Promise<"ok" | "retry" | "rejected"> {
   } catch {
     return "retry";
   }
-  ended = res.status === 401;
+  noteAnswer(res);
   if (await otherAccount(res)) return "retry";
   if (res.status === 409) {
     await pull(); // another device or tab saved first: reconcile, which asks or uploads
@@ -245,7 +264,6 @@ async function push(ref: PlanRef): Promise<"ok" | "retry" | "rejected"> {
     rejected.set(key, { sig: sig(sent), message: await refusalText(res) });
     return "rejected";
   }
-  serverProblem = res.status >= 500;
   if (!res.ok) return "retry"; // the session ended, or a server error
   foreign = false;
   rejected.delete(key);
@@ -327,9 +345,8 @@ async function merge(): Promise<boolean> {
   let plans: ServerPlan[];
   try {
     const res = await fetch("/api/plans", { headers: who });
+    noteAnswer(res);
     if (await otherAccount(res)) return false;
-    serverProblem = res.status >= 500;
-    ended = res.status === 401;
     if (!res.ok) {
       if (serverProblem) retryLater(() => void pull());
       onChange();
