@@ -52,8 +52,8 @@ const ROWS: Record<string, [number, number]> = {
   "open /records/2025A": [1, 0],
   "open /professor": [2, 0],
   "open /ratings": [1, 0],
-  "open /ratings/course/GEX001?term=2026A": [42, 0], // 4 for each of the 10 ratings
-  "open /ratings/professor?name=SAMPLE%2C+Aiko&term=2026A": [604, 0], // 6 for each of the 100 ratings
+  "open /ratings/course/GEX001?term=2026A": [11, 0], // 1 for each of the 10 ratings
+  "open /ratings/professor?name=SAMPLE%2C+Aiko&term=2026A": [101, 0], // 1 for each of the 100 ratings
   "open /ratings/pairing?code=GEX001&name=SAMPLE%2C+Aiko&term=2026A": [11, 0],
   "open /privacy": [0, 0],
   "open /admin/requests": [17, 0],

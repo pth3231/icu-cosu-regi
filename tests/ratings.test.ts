@@ -393,7 +393,7 @@ describe("anonymity", () => {
     expect(html).toContain("8 of 10, Excellent");
     expect(html).toContain("6 of 10, Good");
     expect(html).toContain("4 of 10, Normal");
-    expect(html).toContain("5+ ratings");
+    expect(html).toContain("Rated by 5+ students");
     expect(html).not.toContain("Not enough ratings");
   });
 
@@ -408,7 +408,7 @@ describe("anonymity", () => {
     await insert((await signInAs("bob@icu.ac.jp")).id, LISTED, [1, 1, 10]).run();
     const five = await scores();
     expect(five).toContain("7 of 10, Good"); // (4 x 8 + 1) / 5
-    expect(five).toContain("5+ ratings");
+    expect(five).toContain("Rated by 5+ students");
     for (let n = 1; n <= 10; n++) {
       const score = String(n);
       await rate({ teaching: score, attitude: score, difficulty: score });
@@ -420,7 +420,7 @@ describe("anonymity", () => {
     await seed(LISTED, 17);
     await rate();
     const html = await (await view(LISTED)).text();
-    expect(html).toContain("10+ ratings");
+    expect(html).toContain("Rated by 10+ students");
     expect(html).not.toMatch(/76543\d\d/);
     expect(html).not.toContain("rater");
     expect(html).not.toContain("@icu.ac.jp");

@@ -5,12 +5,11 @@ import type { Child } from "hono/jsx";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { requireUser, requireUserPage } from "../auth/session";
 import {
-  combinedScores,
   deleteRating,
   type Group,
+  groupRatings,
   ownRatings,
   type PairingRatings,
-  pairingRatings,
   saveRating,
 } from "../db/ratings";
 import type { Env } from "../env";
@@ -102,15 +101,19 @@ const missing = ({ code, name }: Group) =>
     ? "No professor with this name is listed."
     : `No course with this ${name === undefined ? "code" : "instructor"} is listed.`;
 
-/** The pairings of a group that exist for this viewer, else the refusal. Pages, lists and writes ask here. */
+/**
+ * The pairings of a group that exist for this viewer, and their combined scores, else the refusal.
+ * Pages, lists and writes ask here.
+ */
 async function findPairings(
   c: Context<Env>,
   group: Group,
   term = currentTerm(jstDate(Date.now())),
-): Promise<PairingRatings[] | Response> {
-  const rated = await pairingRatings(c.env.DB, c.get("user").id, group);
+): Promise<Awaited<ReturnType<typeof groupRatings>> | Response> {
+  const known = await groupRatings(c.env.DB, c.get("user").id, group);
+  const rated = known.pairings;
   // One pairing that is found already needs no catalog.
-  if (group.code !== undefined && group.name !== undefined && rated.length) return rated;
+  if (group.code !== undefined && group.name !== undefined && rated.length) return known;
   const loaded = await loadCatalog(c.env.ASSETS, c.req.url, term);
   const unrated = (loaded.ok ? listed(loaded.catalog.courses, group) : [])
     .filter((p) => !rated.some((r) => r.code === p.code && r.name === p.name))
@@ -126,12 +129,13 @@ async function findPairings(
     return refuse(c, 404, "Not found", missing(group));
   }
   const key = (p: PairingRatings) => `${p.code} ${p.name}`;
-  return [...rated, ...unrated].sort((a, b) => (key(a) < key(b) ? -1 : 1));
+  const pairings = [...rated, ...unrated].sort((a, b) => (key(a) < key(b) ? -1 : 1));
+  return { ...known, pairings };
 }
 
 async function findPairing(c: Context<Env>, { term, ...pairing }: Pairing) {
   const found = await findPairings(c, pairing, term);
-  return found instanceof Response ? found : (found[0] as PairingRatings);
+  return found instanceof Response ? found : (found.pairings[0] as PairingRatings);
 }
 
 const criteriaOf = (name: string): Criterion[] =>
@@ -158,7 +162,7 @@ const ScoreList = ({ criteria, scores }: ScoresProps) => {
           </div>
         ))}
       </dl>
-      <p class="mt-3 text-sm text-ink-soft">{count} ratings</p>
+      <p class="mt-3 text-sm text-ink-soft">Rated by {count} students</p>
     </>
   );
 };
@@ -182,10 +186,7 @@ const PairingCard = ({
 }) => (
   <li class="panel">
     <h3 class="font-semibold">
-      <a
-        href={href}
-        class="inline-flex min-h-11 min-w-11 items-center underline underline-offset-4 wrap-anywhere"
-      >
+      <a href={href} class="flex min-h-11 items-center underline underline-offset-4 wrap-anywhere">
         {text}
       </a>
     </h3>
@@ -267,17 +268,18 @@ ratings.get("/course/:code", requireUserPage, async (c) => {
   const code = c.req.param("code");
   const term = c.req.query("term");
   if (!isCode(code) || !isTerm(term)) return badRequest(c);
-  const pairings = await findPairings(c, { code }, term);
-  if (pairings instanceof Response) return pairings;
-  const scores = await combinedScores(c.env.DB, c.get("user").id, { code });
+  const found = await findPairings(c, { code }, term);
+  if (found instanceof Response) return found;
   return c.html(
     <Layout title={`${code} ratings`} user={c.get("user")}>
       <h1 class="text-2xl font-bold tracking-tight wrap-anywhere">{code}</h1>
-      <p class="mt-1 mb-6 text-ink-soft">{COMBINED}</p>
-      <PublicScores criteria={["difficulty"]} scores={scores} />
+      <p class="mt-1 text-ink-soft">{COMBINED}</p>
+      <div class="mt-6">
+        <PublicScores criteria={["difficulty"]} scores={found.combined} />
+      </div>
       <h2 class="mt-8 text-lg font-semibold">Instructors</h2>
       <ul class={CARDS}>
-        {pairings.map(({ name, scores }) => (
+        {found.pairings.map(({ name, scores }) => (
           <PairingCard
             href={pairingUrl({ code, name, ...inTerm(term) })}
             text={instructorText(name)}
@@ -294,17 +296,18 @@ ratings.get("/professor", requireUserPage, async (c) => {
   const { name, term } = c.req.query();
   if (!isName(name) || !isTerm(term)) return badRequest(c);
   if (!isPerson(name)) return refuse(c, 404, "Not found", missing({ name }));
-  const pairings = await findPairings(c, { name }, term);
-  if (pairings instanceof Response) return pairings;
-  const scores = await combinedScores(c.env.DB, c.get("user").id, { name });
+  const found = await findPairings(c, { name }, term);
+  if (found instanceof Response) return found;
   return c.html(
     <Layout title={`${name} ratings`} user={c.get("user")}>
       <h1 class="text-2xl font-bold tracking-tight wrap-anywhere">{name}</h1>
-      <p class="mt-1 mb-6 text-ink-soft">{COMBINED}</p>
-      <PublicScores criteria={["teaching", "attitude"]} scores={scores} />
+      <p class="mt-1 text-ink-soft">{COMBINED}</p>
+      <div class="mt-6">
+        <PublicScores criteria={["teaching", "attitude"]} scores={found.combined} />
+      </div>
       <h2 class="mt-8 text-lg font-semibold">Courses</h2>
       <ul class={CARDS}>
-        {pairings.map(({ code, scores }) => (
+        {found.pairings.map(({ code, scores }) => (
           <PairingCard href={pairingUrl({ code, name, ...inTerm(term) })} text={code}>
             <ScoreList criteria={criteriaOf(name)} scores={scores} />
           </PairingCard>

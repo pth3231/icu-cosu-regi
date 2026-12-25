@@ -139,7 +139,7 @@ describe("a course", () => {
     await seed("MAT101", DAIKI, 5, [8, 6, 4]);
     const scores = await combined(course("MAT101"));
     expect(scores).toContain("4 of 10, Normal");
-    expect(scores).toContain("5+ ratings");
+    expect(scores).toContain("Rated by 5+ students");
     expect(scores).not.toMatch(/Teaching|Attitude/);
   });
 
@@ -157,18 +157,18 @@ describe("a course", () => {
     await seed("MAT101", EMI, 4, [8, 6, 4], 7654350);
     const html = await (await course("MAT101")).text();
     expect(html).not.toContain("of 10");
-    expect(html).not.toContain("+ ratings");
+    expect(html).not.toContain("Rated by");
   });
 
   it("counts a student in two classes once", async () => {
     // The same five students twice at 10, and five others once at 1: 5.5 by student, 7 by rating.
     await seed("MAT101", DAIKI, 5, [5, 5, 10]);
     await seed("MAT101", EMI, 5, [5, 5, 10]);
-    expect(await combined(course("MAT101"))).toContain("5+ ratings");
+    expect(await combined(course("MAT101"))).toContain("Rated by 5+ students");
     await seed("MAT101", GONE, 5, [5, 5, 1], 7654350);
     const scores = await combined(course("MAT101"));
     expect(scores).toContain("6 of 10, Hard");
-    expect(scores).toContain("10+ ratings");
+    expect(scores).toContain("Rated by 10+ students");
   });
 
   it("counts a class without a named instructor", async () => {

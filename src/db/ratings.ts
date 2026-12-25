@@ -1,11 +1,6 @@
-import {
-  type Criterion,
-  MIN_RATINGS,
-  type Published,
-  publish,
-  type Scores,
-} from "../ratings/rules";
+import { type Criterion, type Published, publish, type Scores } from "../ratings/rules";
 
+type PublicScores = Record<Criterion, Published | null>;
 export type PairingRatings = {
   code: string;
   name: string;
@@ -13,108 +8,100 @@ export type PairingRatings = {
    * Scores from everybody but the viewer, each null until enough of them rated. With the viewer's
    * own rating in it, trying all ten scores would tell the sum of the others.
    */
-  scores: Record<Criterion, Published | null>;
+  scores: PublicScores;
   /** The viewer's own rating. */
   own: Scores | null;
 };
 /** The pairings of a course (code), of an instructor (name), or the one pairing of both. */
 export type Group = { code: string; name?: string } | { code?: undefined; name: string };
 
-type Averages = Record<Criterion, number | null> & { raters: number };
+type Row = Scores & { userId: number; code: string; name: string };
+type Averages = Record<Criterion, number | null>;
+
+const given = (rows: Averages[], criterion: Criterion) =>
+  rows.map((row) => row[criterion]).filter((n) => n !== null);
+const mean = (numbers: number[]) =>
+  numbers.length ? numbers.reduce((sum, n) => sum + n, 0) / numbers.length : null;
+
+function averagesOf(rows: Averages[]): Averages {
+  const average = (criterion: Criterion) => mean(given(rows, criterion));
+  return {
+    teaching: average("teaching"),
+    attitude: average("attitude"),
+    difficulty: average("difficulty"),
+  };
+}
+
+/** Takes one row for each student. */
+function publicScores(rows: Averages[]): PublicScores {
+  const score = (criterion: Criterion) => {
+    const numbers = given(rows, criterion);
+    return publish(criterion, mean(numbers), numbers.length);
+  };
+  return {
+    teaching: score("teaching"),
+    attitude: score("attitude"),
+    difficulty: score("difficulty"),
+  };
+}
+
+function groupBy<K>(rows: Row[], keyOf: (row: Row) => K): Row[][] {
+  const groups = new Map<K, Row[]>();
+  for (const row of rows) {
+    const group = groups.get(keyOf(row));
+    if (group) group.push(row);
+    else groups.set(keyOf(row), [row]);
+  }
+  return [...groups.values()];
+}
 
 /**
- * The pairings of a group that have a public score or the viewer's rating, and what this viewer may
- * know about each. Others with too few ratings, all counts and all averages stay in here.
+ * What this viewer may know about a group. Exact counts, averages and who rated stay in here.
+ * - `pairings`: those with a public score or the viewer's rating.
+ * - `combined`: only pairings with a public score count, so a hidden one cannot be worked out. Each
+ *   student but the viewer counts once.
+ *
+ * The rows are read once and averaged here: in SQL each step reads them again, and D1 bills each read.
  */
-export async function pairingRatings(
+export async function groupRatings(
   db: D1Database,
   viewerId: number,
   { code, name }: Group,
-): Promise<PairingRatings[]> {
+): Promise<{ pairings: PairingRatings[]; combined: PublicScores }> {
   const by = Object.entries({ course_code: code, instructor: name }).filter(
     ([, v]) => v !== undefined,
   );
   const { results } = await db
     .prepare(
-      `SELECT course_code AS code, instructor AS name,
-         COUNT(*) FILTER (WHERE user_id <> ?1) AS raters,
-         AVG(teaching) FILTER (WHERE user_id <> ?1) AS teaching,
-         AVG(attitude) FILTER (WHERE user_id <> ?1) AS attitude,
-         AVG(difficulty) FILTER (WHERE user_id <> ?1) AS difficulty,
-         MAX(CASE WHEN user_id = ?1 THEN teaching END) AS ownTeaching,
-         MAX(CASE WHEN user_id = ?1 THEN attitude END) AS ownAttitude,
-         MAX(CASE WHEN user_id = ?1 THEN difficulty END) AS ownDifficulty
-       FROM ratings WHERE ${by.map(([column]) => `${column} = ?`).join(" AND ")}
-       GROUP BY course_code, instructor`,
+      `SELECT user_id AS userId, course_code AS code, instructor AS name,
+         teaching, attitude, difficulty
+       FROM ratings WHERE ${by.map(([column]) => `${column} = ?`).join(" AND ")}`,
     )
-    .bind(viewerId, ...by.map(([, value]) => value))
-    .all<
-      Averages & {
-        code: string;
-        name: string;
-        ownTeaching: number | null;
-        ownAttitude: number | null;
-        ownDifficulty: number | null;
-      }
-    >();
-  return results
-    .map((row) => ({
-      code: row.code,
-      name: row.name,
-      scores: {
-        teaching: publish("teaching", row.teaching, row.raters),
-        attitude: publish("attitude", row.attitude, row.raters),
-        difficulty: publish("difficulty", row.difficulty, row.raters),
-      },
-      own:
-        row.ownDifficulty === null
-          ? null
-          : {
-              teaching: row.ownTeaching,
-              attitude: row.ownAttitude,
-              difficulty: row.ownDifficulty,
-            },
-    }))
-    .filter((pairing) => pairing.own || pairing.scores.difficulty);
-}
-
-/**
- * The difficulty of a course, or the teaching and attitude of an instructor. Only pairings with a
- * public score count, so a hidden one cannot be worked out. Each student but the viewer counts once.
- */
-export async function combinedScores(
-  db: D1Database,
-  viewerId: number,
-  group: { code: string } | { name: string },
-): Promise<PairingRatings["scores"]> {
-  const [by, other, value] =
-    "code" in group
-      ? ["course_code", "instructor", group.code]
-      : ["instructor", "course_code", group.name];
-  const row = await db
-    .prepare(
-      `SELECT COUNT(*) AS raters, AVG(teaching) AS teaching, AVG(attitude) AS attitude,
-         AVG(difficulty) AS difficulty
-       FROM (
-         SELECT AVG(teaching) AS teaching, AVG(attitude) AS attitude, AVG(difficulty) AS difficulty
-         FROM ratings WHERE ${by} = ?1 AND user_id <> ?3 AND ${other} IN (
-           SELECT ${other} FROM ratings WHERE ${by} = ?1 AND user_id <> ?3
-           GROUP BY ${other} HAVING COUNT(*) >= ?2
-         )
-         GROUP BY user_id
-       )`,
-    )
-    .bind(value, MIN_RATINGS, viewerId)
-    .first<Averages>();
-  const score = (criterion: Criterion) =>
-    // Of a course only the difficulty: its other averages can come from fewer students than counted.
-    "code" in group === (criterion === "difficulty") && row
-      ? publish(criterion, row[criterion], row.raters)
-      : null;
+    .bind(...by.map(([, value]) => value))
+    .all<Row>();
+  const pairings: PairingRatings[] = [];
+  const counted: Row[] = [];
+  // A code has no space, so the key is unique.
+  for (const rows of groupBy(results, (row) => `${row.code} ${row.name}`)) {
+    const { code, name } = rows[0] as Row;
+    const others = rows.filter((row) => row.userId !== viewerId);
+    const own = rows.find((row) => row.userId === viewerId);
+    const scores = publicScores(others);
+    if (own || scores.difficulty) {
+      pairings.push({
+        code,
+        name,
+        scores,
+        own: own
+          ? { teaching: own.teaching, attitude: own.attitude, difficulty: own.difficulty }
+          : null,
+      });
+    }
+    if (scores.difficulty) counted.push(...others);
+  }
   return {
-    teaching: score("teaching"),
-    attitude: score("attitude"),
-    difficulty: score("difficulty"),
+    pairings,
+    combined: publicScores(groupBy(counted, (row) => row.userId).map(averagesOf)),
   };
 }
 
