@@ -104,7 +104,7 @@ The "Add a term" form. Registered before `/:term`.
 
 ### `POST /records/:term` (`requireUser`)
 
-Body: `application/x-www-form-urlencoded`, at most 64 KB (`bodyLimit`).
+Body: `application/x-www-form-urlencoded`, at most 64 KB (the limit of the whole app).
 
 | Field | Limit |
 |---|---|
@@ -129,6 +129,7 @@ A row with code, title and credits all blank is ignored. A removed row is droppe
 | 404 | invalid or future term |
 | 409 | `base` differs from the stored time: the form again with the typed values, the new `base` and "Changed in another tab or device. Saving again replaces it." |
 | 413 | body over 64 KB |
+| 429 | more than 30 plan and record changes by the account in a minute; the form comes back as typed |
 | 422 | the form again with typed values and errors: missing, too long or invalid field, code used twice, a new term without any course, or a 41st term |
 | 500 | error page, nothing changed |
 

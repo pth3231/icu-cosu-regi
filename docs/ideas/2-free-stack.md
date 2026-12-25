@@ -16,7 +16,7 @@ Chosen $0 stack. Figures are from memory: re-check Cloudflare's current limits b
 | Scheduled jobs | GitHub Actions | Weekly catalog update from ICUMap, published through a pull request |
 | Backups | D1 Time Travel + periodic export to R2 | R2 free tier is ~10 GB |
 | Static files | Workers static assets | CSS, JS and the course catalog. Do not count against dynamic request limits |
-| Abuse control | Cloudflare rate limiting / WAF rules | On rating and reply endpoints |
+| Abuse control | Rate limiting binding `WRITES`, 30 changes a minute per account | On plans and records today; rating and reply endpoints use it too. It counts per Cloudflare location and is approximate |
 
 ## Free-tier limits to design around (verify)
 

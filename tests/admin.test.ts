@@ -3,7 +3,7 @@ import { promoteIfAdmin } from "../src/db/users";
 import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { noAssets } from "./helpers/assets";
-import { createTestDb } from "./helpers/db";
+import { createTestDb, noLimit } from "./helpers/db";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -43,6 +43,7 @@ beforeAll(async () => {
   env = {
     DB: db,
     SESSION_SECRET: "test-secret-test-secret-test-secret",
+    WRITES: noLimit,
     GOOGLE_CLIENT_ID: "client-1",
     GOOGLE_CLIENT_SECRET: "client-secret-1",
     ICU_EMAIL_DOMAIN: "icu.ac.jp",

@@ -7,7 +7,7 @@ import type { Course } from "../../src/timetable/catalog";
 import { canAdd } from "../../src/timetable/plan";
 import { OFFICIAL, timeRows } from "../../src/timetable/schedule";
 import { fixtureAssets } from "./assets";
-import { createTestDb } from "./db";
+import { createTestDb, noLimit } from "./db";
 
 export type Use = { requests: number; read: number; written: number };
 
@@ -79,6 +79,7 @@ export async function measureActions() {
       DB: countRows(db, use),
       ASSETS: fixtureAssets(FIXTURES),
       SESSION_SECRET: "test-secret-test-secret-test-secret",
+      WRITES: noLimit,
       GOOGLE_CLIENT_ID: "client-1",
       GOOGLE_CLIENT_SECRET: "client-secret-1",
       ICU_EMAIL_DOMAIN: "icu.ac.jp",

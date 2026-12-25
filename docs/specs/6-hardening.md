@@ -96,6 +96,12 @@ Each fix starts with a failing test taken from the attack script. Expected from 
 1. **Security headers.** Strict policy with no inline script, no framing, no referrer to other sites. Applied to static files too.
 2. **Sessions that can be ended.** A session version on the user row, checked where the user is already loaded, so it costs no extra read. Sign-out ends every session of that account. A `__Host-` cookie name, a separate signature per cookie purpose, and a shorter life with renewal. Everyone signs in once more after the release.
 3. **Limits.** Rate limits on sign-in and on every write, and one body size limit for the whole app.
+   Result (#225):
+   - One account can save or delete plans and records 30 times a minute. The page sends a refused plan again by itself, and a refused record form comes back as typed. The professor request keeps its own limit in the database, and admin routes have none.
+   - No request body over 64 KB is read, on any route. Smaller limits of a route still apply.
+   - A page that cannot save asks less and less often, so a database outage does not use up the day's requests.
+   - A started sign-in can be finished for 10 minutes. There is no limit per address on sign-in: a whole campus can share one address, and a limit high enough for it would not protect the daily quota.
+   - Keeping the timetable open when the daily requests run out is phase 3, item 3 (#227).
 4. **Logs.** Query strings redacted.
 
 ## Phase 3: speed, memory and simpler code
