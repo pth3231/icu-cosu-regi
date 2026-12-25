@@ -120,7 +120,8 @@ function retryLater(again: () => unknown) {
 }
 
 // The server's date: a device clock set years ahead must not delete anyone's plans.
-const today = () => document.getElementById("timetable")?.dataset.today ?? jstDate(Date.now());
+export const today = () =>
+  document.getElementById("timetable")?.dataset.today ?? jstDate(Date.now());
 
 export function init(opts: {
   signedIn: boolean;
