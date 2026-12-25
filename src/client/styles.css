@@ -23,6 +23,8 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
+    /* Keeps a field reached by keyboard above the fixed tab bar. */
+    scroll-padding-bottom: 5.5rem;
   }
   ::selection {
     background: var(--color-amber);

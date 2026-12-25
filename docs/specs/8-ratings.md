@@ -29,12 +29,13 @@ R = reversible, N = not easily reversible.
 | Each instructor of a co-taught course is a separate pairing | The overview's unit | N |
 | `STAFF` and `TBA` pairings take difficulty only | They are not people, and their courses must still be ratable | R |
 | The course code is the course, even when sections have different titles | Codes survive across terms, registration numbers do not | N |
-| A pairing exists for a viewer when the chosen term's catalog lists it, when it has 5 or more ratings or a visible comment, or when the viewer rated it | Stops made-up names. Listing an old pairing with one to four ratings would tell a small class that someone rated it | R |
+| A pairing exists for a viewer when the chosen term's catalog lists it, when it has 5 or more ratings by others or a visible comment, or when the viewer rated it | Stops made-up names. Listing an old pairing with one to four ratings would tell a small class that someone rated it | R |
 | Accounts with role `student` or `admin` rate and comment. `professor` cannot. This narrows "everything a student can" in the overview | A professor must not score colleagues or themselves. The admin also studies | R |
 | Ratings made before a professor approval are kept and counted. The owner can delete them | Removing them would not stop someone who never asks for the role | R |
 | All rating pages need sign-in | The timetable spec requires it for ratings and feedback | R |
 | A score is shown only for 5 or more ratings. The count shows as `5+`, `10+` or `25+` | With small or exact counts, one person's score can be worked out | R |
 | Course and professor scores use only pairings that already show a score | A hidden pairing cannot be worked out by subtraction | R |
+| The scores a viewer sees leave out the viewer's own rating | A rater could save all ten scores in turn, watch the rounded average move, and work out the sum of the others. Two raters can see different scores | R |
 | Ratings have no timestamp. Posts show the month only, have random ids, and are listed by month and then id | A date can be matched with office hours or a class. Ids in sequence would give the exact order of posts and link comments one person wrote in a row | R |
 | No pseudonyms, no link between one person's posts, and no scores beside a post | Each would link content to one writer | R |
 | "Professor" is fixed when the reply is written | A later approval must not relabel old student posts | N |
@@ -57,10 +58,10 @@ R = reversible, N = not easily reversible.
 
 ## Data model
 
-Four migrations, `0009` to `0012`, each merged with its work item. Each only adds tables. If another migration has taken a number first (the hardening plan adds some), use the next free one. No triggers: the test helper splits statements on `;`.
+Four migrations, `0011` to `0014`, each merged with its work item. Each only adds tables. If another migration has taken a number first, use the next free one. No triggers: the test helper splits statements on `;`.
 
 ```sql
--- 0009_ratings.sql
+-- 0011_ratings.sql
 CREATE TABLE ratings (
   user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   course_code TEXT    NOT NULL CHECK (length(course_code) BETWEEN 1 AND 10),
@@ -85,7 +86,7 @@ CREATE TABLE write_quota (
   course_reports INTEGER NOT NULL DEFAULT 0 CONSTRAINT quota_course_reports CHECK (course_reports <= 5)
 );
 
--- 0010_posts.sql
+-- 0012_posts.sql
 CREATE TABLE posts (
   id           INTEGER PRIMARY KEY, -- random, set by the Worker, never the next number
   author_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -121,7 +122,7 @@ CREATE TABLE professor_names (
   instructor TEXT    NOT NULL UNIQUE CHECK (instructor NOT IN ('STAFF', 'TBA'))
 );
 
--- 0011_post_flags.sql
+-- 0013_post_flags.sql
 CREATE TABLE post_flags (
   post_id     INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
   user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -131,7 +132,7 @@ CREATE TABLE post_flags (
 );
 CREATE INDEX post_flags_open ON post_flags (post_id) WHERE resolved_at IS NULL;
 
--- 0012_course_reports.sql
+-- 0014_course_reports.sql
 CREATE TABLE course_reports (
   id          INTEGER PRIMARY KEY,
   user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -175,7 +176,7 @@ ON CONFLICT (user_id) DO UPDATE SET
 
 GET pages use `requireUserPage` (signed out: 302 to sign-in). POST routes use `requireUser` (401). `hono/csrf` answers 403 for another origin. POST bodies are forms of at most 16 KB (413). A missing, extra or invalid field is 400. Success is 303 to the page the user came from, built from stored values and never from a URL in the request.
 
-`code` matches `^[A-Z0-9]{1,10}$`, `name` is 1 to 100 characters, `term` matches `^\d{4}[SAW]$` and is the current term (`currentTerm`) when absent. A term without a catalog file is not an error: only pairings known from ratings and posts are used. A post `id` matches `^\d{1,16}$`.
+`code` matches `^[A-Z0-9]{1,10}$`, `name` is 1 to 100 characters, `term` matches `^\d{4}[SAW]$` and is the current term (`currentTerm`) when absent. A term without a catalog file is not an error: only pairings known from ratings and posts are used. When the file is there but cannot be used and nothing is known, the answer is 503. A post `id` matches `^\d{1,16}$`.
 
 | Method and path | Who | Input | Responses |
 |---|---|---|---|
@@ -184,7 +185,7 @@ GET pages use `requireUserPage` (signed out: 302 to sign-in). POST routes use `r
 | GET `/ratings/professor?name=&term=` | signed in | name, optional term | 200: teaching, attitude, their pairings. 400, 404 (unknown, `STAFF`, `TBA`) |
 | GET `/ratings/pairing?code=&name=&term=&page=` | signed in | page 1 to 1000 | 200: scores, own rating form, 20 comments a page with replies. 400, 404 |
 | POST `/ratings/pairing` | student, admin | code, name, term optional, teaching, attitude, difficulty (the first two absent for `STAFF`/`TBA`) | 303. 400, 403, 404 unknown pairing, 429 |
-| POST `/ratings/pairing/delete` | signed in | code, name | 303, also when there was nothing to delete |
+| POST `/ratings/pairing/delete` | signed in | code, name, term optional | 303, also when there was nothing to delete |
 | POST `/ratings/comments` | student, admin | code, name, term optional, body | 303. 400, 403, 404, 429 |
 | POST `/ratings/posts/:id/reply` | signed in | body, `showName` (professor with a linked name only) | 303. 400, 404 (no such visible top comment), 429 |
 | POST `/ratings/posts/:id/delete` | author | none | 303. 404 when not the author's |
@@ -206,10 +207,7 @@ Notes:
 - `hide` sets `hidden_at` and resolves the post's open flags, `dismiss` only resolves them, `unhide` clears `hidden_at`. 404 when the post does not exist or its author removed it. Removed posts are not listed for moderation. Replies under a hidden or removed comment stay visible.
 - Unlinking or changing a professor name also clears `shown_name` on that user's posts, in the same batch.
 - Account deletion is one batch: blank that user's posts (`body = ''`, `shown_name = NULL`, `deleted_at`), then delete the user. The constraints refuse a delete that skips the first step.
-- `/ratings`, `/reports`, `/admin` and `/account` send `Cache-Control: private, no-store` and a policy: `default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://accounts.google.com`. The Google entry is needed because "Switch account" redirects there.
-- Referrer policy is `same-origin`. `no-referrer` would send `Origin: null` on form posts and break the CSRF check.
-- The layout sets the htmx option `includeIndicatorStyles` to false, so the policy blocks nothing.
-- If [the hardening plan](6-hardening.md) has shipped first, its app-wide headers replace these (htmx is gone too). Only `no-store` is still set here.
+- `/ratings`, `/reports`, `/admin` and `/account` send `Cache-Control: private, no-store`. All other headers are the app-wide ones of [the hardening plan](6-hardening.md).
 
 ## Pure functions
 
@@ -239,7 +237,7 @@ export function cleanBody(raw: unknown, max: number): string | null;
 - `publish`: `null` under 5 raters or with no mean. The exact count never leaves the server.
 - `cleanBody`: turns CRLF into LF and trims. `null` when not a string, empty, over `max` code points, or holding control characters other than newline, or direction overrides (U+202A to U+202E, U+2066 to U+2069).
 
-Scores: a pairing averages its rows. A course (difficulty) or professor (teaching, attitude) takes only pairings with 5 or more rows, averages per student first, then across students.
+Scores: a pairing averages its rows. A course (difficulty) or professor (teaching, attitude) takes only pairings with 5 or more rows, averages per student first, then across students. The viewer's own rows are left out everywhere, also when counting to 5.
 
 ## Screens
 
@@ -279,15 +277,15 @@ Each is one PR, tests first. Release items 2 to 7 to `main` together, so nothing
 - Accept: the functions behave as above.
 - Tests: every band edge; 2.5 rounds to 3; 4 raters give `null`, 5 give `5+`; `STAFF` with a teaching score is refused; control and override characters are refused; unknown pairing.
 
-**2. Ratings and the pairing page** (SENSITIVE: migration, anonymity). Files: `migrations/0009_ratings.sql`, `src/db/ratings.ts`, `src/routes/ratings.tsx`, `src/index.tsx`, `src/views/layout.tsx`, `tests/ratings.test.ts`. Depends on: 1, Milestone 5 item 4 (`loadCatalog`).
+**2. Ratings and the pairing page** (SENSITIVE: migration, anonymity). Files: `migrations/0011_ratings.sql`, `src/db/ratings.ts`, `src/routes/ratings.tsx`, `src/index.tsx`, `src/views/layout.tsx`, `tests/ratings.test.ts`. Depends on: 1, Milestone 5 item 4 (`loadCatalog`).
 - Accept: rate, change and delete; one row per student and pairing; no score under 5; limits and headers as above.
-- Tests: the database refuses a second row, a score of 0 or 1.5, and teaching on `STAFF`; a professor gets 403; the 41st write of a day is 429 and changes nothing; missing origin is 403; a page seeded with users at high ids shows none of their ids or emails; no exact count in the HTML; a pairing outside the catalog with 4 ratings is 404 for others and 200 for its own rater.
+- Tests: the database refuses a second row, a score of 0 or 1.5, and teaching on `STAFF`; a professor gets 403; the 41st write of a day is 429 and changes nothing; missing origin is 403; a page seeded with users at high ids shows none of their ids or emails; no exact count in the HTML; the scores a rater sees are the same for all ten values of their own rating; a pairing outside the catalog with 4 ratings is 404 for others and 200 for its own rater.
 
 **3. Course, professor and index pages** (SENSITIVE: anonymity). Files: `src/db/ratings.ts`, `src/routes/ratings.tsx`, `tests/rating-pages.test.ts`. Depends on: 2.
 - Accept: scores follow the pairing rules above; `/ratings` lists only the viewer's ratings.
-- Tests: a 4-rating pairing does not move the course score; a student in two pairings counts once; `STAFF` has no professor page; signed out is 302.
+- Tests: a 4-rating pairing does not move the course score; a student in two pairings counts once; the viewer's own ratings move no score they see; `STAFF` has no professor page; signed out is 302.
 
-**4. Comments and replies** (SENSITIVE: migration, anonymity). Files: `migrations/0010_posts.sql`, `src/db/posts.ts`, `src/routes/ratings.tsx`, `tests/posts.test.ts`, `e2e/ratings.e2e.ts`. Depends on: 2.
+**4. Comments and replies** (SENSITIVE: migration, anonymity). Files: `migrations/0012_posts.sql`, `src/db/posts.ts`, `src/routes/ratings.tsx`, `tests/posts.test.ts`, `e2e/ratings.e2e.ts`. Depends on: 2.
 - Accept: students comment; students and professors reply; authors delete; badge fixed at write time.
 - Tests: the database refuses a reply to a reply, a reply under another pairing, and a professor top comment; markup in a body appears escaped; two posts made in a row do not have neighbouring ids, and no page holds a date finer than the month; an approval does not add a badge to old posts; another user's delete is 404; no console or policy errors on a phone and a laptop.
 
@@ -295,7 +293,7 @@ Each is one PR, tests first. Release items 2 to 7 to `main` together, so nothing
 - Accept: the admin links and unlinks; a linked professor may show the name on one reply.
 - Tests: anonymous is the default; `showName` from a student or unlinked professor is 400; a posted name field is ignored or refused; unlinking clears shown names; a second link to one name is 409.
 
-**6. Flags and moderation, #182** (SENSITIVE: moderation). Files: `migrations/0011_post_flags.sql`, `src/db/posts.ts`, `src/routes/admin.tsx`, `src/routes/ratings.tsx`, `tests/moderation.test.ts`. Depends on: 4.
+**6. Flags and moderation, #182** (SENSITIVE: moderation). Files: `migrations/0013_post_flags.sql`, `src/db/posts.ts`, `src/routes/admin.tsx`, `src/routes/ratings.tsx`, `tests/moderation.test.ts`. Depends on: 4.
 - Accept: report, hide, unhide, dismiss; email shown only on the admin page for flagged or hidden posts.
 - Tests: non-admins get 403; a hidden body is in no public response; a dismissed flag does not return from the same user; a reply to a hidden comment is 404.
 
@@ -307,7 +305,7 @@ Each is one PR, tests first. Release items 2 to 7 to `main` together, so nothing
 - Accept: the details dialog links to the course page for the open term; the home card replaces "Soon"; no request until the link is followed.
 - Tests: link target and encoding; keyboard reaches it; opening the dialog sends nothing.
 
-**9. Course change reports, #171** (SENSITIVE: migration, server authority). Files: `migrations/0012_course_reports.sql`, `src/db/course-reports.ts`, `src/routes/reports.tsx`, `src/routes/admin.tsx`, `src/routes/privacy.tsx`, `src/index.tsx`, `src/routes/timetable.tsx`, `src/client/timetable.ts`, `tests/course-reports.test.ts`. Depends on: 2 (quota).
+**9. Course change reports, #171** (SENSITIVE: migration, server authority). Files: `migrations/0014_course_reports.sql`, `src/db/course-reports.ts`, `src/routes/reports.tsx`, `src/routes/admin.tsx`, `src/routes/privacy.tsx`, `src/index.tsx`, `src/routes/timetable.tsx`, `src/client/timetable.ts`, `tests/course-reports.test.ts`. Depends on: 2 (quota).
 - Accept: a student reports from the details dialog; the admin accepts or rejects; nothing under `public/catalog/` changes. After accepting, the page tells the admin to run the catalog update job.
 - Tests: unknown course is 404; a second open report is 409; the sixth of a day is 429; a professor gets 403; control characters are refused; deciding twice is 404; deleting the account deletes its reports.
 

@@ -64,6 +64,8 @@ async function fill(db: D1Database) {
       `${users} INSERT INTO users (id, email, google_sub) SELECT i, 'u' || i || '@icu.ac.jp', 'sub' || i FROM n`,
       `${users} INSERT INTO plans (user_id, term, slot, updated_at, course_ids) SELECT i, '${TERM}', 1, 'x', ${list("'c' || value")} FROM n`,
       `${users} INSERT INTO record_terms (user_id, term, updated_at, entries) SELECT i, '2025A', 'x', ${list(entry)} FROM n`,
+      // Ten ratings of each of ten classes by one instructor.
+      `${users} INSERT INTO ratings SELECT i, CASE WHEN i % 10 THEN 'C' || i % 10 ELSE 'GEX001' END, 'SAMPLE, Aiko', 8, 7, 4 FROM n`,
       `INSERT INTO professor_requests (user_id) SELECT id FROM users WHERE id <= 1005`,
     ].map((sql) => db.prepare(sql)),
   );
@@ -219,6 +221,17 @@ export async function measureActions() {
       send("POST", "/records/2025A", ann, await recordForm("delete")),
     );
 
+    const pairing = { code: "GEX001", name: "SAMPLE, Aiko", term: TERM };
+    const rate = (teaching: string) => {
+      const form = { ...pairing, teaching, attitude: "7", difficulty: "4" };
+      return send("POST", "/ratings/pairing", ann, new URLSearchParams(form));
+    };
+    await action("rate a class with 10 ratings", () => rate("9"));
+    await action("change that rating", () => rate("8"));
+    await action("delete that rating", () =>
+      send("POST", "/ratings/pairing/delete", ann, new URLSearchParams(pairing)),
+    );
+
     await action("open the professor page", () => send("GET", "/professor", ann));
     await action("ask for the professor role", () =>
       send(
@@ -263,6 +276,7 @@ export async function measureActions() {
       "/records",
       "/records/2025A",
       "/professor",
+      `/ratings/pairing?${new URLSearchParams(pairing)}`,
       "/privacy",
     ];
     for (const p of paths) await open(p, ann);
