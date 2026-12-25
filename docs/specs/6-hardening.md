@@ -27,7 +27,16 @@ Features do not change, except for the design work in phase 4 and where a measur
 | Catalog file | 184 KB, 21 KB gzip | Cache headers are the platform default; none are set by us |
 | `npm audit` | 0 vulnerabilities | Keep it there |
 
-Not measured yet: browser memory, page timing on a slow phone, Worker CPU time on the real platform.
+Not measured yet: browser memory, Worker CPU time on the real platform.
+
+**Page timing (measured 2026-12-25, local, #228).** Chromium at 375 x 812, 4 times slower CPU, 562 ms delay per request, 1.5 Mbit/s down and 0.7 up. Largest contentful paint of the timetable for a guest:
+
+| Visit | Before | After |
+|---|---|---|
+| First | 2.7 s | 2.2 s |
+| Second | 2.4 s | 1.2 s |
+
+**Script (measured 2026-12-25).** 20.7 KB gzip. Milestones 4 and 5 added 4.5 KB, commit by commit, so the target is 22.5 KB.
 
 ## Security leads (from reading the code, to be confirmed by an attack)
 

@@ -10,7 +10,9 @@ const VISITORS: (Role | "guest")[] = ["guest", "student", "professor", "admin"];
  * As built it is the guest's page. The script puts in the header and tab bar of the visitor's role.
  */
 export const timetablePage = () => (
-  <Layout title="Timetable" tab="timetable" script="/timetable.js" fixed>
+  <Layout title="Timetable" tab="timetable" script="src/client/timetable.ts" fixed>
+    {/* The script needs the list of terms first: asked for here, it is there when the script starts. */}
+    <link rel="preload" href="/catalog/index.json" as="fetch" crossorigin="anonymous" />
     {VISITORS.map((role) => {
       const nav = { user: role === "guest" ? null : { role }, tab: "timetable" } as const;
       return (

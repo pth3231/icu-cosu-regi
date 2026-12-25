@@ -77,7 +77,7 @@ They are written `*4/M`, `*5/W`, `*7/F` in ICUMap. All times live in one table (
 
 ## Catalog format
 
-One file per term: `public/catalog/<term>.json`, for example `2026A.json`. Static, cacheable, fetched once per visit. Written only by the update job (or by hand for the sample), checked by one validator.
+One file per term: `public/catalog/<term>.json`, for example `2026A.json`. Static, fetched once per visit. For a day after a visit the browser shows the copy it kept and fetches a newer one for the next visit (`public/_headers`). Written only by the update job (or by hand for the sample), checked by one validator.
 
 Term ids are the academic year plus a letter: `S` Spring, `A` Autumn, `W` Winter (ICUMap's terms 1, 2 and 3). The academic year is the year ICUMap shows, so `2026W` is the Winter term of academic year 2026.
 
@@ -156,7 +156,10 @@ Up to 3 plans per term, numbered 1 to 3 (the slot is the plan's identity; its pl
 - **API details** (all need a signed-in account of any role; plans belong to the account): `GET /api/plans` gives `{ plans: [{ term, slot, name, updatedAt, courseIds }] }`. `PUT /api/plans/:term/:slot` takes exactly `{ name, courseIds }` (name at most 24 characters with no control characters, at most 20 ids, body at most 4 KB) and answers 200 with the saved plan, 400 for a bad shape, term or slot, 404 for a term with no catalog file, 413 for a large body, 422 `{ error: "invalid_plan", errors: [{ id, reason, with }] }` for unknown id, duplicate, clash, no time or too many. A refused save changes nothing. `DELETE` answers 204 and can be repeated. The Worker reads the term's catalog file through the assets binding once per save. A save writes the plan row, clears its courses and inserts them in one batch.
 - **Signing in with a guest draft:** for each term and plan number where the account has nothing saved, the draft is uploaded. Where it does, the student chooses (keep mine or use saved).
 - **Merge rule (signed in):** the newest `updated_at` wins. A `dirty` local copy is sent first. If the server copy is newer than a dirty local copy, the student chooses.
-- **Offline or limit hit:** Save fails quietly, the plan stays `dirty`, a badge says "Not saved yet", and it retries when the connection returns and on the next visit.
+- **Offline or limit hit:** Save fails quietly, the plan stays `dirty`, a badge says "Not saved yet", and it retries when the connection returns and on the next visit. While the browser is online, a save that got no answer or a server error is also tried again every 30 seconds.
+- **Several tabs:** a change in one tab reaches the others through the browser copy. A page that comes back with the Back button reads that copy again first, because it was not told of changes made meanwhile.
+- **Storage blocked or full:** the page holds the only copy, so the browser asks before it closes with an unsaved change.
+- **A course the list does not have:** the kept list may be older than the plan, so the page fetches the newest list first. Only a course missing from that one is taken out as no longer offered. If it cannot be fetched, the plan stays as it is.
 - **Session ended** (expired, or signed out on another device): the page keeps the draft, says "Kept on this device. Sign in again to save" and links to the sign-in. The draft is saved on the next visit after signing in, or when the student returns to the open page.
 - **Shared browser:** a page left open after a sign-out, or after another account signed in, reloads before it takes another edit. If the browser refuses storage and the page holds an unsaved plan, it does not reload: it takes no edits and keeps the plan until its account is signed in again. A sign-in that starts on the timetable returns there, because only that page sends the plans kept in the browser. When the timetable is next opened with nobody signed in, the copies of signed-out accounts are removed. Unsaved plans and term lists stay, because they exist nowhere else.
 - **Limits:** plan number 1 to 3 only (a fourth is refused with 422), at most 20 courses per plan, a name of at most 24 characters. Terms must exist in the catalog list. The Worker enforces them and answers 422 with a reason.
@@ -167,8 +170,8 @@ Up to 3 plans per term, numbered 1 to 3 (the slot is the plan's identity; its pl
 
 ## As built
 
-- `/timetable` is open to everyone and is in the main navigation for all roles. It reads `/catalog/index.json` (written by the catalog update) for the list of terms, then one catalog file per term, once per visit.
-- The page is a static file, `public/timetable.html`, so opening it does not use the Worker. `npm run build:html` makes it from `src/views/timetable.tsx`. It is the same for everyone: it holds the header and tab bar of each role, and the script shows the right one.
+- `/timetable` is open to everyone and is in the main navigation for all roles. It reads `/catalog/index.json` (written by the catalog update) for the list of terms, then one catalog file per term, once per visit. The first file is fetched while `GET /api/me` is still being answered: the term this browser was left on, or the current one. The list of terms is never shown from an old copy.
+- The page is a static file, `public/timetable.html`, so opening it does not use the Worker. `npm run build:html` makes it from `src/views/timetable.tsx`. Its script and styles are in `public/assets/`, with a hash of their content in the name, so browsers keep them for a year. The page is the same for everyone: it holds the header and tab bar of each role, and the script shows the right one.
 - The parts are `src/views/timetable.tsx` (markup) and `src/client/timetable.ts` (behaviour); `src/client/plans.ts` does storage and saving, `src/client/drag.ts` does dragging. The rules stay in `src/timetable/` (`grid.ts`, `filter.ts`, `store.ts`, `terms.ts`), covered by unit tests.
 - Open questions 1 and 2 were answered as follows: terms with a catalog file, and those the student adds or enrolls in, get a chip (a term with no course list shows its empty plans but takes no courses), and super blocks carry a "Super" tag.
 - Saving: status shows Saved on this device only (guests), Not saved yet, Not saved yet (offline), Saving, sign in again, or why the account refused a plan. Sign-in merges as described above; when both sides differ the student picks a version.

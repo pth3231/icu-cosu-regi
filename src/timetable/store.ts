@@ -1,5 +1,6 @@
 // The browser's copy of the plans (localStorage) and the rules for merging it with the account's
 // saved plans. Pure: storage and network live in src/client. No imports from the browser or Worker.
+import { isObject } from "./catalog";
 import { sortTerms, termAge, termOrder } from "./terms";
 
 export type Draft = {
@@ -311,12 +312,11 @@ export function parseStore(text: string | null): Store {
     active?: { term?: unknown; slot?: unknown };
     plans?: Record<string, unknown>;
   };
-  if (!o || typeof o !== "object" || o.v !== 1 || !o.plans || typeof o.plans !== "object")
-    return emptyStore();
+  if (!isObject(o) || o.v !== 1 || !isObject(o.plans)) return emptyStore();
   const plans: Record<string, Draft> = {};
   for (const [key, v] of Object.entries(o.plans)) {
     const d = v as Partial<Draft> | null;
-    if (!KEY.test(key) || !d || typeof d !== "object") continue;
+    if (!KEY.test(key) || !isObject(d)) continue;
     const ids = d.courseIds;
     if (
       typeof d.name !== "string" ||
@@ -328,7 +328,7 @@ export function parseStore(text: string | null): Store {
       typeof d.dirty !== "boolean"
     )
       continue;
-    const position = d.position === 1 || d.position === 2 || d.position === 3 ? d.position : 0;
+    const position = [1, 2, 3].find((n) => n === d.position);
     plans[key] = {
       name: cleanName(d.name),
       courseIds: ids,
@@ -360,7 +360,7 @@ const isTermList = (v: unknown): v is string[] =>
 
 /** Settings from storage, or undefined when absent or invalid (a bad copy is dropped, not repaired). */
 function readTerms(v: unknown): TermSettings | undefined {
-  if (!v || typeof v !== "object") return undefined;
+  if (!isObject(v)) return undefined;
   const t = v as Partial<Record<keyof TermSettings, unknown>>;
   if (!isTermList(t.added) || !isTermList(t.removed)) return undefined;
   if (t.enrolled !== undefined && (typeof t.enrolled !== "string" || !ENROLLED.test(t.enrolled)))
@@ -499,28 +499,14 @@ export function pruneObsolete(s: Store, today: string): { store: Store; dropped:
         .map(([k]) => k.slice(0, 5)),
     ),
   ];
-  const plans = Object.entries(s.plans).filter(([k]) => !old(k.slice(0, 5)));
+  const keep = (terms: string[]) => terms.filter((x) => !old(x));
   const t = s.terms;
-  const stale =
-    plans.length !== Object.keys(s.plans).length ||
-    !!(t && [...t.added, ...t.removed].some(old)) ||
-    !!(s.active && old(s.active.term));
-  if (!stale) return { store: s, dropped };
-  return {
-    store: {
-      ...s,
-      plans: Object.fromEntries(plans),
-      active: s.active && !old(s.active.term) ? s.active : null,
-      ...(t
-        ? {
-            terms: {
-              ...t,
-              added: t.added.filter((x) => !old(x)),
-              removed: t.removed.filter((x) => !old(x)),
-            },
-          }
-        : {}),
-    },
-    dropped,
+  const next: Store = {
+    ...s,
+    plans: Object.fromEntries(Object.entries(s.plans).filter(([k]) => !old(k.slice(0, 5)))),
+    active: s.active && !old(s.active.term) ? s.active : null,
+    ...(t && { terms: { ...t, added: keep(t.added), removed: keep(t.removed) } }),
   };
+  // With nothing too old it is the same store, which callers take as nothing to write.
+  return { store: JSON.stringify(next) === JSON.stringify(s) ? s : next, dropped };
 }

@@ -45,7 +45,13 @@ describe("the timetable page", () => {
     expect((await call("/timetable")).status).toBe(404);
     expect(html.startsWith("<!DOCTYPE html>")).toBe(true);
     expect(html).toContain('id="timetable"');
-    expect(html).toContain("/timetable.js");
+    expect(html).toMatch(/<script src="\/assets\/timetable-[A-Z0-9]{8}\.js" defer/);
+  });
+
+  it("asks for the list of terms before its script has loaded", () => {
+    expect(html).toContain(
+      '<link rel="preload" href="/catalog/index.json" as="fetch" crossorigin="anonymous"',
+    );
   });
 
   it("says nothing about its visitor", () => {

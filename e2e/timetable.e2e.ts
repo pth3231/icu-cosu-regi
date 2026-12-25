@@ -4075,7 +4075,7 @@ test.describe("timetable page: one call to the Worker (#227)", () => {
     const calls: string[] = [];
     page.on("request", (r) => {
       const { pathname } = new URL(r.url());
-      if (!/^\/(timetable(\.js)?|app\.css|catalog\/.*)$/.test(pathname))
+      if (!/^\/(timetable|assets\/.*|catalog\/.*)$/.test(pathname))
         calls.push(`${r.method()} ${pathname}`);
     });
     return calls;
@@ -4226,5 +4226,102 @@ test.describe("timetable page: one call to the Worker (#227)", () => {
     await expect(away(page)).toHaveText("Period times may be out of date.", { useInnerText: true });
     await expect(away(page)).toBeVisible();
     expect((await saved(page))[0]?.courseIds).toEqual([a.id, (free as Course).id]);
+  });
+});
+
+test.describe("timetable page: kept files (#228)", () => {
+  const LIST = "**/catalog/2026A.json";
+
+  test("a second visit reads the script, the styles and the course list from the browser", async ({
+    page,
+  }) => {
+    await openPlanPage(page);
+    await openPlanPage(page);
+    // Nothing came over the network for these.
+    const kept = await page.evaluate(() =>
+      (performance.getEntriesByType("resource") as PerformanceResourceTiming[])
+        .filter((r) => r.transferSize === 0)
+        .map((r) => new URL(r.name).pathname.replace(/-\w+(?=\.)/, "")),
+    );
+    for (const path of ["/assets/app.css", "/assets/timetable.js", "/catalog/2026A.json"])
+      expect(kept).toContain(path);
+  });
+
+  test("the course list is asked for before the server has said who is there", async ({ page }) => {
+    let arrive = () => {};
+    const held = new Promise<void>((done) => {
+      arrive = done;
+    });
+    await page.route("**/api/me", async (route) => {
+      await held;
+      await route.continue();
+    });
+    const lists: string[] = [];
+    page.on("request", (r) => {
+      if (/\/catalog\/2/.test(r.url())) lists.push(new URL(r.url()).pathname);
+    });
+    // The term this browser was left on, not the current one.
+    await page.clock.setFixedTime(new Date("2026-10-01T03:00:00Z"));
+    await page.addInitScript(() => {
+      const store = { v: 1, active: { term: "2026W", slot: 1 }, plans: {} };
+      localStorage.setItem("icu:timetable:v1", JSON.stringify(store));
+    });
+    await page.goto("/timetable");
+    await expect.poll(() => lists).toEqual(["/catalog/2026W.json"]);
+    arrive();
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    expect(lists).toEqual(["/catalog/2026W.json"]); // and only once
+  });
+
+  /** A plan saved on another device, with a course that this browser's kept list does not have. */
+  async function planAhead(page: Page) {
+    await signIn(page, "student");
+    const { a, free } = await pickPair(page);
+    const ids = [a.id, (free as Course).id];
+    const put = await page.request.put("/api/plans/2026A/1", {
+      headers: { origin: new URL(page.url()).origin },
+      data: { name: "", courseIds: ids, position: 0, base: null },
+    });
+    expect(put.status()).toBe(200);
+    return { ids, free: free as Course };
+  }
+
+  test("a course newer than the kept list stays in the plan", async ({ page }, info) => {
+    const { ids, free } = await planAhead(page);
+    let old = true;
+    await page.route(LIST, async (route) => {
+      const res = await route.fetch();
+      const json = await res.json();
+      if (old) json.courses = json.courses.filter((c: Course) => c.id !== free.id);
+      old = false;
+      await route.fulfill({ json });
+    });
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await expect(page.locator(`[data-block="${free.id}"]`).first()).toBeVisible();
+    await expect(page.locator("#tt-notice")).toBeEmpty();
+    await expect(status(page)).toHaveText("Saved");
+    await page.goto("/privacy"); // leaving would send a change
+    expect((await saved(page))[0]?.courseIds).toEqual(ids);
+  });
+
+  test("a course the kept list lacks stays while no newer list can be fetched", async ({
+    page,
+  }, info) => {
+    const { ids, free } = await planAhead(page);
+    let old = true;
+    await page.route(LIST, async (route) => {
+      if (!old) return route.abort();
+      old = false;
+      const json = await (await route.fetch()).json();
+      json.courses = json.courses.filter((c: Course) => c.id !== free.id);
+      await route.fulfill({ json });
+    });
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+    await expect(page.locator("#tt-notice")).toBeEmpty();
+    await page.goto("/privacy");
+    expect((await saved(page))[0]?.courseIds).toEqual(ids);
   });
 });

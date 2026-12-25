@@ -1,6 +1,7 @@
 import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
 import type { Role } from "../db/users";
+import { built } from "./files";
 import { CalendarIcon, CapIcon, HomeIcon, Logo, RecordsIcon, ShieldIcon, UserIcon } from "./icons";
 
 type Viewer = { role: Role } | null;
@@ -142,7 +143,7 @@ export const Layout = ({
   title: string;
   user?: Viewer;
   tab?: Tab;
-  /** The script of a page that needs one. */
+  /** The source file of the script of a page that needs one. */
   script?: string;
   /** App-like page: the frame fills the window and the page itself never scrolls. */
   fixed?: boolean;
@@ -165,8 +166,8 @@ export const Layout = ({
             rel="icon"
             href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%232b1d12'/%3E%3Cpath d='M8 12h16M8 17h16M8 22h10' stroke='%23e9b44c' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E"
           />
-          <link rel="stylesheet" href="/app.css" />
-          {script && <script src={script} defer></script>}
+          <link rel="stylesheet" href={built(".build/app.css")} />
+          {script && <script src={built(script)} defer></script>}
         </head>
         <body
           class={`flex flex-col bg-paper text-ink antialiased ${

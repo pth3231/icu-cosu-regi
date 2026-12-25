@@ -93,7 +93,8 @@ describe("page size", () => {
 
   it("takes styles from the app source only", () => {
     // This file names a class the app does not use. Text outside src must not change the stylesheet.
-    const css = readFileSync(join(dir, "app.css"), "utf8");
+    const [, name = ""] = /href="(\/assets\/[^"]+\.css)"/.exec(pages["/"] ?? "") ?? [];
+    const css = readFileSync(join(dir, name), "utf8");
     expect(css).not.toContain("mt-\\[1234px\\]"); // mt-[1234px]
     expect(css).toContain(".text-ink-soft");
   });

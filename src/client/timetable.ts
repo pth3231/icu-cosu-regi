@@ -111,23 +111,33 @@ const fail = () => {
 };
 
 /** What the server answers, with its date. Null when there is no usable answer. */
-async function get<T = unknown>(path: string, signal?: AbortSignal) {
+async function get<T = unknown>(path: string, init?: RequestInit) {
   try {
-    const res = await fetch(path, { signal });
+    const res = await fetch(path, init);
     return res.ok ? { body: (await res.json()) as T, date: res.headers.get("date") ?? "" } : null;
   } catch {
     return null;
   }
 }
 
-/** One request per file for the whole visit. The files are static assets, so the browser cache keeps them too. */
-async function loadCatalog(term: string): Promise<Catalog> {
-  const cached = state.catalogs.get(term);
-  if (cached) return cached;
-  const v = validateCatalog((await get(`/catalog/${term}.json`))?.body);
-  if (!v.ok) throw new Error("catalog");
-  state.catalogs.set(term, v.catalog);
-  return v.catalog;
+const loading = new Map<string, Promise<boolean>>();
+
+/**
+ * Fetches a term's course list, once at a time. False when there is none to use. The browser may answer
+ * with the copy it kept (public/_headers); "no-cache" asks for the newest.
+ */
+function loadCatalog(term: string, cache?: RequestCache): Promise<boolean> {
+  const init = cache && { cache, signal: AbortSignal.timeout(8000) };
+  const p =
+    loading.get(term) ??
+    get(`/catalog/${term}.json`, init).then((file) => {
+      const v = validateCatalog(file?.body);
+      if (v.ok) state.catalogs.set(term, v.catalog);
+      loading.delete(term);
+      return v.ok;
+    });
+  loading.set(term, p);
+  return p;
 }
 
 const el = (tag: string, cls = "", text = "") => {
@@ -813,31 +823,16 @@ function ask(c: Conflict): Promise<"mine" | "saved"> {
   });
 }
 
-/** A newer catalog may have dropped courses a saved plan still lists. */
-function pruneUnknown(term: string) {
-  const catalog = state.catalogs.get(term);
-  if (!catalog) return; // no list loaded: every saved id is kept
-  const known = new Set(catalog.courses.map((c) => c.id));
-  let removed = 0;
-  for (const n of [1, 2, 3]) {
-    const ids = getPlan(plans.current(), term, n).courseIds;
-    const keep = ids.filter((id) => known.has(id));
-    if (keep.length === ids.length) continue;
-    removed += ids.length - keep.length;
-    plans.change((s) => edit(s, term, n, { courseIds: keep }));
-  }
-  // Storage that works shows the courses in the change notice instead.
-  if (removed && !seen.works()) {
-    say(
-      `${courses(removed)} in your plans ${removed === 1 ? "is" : "are"} no longer offered and ${removed === 1 ? "was" : "were"} removed.`,
-    );
-  }
-}
-
 /** Every course in any plan of the term: its changes are kept, whichever plan it is in. */
 function termPlanned(term: string): string[] {
   const s = plans.current();
   return slotsOf(s, term).flatMap((n) => getPlan(s, term, n).courseIds);
+}
+
+/** The planned courses that the loaded course list of the term does not have. */
+function unknown(term: string): string[] {
+  const list = state.catalogs.get(term)?.courses;
+  return list ? termPlanned(term).filter((id) => !list.some((c) => c.id === id)) : [];
 }
 
 /** Takes the snapshot of the term's plans. Only with its course list loaded, so a failed load keeps the old one. */
@@ -846,12 +841,29 @@ function trackChanges(term: string) {
   if (catalog) seen.track(term, termPlanned(term), catalog.courses);
 }
 
-const CHANGE_LABEL: Record<Change["fields"][number]["field"], string> = {
-  time: "Time",
-  room: "Room",
-  instructors: "Instructors",
-  credits: "Credits",
-};
+/**
+ * Shows the term's plans, without the courses that are no longer offered. The browser may have kept an
+ * older list than the one a course was added from, so only the newest list can take a course out.
+ */
+async function showPlans(term: string) {
+  if (unknown(term).length) {
+    refreshAll();
+    if (!(await loadCatalog(term, "no-cache")) || term !== state.term) return;
+  }
+  trackChanges(term); // before they are taken out: they are still reported
+  const gone = unknown(term);
+  for (const n of [1, 2, 3]) {
+    const ids = getPlan(plans.current(), term, n).courseIds;
+    const courseIds = ids.filter((id) => !gone.includes(id));
+    if (courseIds.length < ids.length) plans.change((s) => edit(s, term, n, { courseIds }));
+  }
+  // Storage that works shows the courses in the change notice instead.
+  if (gone.length && !seen.works())
+    say(
+      `${courses(gone.length)} in your plans ${gone.length === 1 ? "is" : "are"} no longer offered and ${gone.length === 1 ? "was" : "were"} removed.`,
+    );
+  refreshAll();
+}
 
 /** Codes that overlap the course inside a plan. Courses of different plans may overlap: they are options. */
 function overlapping(id: string): string[] {
@@ -869,7 +881,8 @@ function changeItem(ch: Change): HTMLLIElement {
   for (const f of ch.fields) {
     const show = (v: string) =>
       f.field === "time" ? formatSlots(v ? v.split(",") : []) : v || "none";
-    const text = `${CHANGE_LABEL[f.field]}: Was ${show(f.before)}. Now ${show(f.after)}.`;
+    const label = f.field.replace(/./, (first) => first.toUpperCase());
+    const text = `${label}: Was ${show(f.before)}. Now ${show(f.after)}.`;
     lines.push(el("p", "", text));
   }
   const overlap = overlapping(ch.id);
@@ -952,30 +965,23 @@ async function pickTerm(term: string) {
     refreshAll();
     return;
   }
-  try {
-    await loadCatalog(term);
-    if (pick !== picks) return; // a later click won
+  const ready = state.catalogs.has(term) || (await loadCatalog(term));
+  if (pick !== picks) return; // a later click won
+  if (ready) {
     listed = term;
     $("tt-error").hidden = true;
-    trackChanges(term); // before pruneUnknown: a course it removes is still reported
-    pruneUnknown(term);
-    refreshAll();
-  } catch {
-    if (pick !== picks) return;
-    // Show the last list again rather than a blank page. With none yet, keep the chosen term.
-    if (listed && state.terms.includes(listed)) {
-      Object.assign(state, before, { term: listed });
-      plans.change((s) => setActive(s, listed, slotNo()), { quiet: true });
-      renderTerms();
-      refreshAll();
-    }
-    // Nothing to fall back to: never leave another term's courses on screen under this one.
-    if (listed !== state.term) {
-      noCourses();
-      refreshAll();
-    }
-    fail();
+    return showPlans(term);
   }
+  // Show the last list again rather than a blank page. With none yet, keep the chosen term.
+  if (listed && state.terms.includes(listed)) {
+    Object.assign(state, before, { term: listed });
+    plans.change((s) => setActive(s, listed, slotNo()), { quiet: true });
+    renderTerms();
+  }
+  // Nothing to fall back to: never leave another term's courses on screen under this one.
+  else noCourses();
+  refreshAll();
+  fail();
 }
 
 // The Terms dialog: add, remove and enrolment. It acts on the term it was opened for.
@@ -1517,9 +1523,19 @@ async function start(): Promise<void> {
   const browser = plans.browserUser();
   const noted = Number(browser) || undefined;
   showNav(noted ? "student" : undefined); // most visitors are; the answer puts it right
+  const terms = get<{ terms: { term: string }[] }>("/catalog/index.json");
+  // While the Worker answers, fetch the course list the page will most likely open on.
+  terms
+    .then((index) => {
+      const all = index?.body.terms.map((t) => t.term) ?? [];
+      // The device's date will do here: a wrong guess costs one static file.
+      const day = jstDate(Date.now());
+      if (all.length) return loadCatalog(openingTerm(all, plans.lastTerm(noted), day));
+    })
+    .catch(() => {}); // no guess (storage blocked): the list is fetched below, where a problem is told
   const [answer, index] = await Promise.all([
-    get<typeof me>("/api/me", AbortSignal.timeout(8000)),
-    get<{ terms: { term: string }[] }>("/catalog/index.json"),
+    get<typeof me>("/api/me", { signal: AbortSignal.timeout(8000) }),
+    terms,
   ]);
   // Signed out or into another account meanwhile: the answer may be about the last one.
   if (plans.browserUser() !== browser) return start();
@@ -1542,7 +1558,8 @@ async function start(): Promise<void> {
   plans.init({
     onChange: () => {
       refreshTerms();
-      trackChanges(state.term); // a course added now is known on the next visit
+      // A course added now is known on the next visit. Not with a list too old for the plans.
+      if (!unknown(state.term).length) trackChanges(state.term);
       renderPlanBar();
     },
     onData: () => {
@@ -1551,9 +1568,7 @@ async function start(): Promise<void> {
       // Removed or hidden elsewhere: move on rather than keep adding to it.
       if (gone) void pickTerm(state.terms.at(-1) as string);
       else if (state.catalogs.has(state.term) || !state.catalogTerms.includes(state.term)) {
-        trackChanges(state.term);
-        pruneUnknown(state.term);
-        refreshAll();
+        return showPlans(state.term);
       }
     },
     ask,

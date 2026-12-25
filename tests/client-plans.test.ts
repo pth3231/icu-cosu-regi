@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { edit, getPlan } from "../src/timetable/store";
+import { edit, getPlan, parseStore, pending, reconcile } from "../src/timetable/store";
 
 const TERM = "2026A";
 const REF = { term: TERM, slot: 1 };
@@ -187,6 +187,108 @@ describe("how much the page asks of the server", () => {
     window.dispatchEvent(new Event("pagehide"));
     await vi.advanceTimersByTimeAsync(0);
     expect(calls).toEqual([`/api/plans/${TERM}/1`, `/api/plans/${TERM}/2`]);
+  });
+
+  describe("a change is never lost", () => {
+    const kept = () => stored.get("icu:timetable:v1:u1") ?? null;
+    const leave = () => {
+      const press = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(press);
+      return press.defaultPrevented;
+    };
+    /** What a second tab of this browser stores: this page's plans and one change of its own. */
+    const otherTab = (id: string) =>
+      JSON.stringify(edit(parseStore(kept()), TERM, 2, { courseIds: [id] }));
+
+    it("tries a save again by itself when the request does not arrive", async () => {
+      await plans.pull([]);
+      const server = fetch;
+      vi.stubGlobal("fetch", async () => {
+        throw new TypeError("Failed to fetch");
+      });
+      add("1");
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(plans.status(REF).text).toBe("Not saved yet");
+      vi.stubGlobal("fetch", server);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(account).toEqual(["1"]);
+      expect(plans.status(REF).text).toBe("Saved");
+    });
+
+    it("keeps a change made offline and sends it when the connection returns", async () => {
+      await plans.pull([]);
+      vi.stubGlobal("navigator", { onLine: false });
+      add("1");
+      window.dispatchEvent(new Event("pagehide"));
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(calls).toEqual([]);
+      expect(pending(parseStore(kept()))).toEqual([REF]);
+      vi.stubGlobal("navigator", { onLine: true });
+      window.dispatchEvent(new Event("online"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(account).toEqual(["1"]);
+    });
+
+    it("keeps a change for the next visit when the page is left during a save", async () => {
+      await plans.pull([]);
+      vi.stubGlobal("fetch", () => new Promise(() => {}));
+      add("1");
+      void plans.flush();
+      add("2");
+      window.dispatchEvent(new Event("pagehide"));
+      const next = parseStore(kept());
+      expect(getPlan(next, TERM, 1).courseIds).toEqual(["1", "2"]);
+      // The first save did arrive: the next visit builds on it and asks nothing.
+      const server = { ...REF, name: "", courseIds: ["1"], updatedAt: "2026-10-01T00:00:01Z" };
+      const { upload, conflicts } = reconcile(next, [server]);
+      expect({ upload, conflicts }).toEqual({ upload: [REF], conflicts: [] });
+    });
+
+    it("keeps a change of another tab", async () => {
+      await plans.pull([]);
+      add("1");
+      const newValue = otherTab("2");
+      stored.set("icu:timetable:v1:u1", newValue);
+      const told = { key: "icu:timetable:v1:u1", newValue, storageArea: localStorage };
+      window.dispatchEvent(Object.assign(new Event("storage"), told));
+      add("3");
+      const now = parseStore(kept());
+      expect(getPlan(now, TERM, 1).courseIds).toEqual(["1", "3"]);
+      expect(getPlan(now, TERM, 2).courseIds).toEqual(["2"]);
+    });
+
+    // A page the browser had set aside is not told what other pages stored meanwhile.
+    it("keeps a change made elsewhere before this page came back with the Back button", async () => {
+      await plans.pull([]);
+      add("1");
+      stored.set("icu:timetable:v1:u1", otherTab("2"));
+      window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+      add("3");
+      const now = parseStore(kept());
+      expect(getPlan(now, TERM, 1).courseIds).toEqual(["1", "3"]);
+      expect(getPlan(now, TERM, 2).courseIds).toEqual(["2"]);
+    });
+
+    it("does not replace the only copy of a change when the page comes back", async () => {
+      await plans.pull([]);
+      add("1");
+      full = true;
+      add("2");
+      window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+      expect(ids()).toEqual(["1", "2"]);
+    });
+
+    it("warns before the page closes only while it holds the only copy", async () => {
+      await plans.pull([]);
+      add("1");
+      expect(leave()).toBe(false); // this browser keeps it
+      full = true;
+      add("2");
+      expect(leave()).toBe(true);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(account).toEqual(["1", "2"]);
+      expect(leave()).toBe(false);
+    });
   });
 
   it("waits about a second, not minutes, when the browser cannot keep the draft", async () => {

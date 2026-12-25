@@ -40,11 +40,15 @@ let mine: string | undefined; // the account this page was opened for, none for 
 let noted: string | undefined; // whose browser it was when the page loaded
 let loaded = false; // the saved plans were read once: until then nothing is sent, so nothing is overwritten
 let onChange: () => void = () => {};
-let onData: () => void = () => {};
+let onData: () => unknown = () => {};
 let ask: (c: Conflict) => Promise<"mine" | "saved"> = async () => "mine";
 const rejected = new Map<string, { sig: string; message: string }>(); // plan key -> why the account refused it
 const waiting = new Set<string>(); // plan keys whose conflict the student has not answered yet
 
+const keyOf = (id?: string | number) => (id ? `${GUEST_KEY}:u${id}` : GUEST_KEY);
+/** The term this browser was left on, before "init" reads the plans. Throws when storage is blocked. */
+export const lastTerm = (id?: number) =>
+  parseStore(localStorage.getItem(keyOf(id))).active?.term ?? "";
 export const current = () => store;
 export const storageWorks = () => canStore;
 /** True once this page has the account's saved plans. */
@@ -127,7 +131,7 @@ export const today = () => document.getElementById("timetable")?.dataset.today a
 export function init(opts: {
   onChange: () => void;
   /** Called when plans were replaced by what the account holds, so the page must redraw everything. */
-  onData: () => void;
+  onData: () => unknown;
   ask: (c: Conflict) => Promise<"mine" | "saved">;
   /** A signed-out page, and this browser holds unsaved plans of an account. */
   onWaiting: () => void;
@@ -138,10 +142,8 @@ export function init(opts: {
   onData = opts.onData;
   ask = opts.ask;
   mine = document.getElementById("timetable")?.dataset.user;
-  if (mine) {
-    key = `${GUEST_KEY}:u${mine}`;
-    who = { "x-plan-user": mine };
-  }
+  key = keyOf(mine);
+  if (mine) who = { "x-plan-user": mine };
   noted = browserUser();
   try {
     const guest = parseStore(localStorage.getItem(GUEST_KEY));
@@ -162,11 +164,13 @@ export function init(opts: {
   }
   window.addEventListener("online", () => void flush());
   // Another tab of this browser changed the plans: take its copy, so this page does not overwrite it.
-  window.addEventListener("storage", (e) => {
-    if (e.key !== key || e.storageArea !== localStorage) return;
+  const take = (text: string | null) => {
     // The plans are shared between tabs; which one is on screen is this tab's own.
-    store = pruneObsolete({ ...parseStore(e.newValue), active: store.active }, today()).store;
+    store = pruneObsolete({ ...parseStore(text), active: store.active }, today()).store;
     onData();
+  };
+  window.addEventListener("storage", (e) => {
+    if (e.key === key && e.storageArea === localStorage) take(e.newValue);
   });
   // Schedules past the retention limit are removed from this device; the account does its own.
   const aged = pruneObsolete(store, today());
@@ -194,7 +198,14 @@ export function init(opts: {
       form.submit();
     });
   });
-  window.addEventListener("pageshow", (e) => e.persisted && takenOver());
+  // Closing the page would lose what only this page has.
+  window.addEventListener("beforeunload", (e) => {
+    if (!canStore && pending(store).length) e.preventDefault();
+  });
+  // Back from the browser's page cache: this page was not told what other pages stored meanwhile.
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted && !takenOver() && canStore) take(localStorage.getItem(key));
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) now();
     else if (!takenOver() && ended) void pull(); // perhaps signed in again in another tab
@@ -261,6 +272,7 @@ async function push(ref: PlanRef): Promise<"ok" | "retry" | "rejected"> {
           },
     );
   } catch {
+    if (navigator.onLine) retryLater(flush); // offline: the "online" event tries again
     return "retry";
   }
   ended = res.status === 401;
@@ -334,7 +346,7 @@ export async function flush(leaving = false): Promise<void> {
       flushIn(1000);
     }
     // A server problem is usually brief: try again by itself, once at a time.
-    if (serverProblem && pending(store).length > 0) retryLater(() => void flush());
+    if (serverProblem && pending(store).length > 0) retryLater(flush);
   }
 }
 
@@ -363,10 +375,10 @@ async function fetchPlans(): Promise<ServerPlan[] | null> {
     serverProblem = inTrouble(res);
     ended = res.status === 401;
     if (res.ok) return ((await res.json()) as { plans: ServerPlan[] }).plans;
-    if (serverProblem) retryLater(() => void pull());
+    if (serverProblem) retryLater(pull);
     onChange();
   } catch {
-    if (navigator.onLine) retryLater(() => void pull()); // offline: the "online" event tries again
+    if (navigator.onLine) retryLater(pull); // offline: the "online" event tries again
   }
   return null;
 }
@@ -379,7 +391,7 @@ async function merge(given?: ServerPlan[]): Promise<boolean> {
   store = r.store;
   persist();
   for (const c of r.conflicts) waiting.add(planKey(c.term, c.slot));
-  onData();
+  await onData(); // takes out what is no longer offered, before it is sent
   for (const c of r.conflicts) {
     const choice = await ask(c);
     store = choice === "mine" ? keepMine(store, c.server) : useServer(store, c.server);
