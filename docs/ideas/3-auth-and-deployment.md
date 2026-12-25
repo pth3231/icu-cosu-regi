@@ -146,7 +146,27 @@ Add `.github/workflows/deploy.yml`:
 Rules for safe deploys:
 - Migrations run before the new code, so they must be backward compatible with the code still serving. Add columns and tables first, remove them in a later release.
 - If the migration step fails, the deploy does not run.
-- Rollback: `npx wrangler rollback` for the Worker. D1 Time Travel restores the database (retention on the free plan is short, so keep your own export too).
+- Rollback: `npx wrangler rollback` for the Worker. D1 Time Travel restores the database (retention on the free plan is short, so keep your own export too, see below).
+
+### Backup and restore
+
+Take the export just before each release to `main`. It holds student data: keep it outside the repository, and delete it when it is no longer needed.
+
+```sh
+npx wrangler d1 export DB --remote --no-schema --output <file outside the repository>
+```
+
+`--no-schema` is needed: the tables come from `migrations/`. A full export taken while the views of `0009_one_row.sql` exist (until #236) cannot be imported, because it lists the triggers before their views ("no such table: main.plan_courses"). If a full export is all there is, move its two `CREATE VIEW` statements above the first `CREATE TRIGGER` and import it into an empty database, without steps 2 and 3.
+
+To restore, in this order:
+
+1. Check out the commit that was live when the export was taken. Its migrations must be the ones the export lists under `d1_migrations`. Create an empty database (`npx wrangler d1 create <name>`) and put its id in `wrangler.jsonc`.
+2. Create the tables: `npx wrangler d1 migrations apply DB --remote`.
+3. Empty the list of applied migrations, which the export brings along: `npx wrangler d1 execute DB --remote --command "DELETE FROM d1_migrations"`.
+4. Import: `npx wrangler d1 execute DB --remote --file <file>`.
+5. `npx wrangler d1 migrations list DB --remote` must say there is nothing to apply. Compare a few row counts, then deploy.
+
+`tests/restore.test.ts` runs steps 2 to 5 on local databases. Restore an export of the preview database once by hand before relying on this, because the remote export is a different program. Never restore from `plan_courses_old` or `records_old`: they hold the state of one moment, not later saves.
 
 Optional later: a staging Worker deployed from `develop` with its own D1 database and OAuth redirect URI.
 

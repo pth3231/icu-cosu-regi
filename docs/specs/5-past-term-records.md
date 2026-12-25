@@ -30,7 +30,7 @@ A student records the courses of finished terms, with credits and passed or not 
 | A record is a copy: code, title, credits, counted flag, result. No link to a plan or a catalog file. | It must survive the 7-year plan purge and catalog changes. | No (old data would have no link) |
 | Only `passed` or `not_passed`. No grades. | Less private data. | Adding grades later is possible, but past entries stay without them |
 | The server does not check an entry against the catalog. | Records are self-reported, private, and only affect the student's own check. Manual and imported rows are the same. | Yes |
-| A course code is required, and unique inside a term. Without a code the student types a short label. | The database can enforce it, and each row costs one write. | Yes, by migration |
+| A course code is required, and unique inside a term. Without a code the student types a short label. | Two rows with one code would be the same course twice. | Yes |
 | The same code may appear in several terms. Every passed entry counts. The page names codes passed more than once. | Retakes work. Some courses earn credit each term (senior thesis is `3/(9)`). No retake rule is invented. | Yes |
 | One save replaces one term. At most 30 courses per term and 40 terms. | Few writes per save and a bounded account. | Yes |
 | A plan import marks every course `passed`. The student changes the exceptions. | Most courses are passed, so this is the shortest path. | Yes |
@@ -52,39 +52,30 @@ None of these blocks the build. Records keep the raw facts, so milestone 7 can a
 
 ## Data model
 
-Migration `migrations/0007_records.sql`. It only adds tables, so it is safe to run before the new code.
+One row per term, from migrations `0007_records.sql` and `0009_one_row.sql`:
 
 ```sql
 CREATE TABLE record_terms (
   user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   term       TEXT    NOT NULL CHECK (term = 'other' OR term GLOB '2[01][0-9][0-9][SAW]'),
   updated_at TEXT    NOT NULL,
+  entries    TEXT    NOT NULL DEFAULT '[]' CHECK (json_valid(entries) AND json_type(entries) = 'array'),
   PRIMARY KEY (user_id, term)
 ) WITHOUT ROWID;
-
-CREATE TABLE records (
-  user_id INTEGER NOT NULL,
-  term    TEXT    NOT NULL,
-  code    TEXT    NOT NULL CHECK (length(code) BETWEEN 1 AND 16),
-  title   TEXT    NOT NULL CHECK (length(title) BETWEEN 1 AND 200),
-  credits REAL    NOT NULL CHECK (credits BETWEEN 0 AND 30),
-  counted INTEGER NOT NULL CHECK (counted IN (0, 1)),
-  result  TEXT    NOT NULL CHECK (result IN ('passed', 'not_passed')),
-  PRIMARY KEY (user_id, term, code),
-  FOREIGN KEY (user_id, term) REFERENCES record_terms(user_id, term) ON DELETE CASCADE
-) WITHOUT ROWID;
 ```
+
+`entries` is a JSON list of `Entry` in code order. Until 0009 each course was a row of its own table, `records`, and the database checked its fields and the unique code. Now `checkRows` alone does that, before every save.
 
 `src/db/records.ts`, every query filtered by the session's user id:
 
 ```ts
 type TermRecord = { term: string; updatedAt: string; entries: Entry[] };
-listRecords(db: D1Database, userId: number): Promise<TermRecord[]>   // one db.batch; terms oldest first by termOrder, `other` last; entries by code
-saveTerm(db: D1Database, userId: number, term: string, entries: Entry[]): Promise<void>
-deleteTerm(db: D1Database, userId: number, term: string): Promise<void>
+listRecords(db: D1Database, userId: number): Promise<TermRecord[]>   // terms oldest first by termOrder, `other` last; entries by code
+saveTerm(db: D1Database, userId: number, term: string, entries: Entry[], base: string): Promise<boolean>
+deleteTerm(db: D1Database, userId: number, term: string, base: string): Promise<boolean>
 ```
 
-`saveTerm` upserts the `record_terms` row, deletes the term's `records` and inserts the new ones in one `db.batch()`, so a failed insert changes nothing.
+`saveTerm` is one statement: an update while `base` is still the stored `updated_at`, or, with an empty `base`, an insert while the term is absent and the account has fewer than 40 terms. `false` means nothing was written.
 
 ## Routes
 
@@ -141,7 +132,7 @@ A row with code, title and credits all blank is ignored. A removed row is droppe
 | 422 | the form again with typed values and errors: missing, too long or invalid field, code used twice, a new term without any course, or a 41st term |
 | 500 | error page, nothing changed |
 
-The stale check reads and then writes, like plan saving. Mark it with a `shortcut:` comment.
+The write itself checks `base` and the 40 terms, like plan saving, so of two saves at once one gets the 409. A save that changes nothing writes nothing.
 
 ## Pure functions
 
@@ -211,8 +202,8 @@ Main navigation and the phone tab bar get **Records** for signed-in users. The h
 
 - Timetable: no new request. No request per tap anywhere.
 - Records page: 1 request and a few D1 reads (user, records, plans). Importing also reads one static catalog file.
-- Save: 2 requests (post, then redirect). For n courses a new term writes about n + 1 rows, an edit about 2n + 2.
-- Worst case, 4000 students each record 7 terms of 8 courses: about 250,000 rows. The limit is 100,000 a day, shared with plan saving, so this must spread over at least three days. Recording is optional and spread out in normal use, but it may fall in registration weeks. Watch the D1 write count after release.
+- Save: 2 requests (post, then redirect). A new or changed term writes 1 row, whatever its number of courses; an unchanged one writes none.
+- Worst case, 4000 students each record 7 terms of 8 courses: about 28,000 rows, of the 100,000 a day shared with plan saving.
 
 ## Work items
 

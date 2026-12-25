@@ -235,7 +235,7 @@ The page builds `Completed[]` from the records of Milestone 5: entries with `res
 | Action | Worker requests | D1 rows read | D1 rows written |
 |---|---|---|---|
 | Use the major filter | 0 (one static file per visit) | 0 | 0 |
-| Open the graduation check | 1 | rules (about 20) and own records (at most about 1,200) | 0 |
+| Open the graduation check | 1 | rules (about 20) and own records (at most 40) | 0 |
 | Change a choice | 0 | 0 | 0 |
 | Admin view or save | 1 | about 20 | 0 or 1 |
 
