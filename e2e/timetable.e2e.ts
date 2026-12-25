@@ -178,6 +178,31 @@ const showPlan = async (page: Page, info: { project: { name: string } }) => {
 const showCourses = async (page: Page, info: { project: { name: string } }) => {
   if (isPhone(info)) await page.getByRole("button", { name: "Courses", exact: true }).click();
 };
+// The tools for a plan: the button under the grid (laptop) and its name in the plan menu (phone).
+const TOOLS = { Calendar: "Calendar file", Sheet: "Registration sheet" } as const;
+type Tool = keyof typeof TOOLS;
+const toolButton = (page: Page, tool: Tool) =>
+  page.getByRole("button", { name: tool, exact: true });
+const planMenu = (page: Page) => page.getByRole("dialog", { name: "Plan options" });
+const menuTool = (page: Page, tool: Tool) =>
+  planMenu(page).getByRole("button", { name: TOOLS[tool], exact: true });
+/** What opens a tool, and has the focus again once the tool is closed. */
+const toolOpener = (page: Page, info: { project: { name: string } }, tool: Tool) =>
+  isPhone(info) ? page.locator("#tt-open-menu") : toolButton(page, tool);
+async function openTool(page: Page, info: { project: { name: string } }, tool: Tool) {
+  await toolOpener(page, info, tool).click();
+  if (!isPhone(info)) return;
+  await expect(menuTool(page, tool)).toBeVisible();
+  await menuTool(page, tool).click();
+  await expect(planMenu(page)).toBeHidden();
+}
+async function expectToolDisabled(page: Page, info: { project: { name: string } }, tool: Tool) {
+  if (!isPhone(info)) return expect(toolButton(page, tool)).toBeDisabled();
+  await page.locator("#tt-open-menu").click();
+  await expect(menuTool(page, tool)).toBeDisabled();
+  await planMenu(page).getByRole("button", { name: "Close" }).click();
+  await expect(planMenu(page)).toBeHidden();
+}
 async function add(page: Page, c: Course) {
   await page.getByLabel("Search courses").fill(c.code);
   await page
@@ -1292,7 +1317,13 @@ test.describe("timetable page: plans, draft and account", () => {
     await page.reload();
     await showPlan(page, info);
     await expect(page.locator("#timetable")).toHaveAttribute("data-signed-in", "false");
-    await expect(page.locator("#tt-signin-note")).toContainText("Sign in again to save them");
+    await expect(
+      page
+        .locator(".tt-bar")
+        .getByText("unsaved changes to an account. Sign in again to save them."),
+    ).toBeVisible();
+    await expect(page.locator("#tt-signin-note")).toBeHidden();
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
 
     await signIn(page, "student", mail);
     await openPlanPage(page);
@@ -2669,7 +2700,6 @@ test.describe("timetable page: saved period times (#138)", () => {
 });
 
 test.describe("timetable page: calendar file (#139)", () => {
-  const calendar = (page: Page) => page.getByRole("button", { name: "Calendar", exact: true });
   const dialog = (page: Page) => page.getByRole("dialog", { name: "Calendar file" });
   const download = (page: Page) => dialog(page).getByRole("button", { name: "Download file" });
 
@@ -2698,7 +2728,7 @@ test.describe("timetable page: calendar file (#139)", () => {
     await useTimes(page, { ...OFFICIAL, normal: { ...OFFICIAL.normal, 1: [540, 600] } });
     const { a, recess } = await openWithRecess(page);
     await showPlan(page, info);
-    await expect(calendar(page)).toBeDisabled(); // an empty plan
+    await expectToolDisabled(page, info, "Calendar"); // an empty plan
     for (const c of [a, recess]) {
       await showCourses(page, info);
       await add(page, c);
@@ -2708,7 +2738,7 @@ test.describe("timetable page: calendar file (#139)", () => {
     page.on("request", (r) => {
       if (!r.url().startsWith("blob:")) calls.push(r.url());
     });
-    await calendar(page).click();
+    await openTool(page, info, "Calendar");
     await expect(dialog(page)).toBeVisible();
     await expect(page.locator("#tt-cal-dates")).toContainText("2026 Autumn");
     await expect(page.locator("#tt-cal-dates")).toContainText("2026-09-05");
@@ -2737,7 +2767,7 @@ test.describe("timetable page: calendar file (#139)", () => {
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     await dialog(page).getByRole("button", { name: "Close" }).click();
     await expect(dialog(page)).toBeHidden();
-    await expect(calendar(page)).toBeFocused();
+    await expect(toolOpener(page, info, "Calendar")).toBeFocused();
     expect(problems).toEqual([]);
   });
 
@@ -2745,7 +2775,7 @@ test.describe("timetable page: calendar file (#139)", () => {
     const { recess } = await openWithRecess(page);
     await add(page, recess);
     await showPlan(page, info);
-    await calendar(page).click();
+    await openTool(page, info, "Calendar");
     await expect(page.locator("#tt-cal-left li")).toContainText(recess.code);
     await expect(page.locator("#tt-cal-blocked")).toHaveText(
       "No course in this plan has a weekly class to export.",
@@ -2759,7 +2789,7 @@ test.describe("timetable page: calendar file (#139)", () => {
     const { a } = await openWithRecess(page);
     await add(page, a);
     await showPlan(page, info);
-    await calendar(page).click();
+    await openTool(page, info, "Calendar");
     await expect(page.locator("#tt-cal-blocked")).toHaveText(
       "Period times could not be loaded. Reload to export.",
     );
@@ -2783,14 +2813,13 @@ test.describe("timetable page: calendar file (#139)", () => {
     await page.getByRole("button", { name: "2031 Spring" }).click();
     await add(page, a);
     await showPlan(page, info);
-    await calendar(page).click();
+    await openTool(page, info, "Calendar");
     await expect(page.locator("#tt-cal-blocked")).toContainText("2031 Spring");
     await expect(download(page)).toBeHidden();
   });
 });
 
 test.describe("timetable page: registration sheet (#170)", () => {
-  const open = (page: Page) => page.getByRole("button", { name: "Sheet", exact: true });
   const sheet = (page: Page) => page.locator("#tt-sheet");
   const rows = (page: Page) => page.locator("#tt-sheet-rows tr");
   const total = (page: Page) => page.locator("#tt-sheet-total");
@@ -2845,7 +2874,7 @@ test.describe("timetable page: registration sheet (#170)", () => {
     const calls: string[] = [];
     page.on("request", (r) => calls.push(r.url()));
     await context.setOffline(true);
-    await open(page).click();
+    await openTool(page, info, "Sheet");
 
     await expect(sheet(page)).toBeVisible();
     await expect(page.locator("#tt-gridwrap")).toBeHidden();
@@ -2895,12 +2924,13 @@ test.describe("timetable page: registration sheet (#170)", () => {
     await back(page).click();
     await expect(sheet(page)).toBeHidden();
     await expect(page.locator("#tt-gridwrap")).toBeVisible();
-    await expect(open(page)).toBeFocused();
-    expect((await open(page).boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
+    const opener = toolOpener(page, info, "Sheet");
+    await expect(opener).toBeFocused();
+    expect((await opener.boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
     expect(calls).toEqual([]);
 
     await page.locator("#tt-new-plan").click();
-    await expect(open(page)).toBeDisabled(); // an empty plan
+    await expectToolDisabled(page, info, "Sheet"); // an empty plan
     expect(problems).toEqual([]);
     await context.setOffline(false);
   });
@@ -2911,7 +2941,7 @@ test.describe("timetable page: registration sheet (#170)", () => {
   }, info) => {
     await openWithPlan(page, info);
     await context.setOffline(true);
-    await open(page).click();
+    await openTool(page, info, "Sheet");
     await expect(rows(page)).toHaveCount(8);
     await page.setViewportSize({ width: isPhone(info) ? 360 : 1280, height: 300 });
     await page.emulateMedia({ media: "print" });
@@ -2946,7 +2976,7 @@ test.describe("timetable page: registration sheet (#170)", () => {
 
   test("on A4 paper the sheet is a table with five columns", async ({ page }, info) => {
     await openWithPlan(page, info);
-    await open(page).click();
+    await openTool(page, info, "Sheet");
     await page.setViewportSize({ width: 718, height: 1047 }); // A4 less the margins
     await page.emulateMedia({ media: "print" });
     await expect(sheet(page).getByRole("columnheader")).toHaveCount(5);
@@ -2984,7 +3014,7 @@ test.describe("timetable page: registration sheet (#170)", () => {
     await openWithPlan(page, info);
     await page.locator("#tt-new-plan").click(); // plan 2, empty
     await page.locator('#tt-plans [data-slot="1"]').click();
-    await open(page).click();
+    await openTool(page, info, "Sheet");
     await page.locator("#tt-open-menu").click();
     await page.getByLabel("Plan name").fill("Renamed");
     await page.getByRole("button", { name: "Save name" }).click();
@@ -2995,7 +3025,7 @@ test.describe("timetable page: registration sheet (#170)", () => {
     await expect(page.locator("#tt-gridwrap")).toBeVisible();
 
     await page.locator('#tt-plans [data-slot="1"]').click();
-    await open(page).click();
+    await openTool(page, info, "Sheet");
     await page.locator('#tt-terms [data-term="2026S"]').click();
     await expect(sheet(page)).toBeHidden();
     await expect(page.locator("#tt-gridwrap")).toBeVisible();
@@ -3006,7 +3036,7 @@ test.describe("timetable page: registration sheet (#170)", () => {
   }, info) => {
     if (isPhone(info)) await page.setViewportSize({ width: 360, height: 640 });
     await openWithPlan(page, info);
-    await open(page).click();
+    await openTool(page, info, "Sheet");
     await expect(rows(page).first()).toBeInViewport({ ratio: 1 });
     const [first, second] = [await print(page).boundingBox(), await back(page).boundingBox()];
     expect(second?.y).toBe(first?.y); // the two buttons share a line
@@ -3036,7 +3066,7 @@ test.describe("timetable page: registration sheet (#170)", () => {
     }, long.id);
     await openPlanPage(page);
     await showPlan(page, info);
-    await open(page).click();
+    await openTool(page, info, "Sheet");
     // For each period, the lines it is on.
     // Retried: the rows are rebuilt while the page is still loading, and a replaced cell has no lines.
     await expect(async () => {
@@ -3081,7 +3111,7 @@ test.describe("timetable page: registration sheet (#170)", () => {
     await page.goto("/timetable");
     await expect(page.locator("#tt-count")).toHaveText("No course list for 2031 Spring yet.");
     await showPlan(page, info);
-    await open(page).click();
+    await openTool(page, info, "Sheet");
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page)).toContainText("30101");
     await expect(rows(page)).toContainText("Not in the course list");
@@ -3491,5 +3521,362 @@ test.describe("timetable page: changed courses (#169)", () => {
       await expect(notice(page)).toBeEmpty();
     }
     expect(await seenKeys(page)).toHaveLength(2);
+  });
+});
+
+test.describe("timetable page: plan menu (#197)", () => {
+  const button = (page: Page, plan = "Plan 1") =>
+    page.getByRole("button", { name: `Options for ${plan}`, exact: true });
+  const calendar = (page: Page) => page.getByRole("dialog", { name: "Calendar file" });
+  const sheet = (page: Page) => page.locator("#tt-sheet");
+  /** What a plan's row under the grid shows, in order. */
+  const row = (page: Page) =>
+    page
+      .locator(".tt-bar")
+      .evaluate((bar) => [...bar.children].filter((e) => e.checkVisibility()).map((e) => e.id));
+  /** What the menu shows, in the order of the Tab key. No item stands above the one before it. */
+  async function menuItems(page: Page) {
+    const items = await planMenu(page)
+      .locator("button, input, hr")
+      .evaluateAll((all) =>
+        all
+          .filter((e) => e.checkVisibility())
+          .map((e) => {
+            const { top, bottom } = e.getBoundingClientRect();
+            const name =
+              e instanceof HTMLInputElement ? (e.labels?.[0]?.textContent ?? "") : e.textContent;
+            return { name: e.tagName === "HR" ? "separator" : name.trim(), top, bottom };
+          }),
+      );
+    items.slice(1).forEach((item, i) => {
+      expect(item.bottom, item.name).toBeGreaterThan(items[i]?.top ?? 0);
+    });
+    return items.map((item) => item.name);
+  }
+  async function openWithCourse(page: Page, info: TestInfo) {
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+  }
+
+  for (const [width, height] of [
+    [360, 640],
+    [375, 812],
+  ] as const) {
+    test.describe(`phone, ${width} px`, () => {
+      test.beforeEach(async ({ page }, info) => {
+        test.skip(!isPhone(info), "phone layout");
+        await page.setViewportSize({ width, height });
+      });
+
+      test("a three-dot button named after the plan opens the menu by tap and by keyboard", async ({
+        page,
+      }, info) => {
+        await openPlanPage(page);
+        await showPlan(page, info);
+        await expect(button(page)).toHaveText("", { useInnerText: true });
+        await expect(button(page).locator('svg[aria-hidden="true"]')).toBeVisible();
+        await page.locator("#tt-new-plan").click();
+        await page.locator("#tt-new-plan").click();
+        const box = await button(page, "Plan 3").boundingBox();
+        expect(box?.width).toBeGreaterThanOrEqual(43.5);
+        expect(box?.height).toBeGreaterThanOrEqual(43.5);
+        expect((box?.x ?? width) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+        expect(
+          await page.locator("#tt-plans").evaluate((e) => e.scrollWidth - e.clientWidth),
+        ).toBeLessThanOrEqual(0);
+
+        await button(page, "Plan 3").tap();
+        await expect(planMenu(page)).toBeVisible();
+        await planMenu(page).getByLabel("Plan name").fill("Light term");
+        await planMenu(page).getByRole("button", { name: "Save name" }).tap();
+        await expect(planMenu(page)).toBeHidden();
+        await button(page, "Light term").press("Enter");
+        await expect(planMenu(page)).toBeVisible();
+      });
+
+      test("the menu holds every plan tool in order, with Clear and Delete set apart", async ({
+        page,
+      }, info) => {
+        await openWithCourse(page, info);
+        await page.locator("#tt-open-menu").click();
+        expect(await menuItems(page)).toEqual([
+          "Calendar file",
+          "Registration sheet",
+          "Plan name",
+          "Save name",
+          "Move earlier",
+          "Move later",
+          "separator",
+          "Clear this plan",
+          "Delete this plan",
+          "Close",
+        ]);
+        const line = await planMenu(page)
+          .getByRole("separator")
+          .evaluate((e) => {
+            const c = getComputedStyle(e);
+            return { width: Number.parseFloat(c.borderTopWidth), color: c.borderTopColor };
+          });
+        expect(line.width).toBeGreaterThanOrEqual(1);
+        expect(line.color).not.toBe("rgba(0, 0, 0, 0)");
+        // The menu grows a little as it opens: measure it once it is still.
+        await planMenu(page).evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+        for (const b of await planMenu(page).getByRole("button").all())
+          expect((await b.boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
+        const close = planMenu(page).getByRole("button", { name: "Close" });
+        await close.scrollIntoViewIfNeeded();
+        await expect(close).toBeInViewport({ ratio: 1 });
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+      });
+
+      test("the row under the grid is one line without the tools, and the grid gets the space", async ({
+        page,
+      }, info) => {
+        await openWithCourse(page, info);
+        await expect(toolButton(page, "Calendar")).toBeHidden();
+        await expect(toolButton(page, "Sheet")).toBeHidden();
+        const bar = await page.locator(".tt-bar").boundingBox();
+        expect(bar?.height).toBeLessThanOrEqual(48);
+        const gridHeight = () => page.locator("#tt-gridwrap").evaluate((e) => e.clientHeight);
+        const now = await gridHeight();
+        await page.locator(".tt-bar").evaluate((e) => {
+          for (const name of ["Calendar", "Sheet"]) {
+            const b = document.createElement("button");
+            b.className = "btn btn-quiet stand-in";
+            b.textContent = name;
+            e.append(b);
+          }
+        });
+        // The tools need a second line: about 29 px, as the row is never lower than 44 px.
+        expect(now).toBeGreaterThanOrEqual((await gridHeight()) + 24);
+        await page.evaluate(() => {
+          for (const b of document.querySelectorAll(".stand-in")) b.remove();
+        });
+
+        // A guest still reads what signing in gives, in the row or in the menu.
+        await page.locator("#tt-open-menu").click();
+        await expect(
+          page
+            .getByText("Sign in to keep this plan on all your devices.")
+            .filter({ visible: true }),
+        ).toHaveCount(1);
+      });
+
+      test("signed in, the row holds the count, the save state and Save now when needed", async ({
+        page,
+      }, info) => {
+        await signIn(page, "student");
+        await openWithCourse(page, info);
+        await expect(page.locator(".tt-credits")).toBeVisible();
+        await expect(status(page)).toHaveText("Not saved yet");
+        expect(await row(page)).toEqual(["tt-summary", "tt-save", "tt-save-now"]);
+        await page.getByRole("button", { name: "Save now" }).click();
+        await expect(status(page)).toHaveText("Saved");
+        expect(await row(page)).toEqual(["tt-summary", "tt-save"]);
+      });
+
+      test("the tools are disabled for an empty plan, by their own rules", async ({
+        page,
+      }, info) => {
+        await openPlanPage(page);
+        await showPlan(page, info);
+        await page.locator("#tt-open-menu").click();
+        await expect(menuTool(page, "Calendar")).toBeDisabled();
+        await expect(menuTool(page, "Sheet")).toBeDisabled();
+
+        // A saved course of a term with no course list: nothing to export, but a number to register.
+        await page.evaluate(() =>
+          localStorage.setItem(
+            "icu:timetable:v1",
+            JSON.stringify({
+              v: 1,
+              active: { term: "2031S", slot: 1 },
+              plans: { "2031S/1": { name: "", courseIds: ["30101"], savedAt: null, dirty: true } },
+            }),
+          ),
+        );
+        await page.reload();
+        await expect(page.locator("#tt-count")).toHaveText("No course list for 2031 Spring yet.");
+        await showPlan(page, info);
+        await page.locator("#tt-open-menu").click();
+        await expect(menuTool(page, "Calendar")).toBeDisabled();
+        await expect(menuTool(page, "Sheet")).toBeEnabled();
+      });
+
+      test("choosing a tool closes the menu first: never two dialogs, and the tool stays open", async ({
+        page,
+      }, info) => {
+        await page.addInitScript(() => {
+          const show = HTMLDialogElement.prototype.showModal;
+          HTMLDialogElement.prototype.showModal = function () {
+            show.call(this);
+            const open = document.querySelectorAll("dialog[open]").length;
+            const most = Number(document.documentElement.dataset.mostOpen ?? 0);
+            document.documentElement.dataset.mostOpen = String(Math.max(most, open));
+          };
+        });
+        await openWithCourse(page, info);
+        for (const reducedMotion of ["no-preference", "reduce"] as const) {
+          await page.emulateMedia({ reducedMotion });
+          await openTool(page, info, "Calendar");
+          await expect(calendar(page)).toBeVisible();
+          await page.waitForTimeout(600); // longer than the menu's fade and its fallback timer
+          await expect(calendar(page)).toBeVisible();
+          await calendar(page).getByRole("button", { name: "Close" }).click();
+          await expect(calendar(page)).toBeHidden();
+
+          await openTool(page, info, "Sheet");
+          await page.waitForTimeout(600);
+          await expect(sheet(page)).toBeVisible();
+          await expect(sheet(page).getByRole("heading")).toBeFocused();
+          await expect(page.locator("dialog[open]")).toHaveCount(0);
+          await sheet(page).getByRole("button", { name: "Back" }).click();
+        }
+        await expect(page.locator("html")).toHaveAttribute("data-most-open", "1");
+      });
+    });
+  }
+
+  test("closing a tool in any way returns the focus to what opened it", async ({ page }, info) => {
+    if (isPhone(info)) await page.setViewportSize({ width: 360, height: 640 });
+    await openWithCourse(page, info);
+    for (const close of [
+      () => calendar(page).getByRole("button", { name: "Close" }).click(),
+      () => page.keyboard.press("Escape"),
+      () => page.mouse.click(5, 5), // the backdrop
+    ]) {
+      await openTool(page, info, "Calendar");
+      await expect(calendar(page)).toBeVisible();
+      await close();
+      await expect(calendar(page)).toBeHidden();
+      await expect(toolOpener(page, info, "Calendar")).toBeFocused();
+    }
+    await openTool(page, info, "Sheet");
+    await sheet(page).getByRole("button", { name: "Back" }).click();
+    await expect(sheet(page)).toBeHidden();
+    await expect(toolOpener(page, info, "Sheet")).toBeFocused();
+  });
+
+  test("closing the menu in any way returns the focus to its button, also when the row was drawn again", async ({
+    page,
+  }, info) => {
+    if (isPhone(info)) await page.setViewportSize({ width: 360, height: 640 });
+    await signIn(page, "student");
+    await openWithCourse(page, info);
+    const press = (name: string) => planMenu(page).getByRole("button", { name }).click();
+    const drawnAgain = () =>
+      page.locator("#tt-open-menu").evaluate((e) => {
+        document.documentElement.dataset.redrawn = "";
+        new MutationObserver((changes) => {
+          if (changes.some((c) => [...c.removedNodes].includes(e)))
+            document.documentElement.dataset.redrawn = "yes";
+        }).observe(document.body, { childList: true, subtree: true });
+      });
+    let release = () => {};
+    await page.route("**/api/plans/**", async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await route.continue();
+    });
+    for (const close of [() => press("Close"), () => page.keyboard.press("Escape")]) {
+      await page.locator("#tt-open-menu").click();
+      await planMenu(page).getByLabel("Plan name").fill(`Name ${Math.random()}`);
+      const sent = page.waitForRequest((r) => r.method() === "PUT");
+      await press("Save name");
+      await expect(planMenu(page)).toBeHidden();
+      await expect(page.locator("#tt-open-menu")).toBeFocused();
+      const now = page.getByRole("button", { name: "Save now" });
+      if (await now.isVisible()) await now.click();
+      await sent;
+      await page.locator("#tt-open-menu").click();
+      await expect(planMenu(page)).toBeVisible();
+      await drawnAgain();
+      release(); // the save ends while the menu is open
+      await expect(page.locator("html")).toHaveAttribute("data-redrawn", "yes");
+      await close();
+      await expect(planMenu(page)).toBeHidden();
+      await expect(page.locator("#tt-open-menu")).toBeFocused();
+    }
+    await page.locator("#tt-open-menu").click();
+    await press("Clear this plan");
+    await press("Tap again to clear");
+    await expect(planMenu(page)).toBeHidden();
+    await expect(page.locator("#tt-open-menu")).toBeFocused();
+  });
+
+  test("phone: Esc or Close while the menu fades out for a tool does not take the tool's focus", async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info), "phone layout");
+    await openWithCourse(page, info);
+    await page.locator("#tt-open-menu").click();
+    await page.evaluate(() => {
+      document.getElementById("tt-menu-sheet")?.click();
+      document.getElementById("tt-menu-close-end")?.click();
+      document.getElementById("tt-menu")?.dispatchEvent(new Event("cancel", { cancelable: true }));
+    });
+    await expect(planMenu(page)).toBeHidden();
+    await expect(sheet(page).getByRole("heading")).toBeFocused();
+  });
+
+  async function expectLaptopLayout(page: Page) {
+    await expect(button(page)).toHaveText("Options", { useInnerText: true });
+    await expect(button(page).locator("svg").filter({ visible: true })).toHaveCount(0);
+    expect(await row(page)).toEqual(
+      expect.arrayContaining(["tt-summary", "tt-save", "tt-open-calendar", "tt-open-sheet"]),
+    );
+    await expect(page.locator("#tt-signin-note")).toBeVisible();
+    await button(page).click();
+    expect(await menuItems(page)).toEqual([
+      "Plan name",
+      "Save name",
+      "Close",
+      "Move earlier",
+      "Move later",
+      "Clear this plan",
+      "Delete this plan",
+    ]);
+    await planMenu(page).getByRole("button", { name: "Close" }).click();
+    await expect(planMenu(page)).toBeHidden();
+  }
+
+  test("laptop: the Options link, the tools under the grid and the dialog are unchanged", async ({
+    page,
+  }, info) => {
+    test.skip(isPhone(info), "laptop layout");
+    await openWithCourse(page, info);
+    for (const width of [1280, 1024]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expectLaptopLayout(page);
+    }
+  });
+
+  test("the menu follows the window: phone layout at 1023 px, laptop layout at 1024 px", async ({
+    page,
+  }, info) => {
+    test.skip(isPhone(info), "sizes the window itself");
+    await openWithCourse(page, info);
+    await page.setViewportSize({ width: 1023, height: 800 });
+    await page.locator('[data-view-button="plan"]').click();
+    for (const width of [481, 1023]) {
+      await page.setViewportSize({ width, height: 800 });
+      const box = await button(page).boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(43.5);
+      expect(box?.height).toBeGreaterThanOrEqual(43.5);
+    }
+    await expect(button(page)).toHaveText("", { useInnerText: true });
+    await expect(toolButton(page, "Calendar")).toBeHidden();
+    await expect(toolButton(page, "Sheet")).toBeHidden();
+    await button(page).click();
+    await expect(menuTool(page, "Calendar")).toBeVisible();
+    await expect(menuTool(page, "Sheet")).toBeVisible();
+    await planMenu(page).getByRole("button", { name: "Close" }).click();
+    await expect(planMenu(page)).toBeHidden();
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await expectLaptopLayout(page);
   });
 });
