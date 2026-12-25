@@ -46,9 +46,14 @@ home.get("/", (c) => {
               </a>
             )}
             {user.role === "admin" && (
-              <a href="/admin/requests" class="btn btn-quiet justify-start">
-                Review professor requests
-              </a>
+              <>
+                <a href="/admin/requests" class="btn btn-quiet justify-start">
+                  Review professor requests
+                </a>
+                <a href="/admin/rules" class="btn btn-quiet justify-start">
+                  Edit graduation rules
+                </a>
+              </>
             )}
           </section>
         </div>

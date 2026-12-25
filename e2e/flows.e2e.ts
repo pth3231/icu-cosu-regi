@@ -270,6 +270,70 @@ test.describe("leaving an account", () => {
   });
 });
 
+test.describe("admin graduation rules", () => {
+  // The database is shared with tests running at the same time, so each project has its own year.
+  test("the admin copies a year, fixes a mistake, saves and deletes", async ({ page }, info) => {
+    const problems: string[] = [];
+    page.on("console", (m) => problems.push(m.text()));
+    page.on("pageerror", (e) => problems.push(e.message));
+    const year = info.project.name === "phone" ? "2098" : "2097";
+    await devLogin(page, `r-${run}-${info.project.name}@icu.ac.jp`, "admin");
+    // A run that stopped halfway can have left the year behind.
+    await page.request.post(`/admin/rules/${year}`, {
+      headers: { origin: new URL(page.url()).origin },
+      form: { intent: "delete", confirm: "yes" },
+    });
+    const expectGoodLayout = async () => {
+      await page.waitForLoadState(); // the text can be there before the styles are
+      const found = await page.evaluate(() => ({
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        small: [...document.querySelectorAll("main :is(a, button, input, select, textarea)")]
+          .map((e) => (e.matches("[type=checkbox]") ? (e.closest("label") as Element) : e))
+          .filter((e) => e.getBoundingClientRect().height < 43.5)
+          .map((e) => e.textContent),
+      }));
+      expect(found).toEqual({ overflow: 0, small: [] });
+    };
+
+    await page.getByRole("link", { name: "Edit graduation rules" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Graduation rules" })).toBeVisible();
+    await expectGoodLayout();
+    await page.getByLabel("Entry year").fill(year);
+    await page.getByLabel("Copy from").selectOption("2025");
+    await page.getByRole("button", { name: "Open" }).click();
+    await expect(page.getByRole("status")).toContainText("Copied from 2025. Not saved yet");
+
+    const text = page.getByLabel("Rules (JSON text)");
+    const copied = await text.inputValue();
+    const wrong = copied.replace('"total":130', '"total":"many"');
+    await text.fill(wrong);
+    await page.getByRole("button", { name: "Save" }).click();
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("Nothing was saved");
+    await expect(text).toHaveValue(wrong);
+    await expect(text).toHaveAccessibleDescription(/total must be a number from 1 to 300/);
+    await expectGoodLayout();
+    await alert.getByRole("link", { name: /^total/ }).click();
+    await expect(text).toBeInViewport();
+
+    await text.fill(copied.replace('"total":130', '"total":131'));
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("status")).toHaveText("Rules saved.");
+    await expect(page.getByRole("row", { name: /^Total/ })).toContainText("131 credits");
+    await expectGoodLayout();
+
+    // The browser stops a delete without the tick.
+    await page.getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Rules for ${year}`);
+    await page.getByLabel(`Yes, delete the rules for ${year}`).check();
+    await page.getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByRole("status")).toHaveText(`Rules for ${year} deleted.`);
+    await expect(page.getByRole("link", { name: `Edit ${year}` })).toHaveCount(0);
+    // The browser itself reports the refused save. Nothing else may be there.
+    expect(problems).toEqual([expect.stringMatching(/status of 422/)]);
+  });
+});
+
 test.describe("graduation check", () => {
   type Data = {
     rules: { entryYear: number; body: string; sourceUrl: string }[];

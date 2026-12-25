@@ -5,6 +5,7 @@ import { secureHeaders } from "hono/secure-headers";
 import { sessionMiddleware } from "./auth/session";
 import type { Env } from "./env";
 import { admin } from "./routes/admin";
+import { adminRules } from "./routes/admin-rules";
 import { auth } from "./routes/auth";
 import { dev } from "./routes/dev";
 import { graduation } from "./routes/graduation";
@@ -59,6 +60,7 @@ for (const path of personal.map((p) => `/${p}/*`)) {
 app.use(csrf());
 app.use(sessionMiddleware);
 app.route("/admin", admin);
+app.route("/admin/rules", adminRules);
 app.route("/auth", auth);
 app.route("/dev", dev);
 app.route("/graduation", graduation);

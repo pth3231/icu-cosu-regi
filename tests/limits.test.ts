@@ -40,6 +40,7 @@ const ROWS: Record<string, [number, number]> = {
   "open the timetable, edited period times": [11, 0],
   "save an 8-course plan again, edited period times": [32, 25],
   "admin: back to official times": [1, 11],
+  "admin: save graduation rules": [1, 1],
   "open / as a guest": [0, 0],
   "open /": [0, 0],
   "open /timetable": [1, 0],
@@ -51,6 +52,8 @@ const ROWS: Record<string, [number, number]> = {
   "open /privacy": [0, 0],
   "open /admin/requests": [17, 0],
   "open /admin/times": [2, 0],
+  "open /admin/rules": [3, 0],
+  "open /admin/rules/2025": [3, 0],
 };
 
 // Gzip bytes a page loads, with up to 0.1 KB to spare: compressed sizes differ a little between computers.
