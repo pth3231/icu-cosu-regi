@@ -1,17 +1,28 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import type { Child } from "hono/jsx";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { requireUser, requireUserPage } from "../auth/session";
-import { deleteRating, type PairingRatings, pairingRatings, saveRating } from "../db/ratings";
+import {
+  combinedScores,
+  deleteRating,
+  type Group,
+  ownRatings,
+  type PairingRatings,
+  pairingRatings,
+  saveRating,
+} from "../db/ratings";
 import type { Env } from "../env";
 import {
   type Criterion,
+  instructorsOf,
   isKnownInCatalog,
   isPerson,
   MIN_RATINGS,
   parseScores,
 } from "../ratings/rules";
+import type { Course } from "../timetable/catalog";
 import { loadCatalog } from "../timetable/load";
 import { currentTerm, jstDate } from "../timetable/terms";
 import { Layout } from "../views/layout";
@@ -32,6 +43,8 @@ type Fields = Record<string, unknown>;
 export const ratings = new Hono<Env>();
 
 const pairingUrl = (pairing: Pairing) => `/ratings/pairing?${new URLSearchParams(pairing)}`;
+/** Keeps the chosen term in a link, when there is one. */
+const inTerm = (term?: string): Record<string, string> => (term ? { term } : {});
 
 /** A short page for a request that cannot be answered. */
 const refuse = (
@@ -55,11 +68,15 @@ const refuse = (
 const badRequest = (c: Context<Env>) =>
   refuse(c, 400, "That did not work", "Open the page again and retry.");
 
+const isCode = (v: unknown): v is string => typeof v === "string" && CODE.test(v);
+const isName = (v: unknown): v is string =>
+  typeof v === "string" && v.length >= 1 && v.length <= 100;
+const isTerm = (v: unknown): v is string | undefined =>
+  v === undefined || (typeof v === "string" && TERM.test(v));
+
 function parsePairing({ code, name, term }: Fields): Pairing | null {
-  if (typeof code !== "string" || !CODE.test(code)) return null;
-  if (typeof name !== "string" || name.length < 1 || name.length > 100) return null;
-  if (term === undefined) return { code, name };
-  return typeof term === "string" && TERM.test(term) ? { code, name, term } : null;
+  if (!isCode(code) || !isName(name) || !isTerm(term)) return null;
+  return { code, name, ...inTerm(term) };
 }
 
 /** The fields of a form post, or null when it is not a form or holds a field that is not allowed. */
@@ -70,44 +87,114 @@ async function formFields(c: Context<Env>, allowed: string[]): Promise<Fields | 
   return Object.keys(fields).every((k) => allowed.includes(k)) ? fields : null;
 }
 
-/** The ratings of a pairing that exists for this viewer, else the refusal. Pages and writes ask here. */
-async function findPairing(c: Context<Env>, pairing: Pairing): Promise<PairingRatings | Response> {
-  const { code, name, term = currentTerm(jstDate(Date.now())) } = pairing;
-  const found = await pairingRatings(c.env.DB, c.get("user").id, code, name);
-  if (found.own || found.scores.difficulty) return found;
-  const loaded = await loadCatalog(c.env.ASSETS, c.req.url, term);
-  if (loaded.ok && isKnownInCatalog(loaded.catalog.courses, code, name)) return found;
-  if (!loaded.ok && loaded.reason === "catalog_unavailable") {
-    return refuse(c, 503, "Not available", "The course list cannot be read. Try again later.");
+/** The pairings of a group that the catalog lists. */
+function listed(courses: Course[], { code, name }: Group): { code: string; name: string }[] {
+  if (code === undefined) {
+    const taught = courses.filter((course) => course.instructors.includes(name));
+    return [...new Set(taught.map((course) => course.code))].map((each) => ({ code: each, name }));
   }
-  return refuse(c, 404, "Not found", "No course with this instructor is listed.");
+  if (name === undefined) return instructorsOf(courses, code).map((each) => ({ code, name: each }));
+  return isKnownInCatalog(courses, code, name) ? [{ code, name }] : [];
+}
+
+const missing = ({ code, name }: Group) =>
+  code === undefined
+    ? "No professor with this name is listed."
+    : `No course with this ${name === undefined ? "code" : "instructor"} is listed.`;
+
+/** The pairings of a group that exist for this viewer, else the refusal. Pages, lists and writes ask here. */
+async function findPairings(
+  c: Context<Env>,
+  group: Group,
+  term = currentTerm(jstDate(Date.now())),
+): Promise<PairingRatings[] | Response> {
+  const rated = await pairingRatings(c.env.DB, c.get("user").id, group);
+  // One pairing that is found already needs no catalog.
+  if (group.code !== undefined && group.name !== undefined && rated.length) return rated;
+  const loaded = await loadCatalog(c.env.ASSETS, c.req.url, term);
+  const unrated = (loaded.ok ? listed(loaded.catalog.courses, group) : [])
+    .filter((p) => !rated.some((r) => r.code === p.code && r.name === p.name))
+    .map((p) => ({
+      ...p,
+      scores: { teaching: null, attitude: null, difficulty: null },
+      own: null,
+    }));
+  if (!rated.length && !unrated.length) {
+    if (!loaded.ok && loaded.reason === "catalog_unavailable") {
+      return refuse(c, 503, "Not available", "The course list cannot be read. Try again later.");
+    }
+    return refuse(c, 404, "Not found", missing(group));
+  }
+  const key = (p: PairingRatings) => `${p.code} ${p.name}`;
+  return [...rated, ...unrated].sort((a, b) => (key(a) < key(b) ? -1 : 1));
+}
+
+async function findPairing(c: Context<Env>, { term, ...pairing }: Pairing) {
+  const found = await findPairings(c, pairing, term);
+  return found instanceof Response ? found : (found[0] as PairingRatings);
 }
 
 const criteriaOf = (name: string): Criterion[] =>
   isPerson(name) ? ["teaching", "attitude", "difficulty"] : ["difficulty"];
 
-const PublicScores = ({ name, scores }: { name: string; scores: PairingRatings["scores"] }) => (
+const instructorText = (name: string) => (isPerson(name) ? name : `Instructor not named (${name})`);
+
+type ScoresProps = { criteria: Criterion[]; scores: PairingRatings["scores"] };
+
+const ScoreList = ({ criteria, scores }: ScoresProps) => {
+  const count = criteria.map((key) => scores[key]?.count)[0];
+  if (!count) {
+    return <p class="mt-1 text-ink-soft">Not enough ratings yet ({MIN_RATINGS} needed)</p>;
+  }
+  return (
+    <>
+      <dl class="mt-2 grid gap-2">
+        {criteria.map((key) => (
+          <div class="flex flex-wrap justify-between gap-x-4">
+            <dt class="font-medium">{LABEL[key]}</dt>
+            <dd>
+              {scores[key]?.score} of 10, {scores[key]?.band}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p class="mt-3 text-sm text-ink-soft">{count} ratings</p>
+    </>
+  );
+};
+
+const PublicScores = (props: ScoresProps) => (
   <section class="panel">
     <h2 class="text-lg font-semibold">Scores</h2>
-    {scores.difficulty ? (
-      <>
-        <dl class="mt-2 grid gap-2">
-          {criteriaOf(name).map((key) => (
-            <div class="flex flex-wrap justify-between gap-x-4">
-              <dt class="font-medium">{LABEL[key]}</dt>
-              <dd>
-                {scores[key]?.score} of 10, {scores[key]?.band}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <p class="mt-3 text-sm text-ink-soft">{scores.difficulty.count} ratings</p>
-      </>
-    ) : (
-      <p class="mt-1 text-ink-soft">Not enough ratings yet ({MIN_RATINGS} needed)</p>
-    )}
+    <ScoreList {...props} />
   </section>
 );
+
+/** A pairing in a list: a link to its page, and its scores. */
+const PairingCard = ({
+  href,
+  text,
+  children,
+}: {
+  href: string;
+  text: string;
+  children?: Child;
+}) => (
+  <li class="panel">
+    <h3 class="font-semibold">
+      <a
+        href={href}
+        class="inline-flex min-h-11 min-w-11 items-center underline underline-offset-4 wrap-anywhere"
+      >
+        {text}
+      </a>
+    </h3>
+    {children}
+  </li>
+);
+
+const COMBINED = `A student counts once. Your own ratings and classes with fewer than ${MIN_RATINGS} other ratings are left out.`;
+const CARDS = "mt-3 grid gap-4 md:grid-cols-2";
 
 const PairingFields = ({ pairing }: { pairing: Pairing }) => (
   <>
@@ -140,22 +227,122 @@ const RatingForm = ({ pairing, own }: { pairing: Pairing; own: PairingRatings["o
   </form>
 );
 
+ratings.get("/", requireUserPage, async (c) => {
+  const user = c.get("user");
+  const own = await ownRatings(c.env.DB, user.id);
+  return c.html(
+    <Layout title="Ratings" user={user}>
+      <h1 class="text-2xl font-bold tracking-tight">Ratings</h1>
+      <p class="mt-1 text-ink-soft">
+        To find a course, open its details in the timetable and choose Ratings.
+      </p>
+      <a href="/timetable" class="btn btn-primary mt-4">
+        Open the timetable
+      </a>
+      <h2 class="mt-8 text-lg font-semibold">Your ratings</h2>
+      <p class="mt-1 text-ink-soft">Other students and professors cannot see this list.</p>
+      {own.length === 0 ? (
+        <p class="panel mt-3">You have not rated a course yet.</p>
+      ) : (
+        <ul class={CARDS}>
+          {own.map(({ code, name, ...scores }) => (
+            <PairingCard
+              href={pairingUrl({ code, name })}
+              text={`${code}, ${instructorText(name)}`}
+            >
+              <p>
+                {criteriaOf(name)
+                  .map((key) => `${LABEL[key]} ${scores[key]}`)
+                  .join(", ")}
+              </p>
+            </PairingCard>
+          ))}
+        </ul>
+      )}
+    </Layout>,
+  );
+});
+
+ratings.get("/course/:code", requireUserPage, async (c) => {
+  const code = c.req.param("code");
+  const term = c.req.query("term");
+  if (!isCode(code) || !isTerm(term)) return badRequest(c);
+  const pairings = await findPairings(c, { code }, term);
+  if (pairings instanceof Response) return pairings;
+  const scores = await combinedScores(c.env.DB, c.get("user").id, { code });
+  return c.html(
+    <Layout title={`${code} ratings`} user={c.get("user")}>
+      <h1 class="text-2xl font-bold tracking-tight wrap-anywhere">{code}</h1>
+      <p class="mt-1 mb-6 text-ink-soft">{COMBINED}</p>
+      <PublicScores criteria={["difficulty"]} scores={scores} />
+      <h2 class="mt-8 text-lg font-semibold">Instructors</h2>
+      <ul class={CARDS}>
+        {pairings.map(({ name, scores }) => (
+          <PairingCard
+            href={pairingUrl({ code, name, ...inTerm(term) })}
+            text={instructorText(name)}
+          >
+            <ScoreList criteria={criteriaOf(name)} scores={scores} />
+          </PairingCard>
+        ))}
+      </ul>
+    </Layout>,
+  );
+});
+
+ratings.get("/professor", requireUserPage, async (c) => {
+  const { name, term } = c.req.query();
+  if (!isName(name) || !isTerm(term)) return badRequest(c);
+  if (!isPerson(name)) return refuse(c, 404, "Not found", missing({ name }));
+  const pairings = await findPairings(c, { name }, term);
+  if (pairings instanceof Response) return pairings;
+  const scores = await combinedScores(c.env.DB, c.get("user").id, { name });
+  return c.html(
+    <Layout title={`${name} ratings`} user={c.get("user")}>
+      <h1 class="text-2xl font-bold tracking-tight wrap-anywhere">{name}</h1>
+      <p class="mt-1 mb-6 text-ink-soft">{COMBINED}</p>
+      <PublicScores criteria={["teaching", "attitude"]} scores={scores} />
+      <h2 class="mt-8 text-lg font-semibold">Courses</h2>
+      <ul class={CARDS}>
+        {pairings.map(({ code, scores }) => (
+          <PairingCard href={pairingUrl({ code, name, ...inTerm(term) })} text={code}>
+            <ScoreList criteria={criteriaOf(name)} scores={scores} />
+          </PairingCard>
+        ))}
+      </ul>
+    </Layout>,
+  );
+});
+
 ratings.get("/pairing", requireUserPage, async (c) => {
   const user = c.get("user");
   const pairing = parsePairing(c.req.query());
   if (!pairing) return badRequest(c);
   const found = await findPairing(c, pairing);
   if (found instanceof Response) return found;
-  const { code, name } = pairing;
+  const { code, name, term } = pairing;
   const canRate = user.role !== "professor";
   return c.html(
     <Layout title={`${code}, ${name}`} user={user}>
       <h1 class="text-2xl font-bold tracking-tight wrap-anywhere">{code}</h1>
       <p class="mt-1 text-ink-soft wrap-anywhere">
-        {isPerson(name) ? `Taught by ${name}` : `Instructor not named (${name})`}
+        {isPerson(name) ? `Taught by ${name}` : instructorText(name)}
       </p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <a href={`/ratings/course/${code}${term ? `?term=${term}` : ""}`} class="btn btn-quiet">
+          All ratings of {code}
+        </a>
+        {isPerson(name) && (
+          <a
+            href={`/ratings/professor?${new URLSearchParams({ name, ...inTerm(term) })}`}
+            class="btn btn-quiet"
+          >
+            All ratings of this professor
+          </a>
+        )}
+      </div>
       <div class="mt-6 grid items-start gap-6 lg:grid-cols-2">
-        <PublicScores name={name} scores={found.scores} />
+        <PublicScores criteria={criteriaOf(name)} scores={found.scores} />
         <section class="panel">
           <h2 class="text-lg font-semibold">Your rating</h2>
           {canRate ? (
@@ -228,5 +415,5 @@ ratings.post("/pairing/delete", requireUser, limitBody, async (c) => {
   await deleteRating(c.env.DB, c.get("user").id, pairing.code, pairing.name);
   // Without the viewer's rating an old pairing may be gone, and its page with it.
   const gone = (await findPairing(c, pairing)) instanceof Response;
-  return c.redirect(gone ? "/" : pairingUrl(pairing), 303);
+  return c.redirect(gone ? "/ratings" : pairingUrl(pairing), 303);
 });

@@ -224,6 +224,7 @@ describe("rating a pairing", () => {
     await insert(ann.id, OLD, [5, 5, 5]).run();
     const res = await post("/ratings/pairing/delete", OLD);
     expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("/ratings");
     const next = await call(res.headers.get("location") ?? "", { headers: { cookie: ann.cookie } });
     expect(next.status).toBe(200);
   });
@@ -347,7 +348,7 @@ describe("which pairings exist", () => {
       await insert(ann.id, LISTED, [5, 5, 5]).run();
       expect((await view(LISTED)).status).toBe(200);
       const res = await post("/ratings/pairing/delete", LISTED);
-      expect([res.status, res.headers.get("location")]).toEqual([303, "/"]);
+      expect([res.status, res.headers.get("location")]).toEqual([303, "/ratings"]);
       expect(await stored()).toEqual([]);
       expect(log).toHaveBeenCalled();
     } finally {
