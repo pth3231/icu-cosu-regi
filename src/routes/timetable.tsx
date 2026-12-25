@@ -3,6 +3,7 @@ import { readTimeRows } from "../db/period-times";
 import type { Env } from "../env";
 import { timesFrom } from "../timetable/schedule";
 import { jstDate } from "../timetable/terms";
+import { DotsIcon } from "../views/icons";
 import { Layout } from "../views/layout";
 
 export const timetable = new Hono<Env>();
@@ -55,6 +56,10 @@ timetable.get("/", async (c) => {
           </div>
           <fieldset id="tt-plans" class="tt-terms tt-fieldset">
             <legend class="sr-only">Plan</legend>
+            <button type="button" id="tt-open-menu" class="tt-more-btn" hidden>
+              <span class="tt-laptop-only">Options</span>
+              <DotsIcon />
+            </button>
           </fieldset>
         </div>
         <div id="tt-notice" class="tt-notice" role="status" />
@@ -138,16 +143,32 @@ timetable.get("/", async (c) => {
               >
                 Sign in again
               </a>
-              <button type="button" id="tt-open-calendar" class="btn btn-quiet" disabled>
+              <button
+                type="button"
+                id="tt-open-calendar"
+                class="btn btn-quiet tt-laptop-only"
+                disabled
+              >
                 Calendar
               </button>
-              <button type="button" id="tt-open-sheet" class="btn btn-quiet" disabled>
+              <button
+                type="button"
+                id="tt-open-sheet"
+                class="btn btn-quiet tt-laptop-only"
+                disabled
+              >
                 Sheet
               </button>
               {!user && (
-                <p id="tt-signin-note" class="tt-note">
-                  Sign in to keep this plan on all your devices.
-                </p>
+                <>
+                  <p id="tt-signin-note" class="tt-note tt-laptop-only">
+                    Sign in to keep this plan on all your devices.
+                  </p>
+                  {/* A warning, so a phone shows it in the row too. */}
+                  <p id="tt-waiting" class="tt-note" hidden>
+                    This device holds unsaved changes to an account. Sign in again to save them.
+                  </p>
+                </>
               )}
               <div id="tt-trash" class="tt-trash" hidden>
                 Drop here to remove
@@ -205,6 +226,22 @@ timetable.get("/", async (c) => {
           <h2 id="tt-menu-title" class="text-lg font-bold">
             Plan options
           </h2>
+          <button
+            type="button"
+            id="tt-menu-calendar"
+            class="btn btn-quiet mt-3 w-full tt-phone-only"
+            disabled
+          >
+            Calendar file
+          </button>
+          <button
+            type="button"
+            id="tt-menu-sheet"
+            class="btn btn-quiet mt-3 w-full tt-phone-only"
+            disabled
+          >
+            Registration sheet
+          </button>
           <label for="tt-name" class="mt-3 block text-sm text-ink-soft">
             Plan name
           </label>
@@ -213,7 +250,7 @@ timetable.get("/", async (c) => {
             <button type="button" id="tt-name-save" class="btn btn-primary flex-1">
               Save name
             </button>
-            <button type="button" id="tt-menu-close" class="btn btn-quiet">
+            <button type="button" id="tt-menu-close" class="btn btn-quiet tt-laptop-only">
               Close
             </button>
           </div>
@@ -223,11 +260,22 @@ timetable.get("/", async (c) => {
           <button type="button" id="tt-later" class="btn btn-quiet mt-3 w-full">
             Move later
           </button>
+          <hr class="tt-menu-rule tt-phone-only" />
           <button type="button" id="tt-clear" class="btn btn-quiet mt-3 w-full">
             Clear this plan
           </button>
           <button type="button" id="tt-delete" class="btn btn-quiet mt-3 w-full">
             Delete this plan
+          </button>
+          {!user && (
+            <p class="tt-note mt-3 tt-phone-only">Sign in to keep this plan on all your devices.</p>
+          )}
+          <button
+            type="button"
+            id="tt-menu-close-end"
+            class="btn btn-quiet mt-3 w-full tt-phone-only"
+          >
+            Close
           </button>
         </dialog>
         <dialog id="tt-conflict" class="tt-dialog" aria-labelledby="tt-conflict-title">
