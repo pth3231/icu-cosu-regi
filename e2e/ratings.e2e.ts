@@ -95,3 +95,54 @@ test("the header and the tab bar never cover the focused field when a student ra
   }
   await expect(page.locator("body")).toHaveAttribute("data-focus", " seen".repeat(7));
 });
+
+test("a student goes from a course to its professor and finds the rating in the own list", async ({
+  page,
+}, info) => {
+  const messages: string[] = [];
+  page.on("console", (m) => messages.push(m.text()));
+  page.on("pageerror", (e) => messages.push(e.message));
+
+  await devLogin(page, `pages-${run}-${info.project.name}@icu.ac.jp`);
+  await page.goto("/ratings");
+  await expect(page.getByText("You have not rated a course yet.")).toBeVisible();
+  await expectGoodLayout(page);
+
+  const { terms } = await (await page.request.get("/catalog/index.json")).json();
+  const term: string = terms[0].term;
+  const { courses } = await (await page.request.get(`/catalog/${term}.json`)).json();
+  // The course with the most instructors, for the longest list.
+  const names = (code: string) =>
+    [
+      ...new Set(
+        courses.filter((c: Course) => c.code === code).flatMap((c: Course) => c.instructors),
+      ),
+    ] as string[];
+  const code: string = [...courses].sort(
+    (a: Course, b: Course) => names(b.code).length - names(a.code).length,
+  )[0].code;
+  const name = names(code).find((n) => n !== "STAFF" && n !== "TBA") ?? "";
+
+  await page.goto(`/ratings/course/${code}?term=${term}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(code);
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(names(code).length);
+  await expectGoodLayout(page);
+  await page.getByRole("link", { name, exact: true }).click();
+  await page.getByRole("link", { name: "All ratings of this professor" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+  await expectGoodLayout(page);
+  await page.getByRole("link", { name: code, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`term=${term}`));
+
+  await page.getByLabel("Teaching").selectOption("9");
+  await page.getByLabel("Attitude").selectOption("7");
+  await page.getByLabel("Difficulty").selectOption("10");
+  await page.getByRole("button", { name: "Save your rating" }).click();
+  await expect(page.getByRole("button", { name: "Change your rating" })).toBeVisible();
+  await page.goto("/ratings");
+  await expect(page.getByText("Teaching 9, Attitude 7, Difficulty 10")).toBeVisible();
+  await expectGoodLayout(page);
+  await page.getByRole("link", { name: `${code}, ${name}` }).click();
+  await expect(page.getByLabel("Difficulty")).toHaveValue("10");
+  expect(messages).toEqual([]);
+});

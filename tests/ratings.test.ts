@@ -224,6 +224,7 @@ describe("rating a pairing", () => {
     await insert(ann.id, OLD, [5, 5, 5]).run();
     const res = await post("/ratings/pairing/delete", OLD);
     expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("/ratings");
     const next = await call(res.headers.get("location") ?? "", { headers: { cookie: ann.cookie } });
     expect(next.status).toBe(200);
   });
@@ -347,7 +348,7 @@ describe("which pairings exist", () => {
       await insert(ann.id, LISTED, [5, 5, 5]).run();
       expect((await view(LISTED)).status).toBe(200);
       const res = await post("/ratings/pairing/delete", LISTED);
-      expect([res.status, res.headers.get("location")]).toEqual([303, "/"]);
+      expect([res.status, res.headers.get("location")]).toEqual([303, "/ratings"]);
       expect(await stored()).toEqual([]);
       expect(log).toHaveBeenCalled();
     } finally {
@@ -392,7 +393,7 @@ describe("anonymity", () => {
     expect(html).toContain("8 of 10, Excellent");
     expect(html).toContain("6 of 10, Good");
     expect(html).toContain("4 of 10, Normal");
-    expect(html).toContain("5+ ratings");
+    expect(html).toContain("Rated by 5+ students");
     expect(html).not.toContain("Not enough ratings");
   });
 
@@ -407,7 +408,7 @@ describe("anonymity", () => {
     await insert((await signInAs("bob@icu.ac.jp")).id, LISTED, [1, 1, 10]).run();
     const five = await scores();
     expect(five).toContain("7 of 10, Good"); // (4 x 8 + 1) / 5
-    expect(five).toContain("5+ ratings");
+    expect(five).toContain("Rated by 5+ students");
     for (let n = 1; n <= 10; n++) {
       const score = String(n);
       await rate({ teaching: score, attitude: score, difficulty: score });
@@ -419,7 +420,7 @@ describe("anonymity", () => {
     await seed(LISTED, 17);
     await rate();
     const html = await (await view(LISTED)).text();
-    expect(html).toContain("10+ ratings");
+    expect(html).toContain("Rated by 10+ students");
     expect(html).not.toMatch(/76543\d\d/);
     expect(html).not.toContain("rater");
     expect(html).not.toContain("@icu.ac.jp");
