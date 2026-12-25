@@ -1,4 +1,5 @@
 import { parseSlot } from "./schedule.ts";
+import { type Letter, SEASON } from "./terms.ts";
 
 export type Lang = "J" | "E" | "O" | "";
 
@@ -26,7 +27,6 @@ export type Catalog = { term: string; season: string; updated: string; courses: 
 
 export type Validation = { ok: true; catalog: Catalog } | { ok: false; errors: string[] };
 
-const SEASONS: Record<string, string> = { S: "Spring", A: "Autumn", W: "Winter" };
 const TOP = ["term", "season", "updated", "courses"];
 const COURSE = [
   "id",
@@ -68,7 +68,8 @@ export function validateCatalog(input: unknown): Validation {
   const term = input.term;
   if (typeof term !== "string" || !/^\d{4}[SAW]$/.test(term))
     errors.push("term must look like 2026A");
-  else if (input.season !== SEASONS[term.slice(4)]) errors.push("season does not match the term");
+  else if (input.season !== SEASON[term.slice(4) as Letter])
+    errors.push("season does not match the term");
   if (typeof input.updated !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(input.updated))
     errors.push("updated must be YYYY-MM-DD");
   if (!Array.isArray(input.courses))

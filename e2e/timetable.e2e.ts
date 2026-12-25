@@ -1535,6 +1535,56 @@ test.describe("timetable page: plans, draft and account", () => {
     );
   });
 
+  for (const [button, action] of [
+    ["Sign out", "/auth/logout"],
+    ["Switch account", "/auth/switch"],
+  ] as const)
+    test(`a course added just before "${button}" is in the account`, async ({
+      page,
+      browser,
+    }, info) => {
+      if (isPhone(info)) return; // the phone has both buttons on the account page, not here
+      const mail = await signIn(page, "student");
+      await openPlanPage(page);
+      const { a } = await pickPair(page);
+      await add(page, a);
+      const left = page.waitForResponse((r) => new URL(r.url()).pathname === action);
+      await page.getByRole("button", { name: button }).click();
+      await left;
+      const other = await (await browser.newContext()).newPage();
+      await signIn(other, "student", mail);
+      expect(await courses(other)).toEqual([a.id]);
+      await other.context().close();
+    });
+
+  for (const next of ["nobody", "someone else"] as const)
+    test(`a page still loading when ${next} takes over the browser is not the old account's`, async ({
+      page,
+      context,
+    }, info) => {
+      const { a } = await savedPlan(page, info);
+      const old = (await page.locator("#timetable").getAttribute("data-user")) as string;
+      const other = await context.newPage();
+      await other.goto("/");
+      let arrive = () => {};
+      const held = new Promise<void>((done) => {
+        arrive = done;
+      });
+      await page.route("**/catalog/index.json", async (route) => {
+        await held;
+        await route.continue();
+      });
+      const told = page.waitForResponse("**/api/me");
+      await page.goto("/timetable");
+      expect((await (await told).json()).user.id).toBe(Number(old));
+      if (next === "nobody") await signOutHere(other);
+      else await signIn(other, "student");
+      arrive();
+      await expect(page.locator("#tt-list li").first()).toBeVisible();
+      await expect(page.locator("#timetable")).not.toHaveAttribute("data-user", old);
+      await expect(page.locator(`[data-block="${a.id}"]`)).toHaveCount(0);
+    });
+
   test("a page that has not loaded the saved plans sends nothing, and asks once it can", async ({
     page,
   }, info) => {
@@ -1819,6 +1869,7 @@ test.describe("timetable page: empty and error states", () => {
     await page.goto("/timetable");
     await expect(page.locator("#tt-error")).toContainText("could not be loaded");
     await expect(page.locator("#tt-error")).toBeVisible();
+    await expect(page.locator("#tt-count")).toBeEmpty();
   });
 
   test("says so when a term's file fails, and when no list is published", async ({ page }) => {
@@ -4083,6 +4134,7 @@ test.describe("timetable page: one call to the Worker (#227)", () => {
       await route.continue();
     });
     await page.goto("/timetable");
+    await expect(page.locator("#tt-count")).toHaveText("Loading courses");
     await page.getByLabel("Search courses").fill(a.code);
     // Setting the enrolled term changes the stored plans, which were not read yet.
     await page.evaluate(() => {
@@ -4170,7 +4222,9 @@ test.describe("timetable page: one call to the Worker (#227)", () => {
     await page.unrouteAll();
     await page.getByRole("button", { name: "Save now" }).click();
     await expect(status(page)).toHaveText("Saved");
-    await expect(away(page)).toBeHidden();
+    // The plans are back; the period times still are those of the last visit.
+    await expect(away(page)).toHaveText("Period times may be out of date.", { useInnerText: true });
+    await expect(away(page)).toBeVisible();
     expect((await saved(page))[0]?.courseIds).toEqual([a.id, (free as Course).id]);
   });
 });

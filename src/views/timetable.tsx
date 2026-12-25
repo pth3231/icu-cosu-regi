@@ -50,8 +50,10 @@ export const timetablePage = () => (
       </div>
       <div id="tt-notice" class="tt-notice" role="status" />
       <p id="tt-away" class="tt-notice" role="status" hidden>
-        The server cannot be reached. You can keep planning on this device. Period times may be out
-        of date.
+        <span id="tt-offline">
+          The server cannot be reached. You can keep planning on this device.
+        </span>
+        <span>Period times may be out of date.</span>
       </p>
       <div class="tt-layout">
         <section class="tt-courses" aria-label="Courses">
@@ -80,7 +82,9 @@ export const timetablePage = () => (
                   Japanese
                 </button>
               </fieldset>
-              <p id="tt-count" class="tt-count" />
+              <p id="tt-count" class="tt-count">
+                Loading courses
+              </p>
             </div>
           </div>
           <div class="tt-scroll">

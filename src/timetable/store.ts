@@ -253,17 +253,15 @@ export function reconcile(
       upload.push(ref);
     } else if (same(local, sp) && samePosition(local, sp))
       plans[key] = { ...local, savedAt: sp.updatedAt, dirty: false };
-    else if (same(local, sp) && !local.dirty)
-      plans[key] = fromServer(sp); // only the order differs
-    else if (same(local, sp)) {
-      plans[key] = { ...local, savedAt: sp.updatedAt };
-      upload.push(ref);
-    } else if (!local.dirty) {
-      if (!local.savedAt || sp.updatedAt > local.savedAt) plans[key] = fromServer(sp);
-    } else if (local.sent?.includes(signature(sp))) {
-      plans[key] = { ...local, savedAt: sp.updatedAt };
-      upload.push(ref);
-    } else if (local.savedAt !== null && sp.updatedAt <= local.savedAt) {
+    else if (!local.dirty) {
+      // With the same courses only the order differs.
+      if (same(local, sp) || !local.savedAt || sp.updatedAt > local.savedAt)
+        plans[key] = fromServer(sp);
+    } else if (
+      same(local, sp) ||
+      local.sent?.includes(signature(sp)) ||
+      (local.savedAt !== null && sp.updatedAt <= local.savedAt)
+    ) {
       plans[key] = { ...local, savedAt: sp.updatedAt };
       upload.push(ref);
     } else conflicts.push({ ...ref, server: sp });

@@ -181,6 +181,19 @@ export function init(opts: {
     void flush(true);
   };
   window.addEventListener("pagehide", now);
+  // A sign-out ends the session before "pagehide" fires, so what is waiting goes first, for 2 s at most.
+  let going = false;
+  document.addEventListener("submit", (e) => {
+    const form = e.target as HTMLFormElement;
+    if (!form.action.includes("/auth/") || pending(store).length === 0) return;
+    e.preventDefault();
+    if (going) return;
+    going = true;
+    void Promise.race([sendAll(), wait(2000)]).finally(() => {
+      going = false;
+      form.submit();
+    });
+  });
   window.addEventListener("pageshow", (e) => e.persisted && takenOver());
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) now();
@@ -205,10 +218,18 @@ function flushIn(ms: number) {
 /**
  * Sends the change once the student pauses: for 5 s, then 20 s, 80 s and 320 s as more saves were sent,
  * so a plan costs few requests however slowly it is built. The browser keeps the draft meanwhile, and
- * leaving or hiding the page sends it at once.
+ * leaving or hiding the page sends it at once. Without storage only this page has it: 1 s.
  */
 function schedule() {
-  if (mine) flushIn(5000 * 4 ** Math.min(saves, 3));
+  if (mine) flushIn(canStore ? 5000 * 4 ** Math.min(saves, 3) : 1000);
+}
+
+const wait = (ms: number) => new Promise((done) => window.setTimeout(done, ms));
+
+/** Sends every change, also one made after the save now on its way. */
+async function sendAll() {
+  while (pulling || saving) await wait(50);
+  await flush(true);
 }
 
 async function push(ref: PlanRef): Promise<"ok" | "retry" | "rejected"> {
@@ -283,12 +304,9 @@ async function refusalText(res: Response): Promise<string> {
 }
 
 /** Sends every dirty plan. Stops quietly when offline; the next try is on reconnect or the next change. */
-export async function flush(leaving = false) {
+export async function flush(leaving = false): Promise<void> {
   if (!mine || !navigator.onLine) return;
-  if (!loaded) {
-    void pull();
-    return;
-  }
+  if (!loaded) return pull(); // which sends what is ahead
   if (saving) {
     again = true;
     return;

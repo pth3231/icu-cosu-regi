@@ -189,6 +189,80 @@ describe("how much the page asks of the server", () => {
     expect(calls).toEqual([`/api/plans/${TERM}/1`, `/api/plans/${TERM}/2`]);
   });
 
+  it("waits about a second, not minutes, when the browser cannot keep the draft", async () => {
+    full = true;
+    await plans.pull([]);
+    for (const id of eight) {
+      add(id);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(account).toContain(id);
+    }
+  });
+
+  describe("signing out", () => {
+    const post = vi.fn();
+    const signOut = (action = "/auth/logout") => {
+      Object.assign(page, { action, submit: post }); // the event's target: the form
+      const press = new Event("submit", { cancelable: true });
+      page.dispatchEvent(press);
+      return press.defaultPrevented;
+    };
+    beforeEach(() => post.mockReset());
+
+    it.each(["/auth/logout", "/auth/switch"])("saves first, then posts %s", async (action) => {
+      await plans.pull([]);
+      add("1");
+      expect(signOut(action)).toBe(true);
+      expect(signOut(action)).toBe(true); // a second press while it saves
+      expect(post).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(account).toEqual(["1"]);
+      expect(post).toHaveBeenCalledOnce();
+    });
+
+    it("also sends a change made while a save was on its way", async () => {
+      await plans.pull([]);
+      add("1");
+      const server = fetch;
+      vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+        await new Promise((done) => setTimeout(done, 500));
+        return server(url, init);
+      });
+      void plans.flush();
+      add("2");
+      signOut();
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(account).toEqual(["1", "2"]);
+      expect(post).toHaveBeenCalledOnce();
+    });
+
+    it("reads the account first when the page has not done so yet", async () => {
+      add("1");
+      signOut();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(calls).toEqual(["GET /api/plans", `PUT /api/plans/${TERM}/1`]);
+      expect(post).toHaveBeenCalledOnce();
+    });
+
+    it("goes on after 2 seconds without an answer", async () => {
+      await plans.pull([]);
+      add("1");
+      vi.stubGlobal("fetch", () => new Promise(() => {}));
+      signOut();
+      await vi.advanceTimersByTimeAsync(1900);
+      expect(post).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(post).toHaveBeenCalledOnce();
+    });
+
+    it("does not hold up a sign-out with nothing to save, or another form", async () => {
+      await plans.pull([]);
+      expect(signOut()).toBe(false);
+      add("1");
+      expect(signOut("/elsewhere")).toBe(false);
+    });
+  });
+
   it("fetches no plans when the page brings them", async () => {
     await plans.pull([{ ...REF, name: "Mine", courseIds: ["7"], updatedAt: "x" }]);
     expect(ids()).toEqual(["7"]);
