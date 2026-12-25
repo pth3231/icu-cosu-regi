@@ -7,6 +7,7 @@ import type { Env } from "../env";
 import { Layout } from "../views/layout";
 
 const OAUTH_COOKIE = "oauth";
+const OAUTH_SECONDS = 600; // how long a started sign-in can be finished
 const GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
 
@@ -47,9 +48,9 @@ auth.get("/login", async (c) => {
   await setSignedCookie(
     c,
     OAUTH_COOKIE,
-    JSON.stringify({ state, nonce, verifier, next }),
+    JSON.stringify({ state, nonce, verifier, next, exp: Date.now() + OAUTH_SECONDS * 1000 }),
     cookieSecret(c.env, "oauth"),
-    { httpOnly: true, secure: true, sameSite: "Lax", path: "/auth", maxAge: 600 },
+    { httpOnly: true, secure: true, sameSite: "Lax", path: "/auth", maxAge: OAUTH_SECONDS },
   );
   const url = new URL(GOOGLE_AUTH);
   url.search = new URLSearchParams({
@@ -71,7 +72,13 @@ auth.get("/login", async (c) => {
 auth.get("/callback", async (c) => {
   const raw = await getSignedCookie(c, cookieSecret(c.env, "oauth"), OAUTH_COOKIE);
   deleteCookie(c, OAUTH_COOKIE, { path: "/auth" });
-  let saved: { state: string; nonce: string; verifier: string; next: Next } | null = null;
+  let saved: {
+    state: string;
+    nonce: string;
+    verifier: string;
+    next: Next;
+    exp: number;
+  } | null = null;
   try {
     saved = raw ? JSON.parse(raw) : null;
   } catch {
@@ -80,7 +87,9 @@ auth.get("/callback", async (c) => {
   const code = c.req.query("code");
   const refuse = (title: string, message: string, status: 400 | 403 | 502) =>
     c.html(notice(title, message, saved?.next), status);
-  if (!saved || c.req.query("state") !== saved.state || c.req.query("error") || !code) {
+  // The browser drops the cookie in time; a copy of it must end too.
+  const live = saved && saved.exp > Date.now();
+  if (!saved || !live || c.req.query("state") !== saved.state || c.req.query("error") || !code) {
     return refuse("Sign-in failed", "The sign-in was cancelled or expired.", 400);
   }
 

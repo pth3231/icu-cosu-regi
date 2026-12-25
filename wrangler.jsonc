@@ -13,6 +13,10 @@
       "migrations_dir": "migrations"
     }
   ],
+  "ratelimits": [
+    // Saves and deletes per account and minute, so one account cannot use up the day's writes for all.
+    { "name": "WRITES", "namespace_id": "225", "simple": { "limit": 30, "period": 60 } }
+  ],
   "observability": {
     "enabled": false,
     "head_sampling_rate": 1,
@@ -35,6 +39,9 @@
   "previews": {
     "vars": { "ICU_EMAIL_DOMAIN": "icu.ac.jp" },
     "d1_databases": [{ "binding": "DB", "database_id": "c9e1ee5e-ad27-476b-a769-3852ba46b3ba" }],
+    "ratelimits": [
+      { "name": "WRITES", "namespace_id": "226", "simple": { "limit": 30, "period": 60 } }
+    ],
     "observability": {
       "enabled": false,
       "head_sampling_rate": 1,

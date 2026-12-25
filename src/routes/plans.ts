@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
-import { requireUser } from "../auth/session";
+import { mayWrite, requireUser } from "../auth/session";
 import { readTimeRows } from "../db/period-times";
 import { deletePlan, findPlan, listPlans, purgePlansBefore, savePlan } from "../db/plans";
 import type { Env } from "../env";
@@ -24,6 +24,7 @@ plans.use(async (c, next) => {
   const page = c.req.header("x-plan-user");
   if (page !== undefined && page !== String(c.get("user").id))
     return c.json({ error: "other_account" }, 403);
+  if (c.req.method !== "GET" && !(await mayWrite(c))) return c.json({ error: "too_many" }, 429);
   await next();
 });
 

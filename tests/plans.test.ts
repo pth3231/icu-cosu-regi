@@ -1,11 +1,12 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { getPlatformProxy, unstable_readConfig } from "wrangler";
 import { saveTimes } from "../src/db/period-times";
 import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { OFFICIAL } from "../src/timetable/schedule";
 import { currentTerm, jstDate } from "../src/timetable/terms";
 import { fixtureAssets } from "./helpers/assets";
-import { createTestDb } from "./helpers/db";
+import { createTestDb, noLimit } from "./helpers/db";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -61,6 +62,7 @@ beforeAll(async () => {
     DB: db,
     ASSETS: fixtureAssets("tests/fixtures/catalog"),
     SESSION_SECRET: "test-secret-test-secret-test-secret",
+    WRITES: noLimit,
     GOOGLE_CLIENT_ID: "client-1",
     GOOGLE_CLIENT_SECRET: "client-secret-1",
     ICU_EMAIL_DOMAIN: "icu.ac.jp",
@@ -319,6 +321,57 @@ describe("saved period times", () => {
       await db.prepare("ALTER TABLE away RENAME TO period_times").run();
       log.mockRestore();
     }
+  });
+});
+
+describe("the write limit", () => {
+  const full: RateLimit = { limit: async () => ({ success: false }) };
+  afterEach(() => {
+    env = { ...env, WRITES: noLimit };
+  });
+
+  it("refuses a save and a delete over it, changes nothing, and still reads", async () => {
+    const ann = await signInAs("ann@icu.ac.jp", "student");
+    await put(ann, "2026A", 1, { name: "", courseIds: ["30001"] });
+    env = { ...env, WRITES: full };
+    const refused = [
+      await put(ann, "2026A", 1, { name: "", courseIds: ["30002"] }),
+      await call("/api/plans/2026A/1", json("DELETE", ann)),
+    ];
+    for (const res of refused) {
+      expect(res.status).toBe(429);
+      expect(await res.json()).toEqual({ error: "too_many" });
+    }
+    expect((await list(ann))[0]?.courseIds).toEqual(["30001"]);
+  });
+
+  it("counts each account on its own", async () => {
+    const seen: string[] = [];
+    const WRITES: RateLimit = {
+      limit: async (o) => ({ success: !seen.includes(o.key) && seen.push(o.key) > 0 }),
+    };
+    env = { ...env, WRITES };
+    const plan = { name: "", courseIds: ["30001"] };
+    const ann = await signInAs("ann@icu.ac.jp", "student");
+    const bob = await signInAs("bob@icu.ac.jp", "student");
+    const status = async (who: string) => (await put(who, "2026A", 1, plan)).status;
+    expect([await status(ann), await status(ann), await status(bob)]).toEqual([200, 429, 200]);
+  });
+
+  it("is set up for the site and for previews, and stops a run of writes", async () => {
+    const proxy = await getPlatformProxy<Bindings>({ persist: false });
+    let passed = 0;
+    // A new minute may start on the way, so up to two minutes' worth can pass.
+    while (passed <= 60 && (await proxy.env.WRITES.limit({ key: "1" })).success) passed++;
+    await proxy.dispose();
+    expect(passed).toBeGreaterThanOrEqual(30);
+    expect(passed).toBeLessThanOrEqual(60);
+
+    const config = unstable_readConfig({ config: "wrangler.jsonc" });
+    const [site, preview] = [config.ratelimits, config.previews?.ratelimits ?? []];
+    expect(preview.map((r) => [r.name, r.simple])).toEqual(site.map((r) => [r.name, r.simple]));
+    // The same number would make previews count against the site.
+    expect(preview[0]?.namespace_id).not.toBe(site[0]?.namespace_id);
   });
 });
 
