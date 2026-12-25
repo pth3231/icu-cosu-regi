@@ -231,7 +231,7 @@ test("static files carry the same security headers as pages", async ({ request }
   const page = (await request.get("/")).headers();
   const names = Object.keys(page).filter((n) => /^(content-security|cross|perm|ref|x-)/.test(n));
   expect(names.length).toBeGreaterThan(8);
-  for (const path of ["/app.css", "/timetable.js", "/catalog/index.json"]) {
+  for (const path of ["/timetable", "/app.css", "/timetable.js", "/catalog/index.json"]) {
     const file = await request.get(path);
     expect(file.status(), path).toBe(200);
     for (const name of names) expect(file.headers()[name], `${path} ${name}`).toBe(page[name]);

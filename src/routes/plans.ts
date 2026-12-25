@@ -54,11 +54,14 @@ async function isStale(
   return (await savedAtOf(c.env.DB, c.get("user").id, where.term, where.slot)) !== base;
 }
 
-plans.get("/", async (c) => {
+/** The signed-in account's plans, after deleting those past the retention limit. */
+export async function accountPlans(c: Context<Env>) {
   const year = Number(currentTerm(jstDate(Date.now())).slice(0, 4));
   await purgePlansBefore(c.env.DB, c.get("user").id, String(year - KEEP_YEARS + 1));
-  return c.json({ plans: await listPlans(c.env.DB, c.get("user").id) });
-});
+  return listPlans(c.env.DB, c.get("user").id);
+}
+
+plans.get("/", async (c) => c.json({ plans: await accountPlans(c) }));
 
 plans.put("/:term/:slot", async (c) => {
   const where = address(c);

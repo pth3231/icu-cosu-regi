@@ -303,11 +303,11 @@ Each is one PR, tests first. Release items 2 to 7 to `main` together, so nothing
 - Accept: the user, ratings, plans, records, requests and flags are gone; their posts are blank; the privacy page describes ratings, posts and deletion, and no longer says to contact the admin to delete an account.
 - Tests: others' replies remain; the database refuses deleting a user whose posts are not blank; the old cookie is refused; a new sign-in starts empty; the admin gets 403.
 
-**8. Ratings entry points** (STANDARD). Files: `src/client/timetable.ts`, `src/routes/timetable.tsx`, `src/routes/home.tsx`, `tests/timetable-page.test.ts`, `e2e/ratings.e2e.ts`. Depends on: 3.
+**8. Ratings entry points** (STANDARD). Files: `src/client/timetable.ts`, `src/views/timetable.tsx`, `src/routes/home.tsx`, `tests/timetable-page.test.ts`, `e2e/ratings.e2e.ts`. Depends on: 3.
 - Accept: the details dialog links to the course page for the open term; the home card replaces "Soon"; no request until the link is followed.
 - Tests: link target and encoding; keyboard reaches it; opening the dialog sends nothing.
 
-**9. Course change reports, #171** (SENSITIVE: migration, server authority). Files: `migrations/0012_course_reports.sql`, `src/db/course-reports.ts`, `src/routes/reports.tsx`, `src/routes/admin.tsx`, `src/routes/privacy.tsx`, `src/index.tsx`, `src/routes/timetable.tsx`, `src/client/timetable.ts`, `tests/course-reports.test.ts`. Depends on: 2 (quota).
+**9. Course change reports, #171** (SENSITIVE: migration, server authority). Files: `migrations/0012_course_reports.sql`, `src/db/course-reports.ts`, `src/routes/reports.tsx`, `src/routes/admin.tsx`, `src/routes/privacy.tsx`, `src/index.tsx`, `src/views/timetable.tsx`, `src/client/timetable.ts`, `tests/course-reports.test.ts`. Depends on: 2 (quota).
 - Accept: a student reports from the details dialog; the admin accepts or rejects; nothing under `public/catalog/` changes. After accepting, the page tells the admin to run the catalog update job.
 - Tests: unknown course is 404; a second open report is 409; the sixth of a day is 429; a professor gets 403; control characters are refused; deciding twice is 404; deleting the account deletes its reports.
 

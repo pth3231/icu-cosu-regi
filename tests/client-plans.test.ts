@@ -44,10 +44,6 @@ beforeEach(async () => {
     }),
   );
   vi.stubGlobal("navigator", { onLine: true });
-  vi.stubGlobal("performance", {
-    now: () => 0,
-    getEntriesByType: () => [{ type: "navigate" }],
-  });
   vi.stubGlobal("localStorage", {
     getItem: (k: string) => stored.get(k) ?? null,
     setItem: (k: string, v: string) => {
@@ -60,7 +56,6 @@ beforeEach(async () => {
   plans = await import("../src/client/plans");
   const none = () => {};
   plans.init({
-    signedIn: true,
     onChange: none,
     onData: none,
     ask: async () => "mine",
@@ -131,6 +126,87 @@ describe("an open page after someone else took over the browser", () => {
     await comeBack();
     expect(sent).toEqual([`/api/plans/${TERM}/1`]);
     expect(plans.takenByOther()).toBe(false);
+    expect(plans.status(REF).text).toBe("Saved");
+  });
+});
+
+describe("how much the page asks of the server", () => {
+  let calls: string[];
+  let account: string[];
+  let status: number;
+  beforeEach(() => {
+    calls = [];
+    account = [];
+    status = 200;
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
+      calls.push(`${init.method ?? "GET"} ${url}`);
+      if (status !== 200) return new Response("error code: 1027", { status });
+      if (init.method !== "PUT") return Response.json({ plans: [] });
+      const { name, courseIds } = JSON.parse(String(init.body));
+      account = courseIds;
+      return Response.json({ ...REF, name, courseIds, updatedAt: new Date().toISOString() });
+    });
+  });
+  const eight = ["1", "2", "3", "4", "5", "6", "7", "8"];
+
+  // The page itself makes one call, so 4 saves keep a plan within 5 requests.
+  it.each([2, 10, 30, 60, 120, 300])(
+    "saves an 8-course plan in at most 4 requests with a course every %i seconds",
+    async (seconds) => {
+      await plans.pull([]);
+      for (const id of eight) {
+        add(id);
+        await vi.advanceTimersByTimeAsync(seconds * 1000);
+      }
+      await vi.advanceTimersByTimeAsync(330_000);
+      expect(calls.length).toBeLessThanOrEqual(4);
+      expect(account).toEqual(eight);
+      expect(plans.status(REF).text).toBe("Saved");
+    },
+  );
+
+  it("sends a waiting change at once when the page is hidden", async () => {
+    await plans.pull([]);
+    add("1");
+    await vi.advanceTimersByTimeAsync(100);
+    expect(calls).toEqual([]);
+    page.hidden = true;
+    page.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(account).toEqual(["1"]);
+  });
+
+  it("sends every waiting plan when the page is left, not only the first", async () => {
+    await plans.pull([]);
+    add("1");
+    plans.change((s) => edit(s, TERM, 2, { courseIds: ["2"] }));
+    vi.stubGlobal("fetch", (url: string) => {
+      calls.push(url);
+      return new Promise(() => {}); // the page is gone before any answer
+    });
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toEqual([`/api/plans/${TERM}/1`, `/api/plans/${TERM}/2`]);
+  });
+
+  it("fetches no plans when the page brings them", async () => {
+    await plans.pull([{ ...REF, name: "Mine", courseIds: ["7"], updatedAt: "x" }]);
+    expect(ids()).toEqual(["7"]);
+    expect(calls).toEqual([]);
+    expect(plans.synced()).toBe(true);
+  });
+
+  it("keeps a change while the daily limit is used up, and saves it by itself afterwards", async () => {
+    status = 429;
+    await plans.pull();
+    add("1");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(plans.synced()).toBe(false);
+    expect(calls.every((c) => c === "GET /api/plans")).toBe(true); // nothing is overwritten unseen
+    expect(plans.status(REF).text).toBe("Not saved yet (server problem, trying again)");
+    status = 200;
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(account).toEqual(["1"]);
     expect(plans.status(REF).text).toBe("Saved");
   });
 });

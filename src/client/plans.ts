@@ -20,25 +20,23 @@ import {
   unsavedOnly,
   useServer,
 } from "../timetable/store";
-import { jstDate } from "../timetable/terms";
 
 const GUEST_KEY = "icu:timetable:v1";
-const AUTOSAVE_MS = 1000;
 
 let store: Store = emptyStore();
 let key = GUEST_KEY; // where this page keeps the plans: per account once signed in
 let canStore = true;
-let signedIn = false;
 let who: Record<string, string> = {}; // says which account this page belongs to
 let saving = false;
 let pulling = false; // one read of the account at a time: a late older answer must not win
 let again = false; // a save was asked for while one was running
 let timer = 0;
+let saves = 0; // sent since the page was opened
 let retryTimer = 0;
-let serverProblem = false; // the last call got a 5xx answer
+let serverProblem = false; // the last call was refused by a server in trouble or over its daily limit
 let ended = false; // the account refused the session: drafts stay here until the student signs in again
 let foreign = false; // the browser went to someone else, and this page holds the only copy of a plan
-let mine: string | undefined; // the account this page was made for
+let mine: string | undefined; // the account this page was opened for, none for a guest
 let noted: string | undefined; // whose browser it was when the page loaded
 let loaded = false; // the saved plans were read once: until then nothing is sent, so nothing is overwritten
 let onChange: () => void = () => {};
@@ -49,6 +47,8 @@ const waiting = new Set<string>(); // plan keys whose conflict the student has n
 
 export const current = () => store;
 export const storageWorks = () => canStore;
+/** True once this page has the account's saved plans. */
+export const synced = () => loaded;
 /** True while this page only keeps an unsaved plan for its account, and takes no edits. */
 export const takenByOther = () => foreign;
 const sig = (d: Draft) => JSON.stringify([d.name, d.courseIds, d.position ?? 0]);
@@ -81,7 +81,7 @@ async function otherAccount(res: Response) {
 }
 
 /** Whose browser this is now, as the last sign-in or sign-out noted it. "0" after a sign-out. */
-const browserUser = () => /(?:^|; )__Host-user=([^;]*)/.exec(document.cookie)?.[1];
+export const browserUser = () => /(?:^|; )__Host-user=([^;]*)/.exec(document.cookie)?.[1];
 
 /**
  * Someone signed out or into another account since this page loaded: what is typed here is not for
@@ -114,17 +114,17 @@ function forgetAccounts() {
   return waits;
 }
 
+const inTrouble = (res: Response) => res.status >= 500 || res.status === 429;
+
 function retryLater(again: () => unknown) {
   clearTimeout(retryTimer);
   retryTimer = window.setTimeout(again, 30_000);
 }
 
 // The server's date: a device clock set years ahead must not delete anyone's plans.
-export const today = () =>
-  document.getElementById("timetable")?.dataset.today ?? jstDate(Date.now());
+export const today = () => document.getElementById("timetable")?.dataset.today as string;
 
 export function init(opts: {
-  signedIn: boolean;
   onChange: () => void;
   /** Called when plans were replaced by what the account holds, so the page must redraw everything. */
   onData: () => void;
@@ -134,18 +134,15 @@ export function init(opts: {
   /** Terms whose schedules were deleted as too old. */
   onObsolete: (terms: string[]) => void;
 }) {
-  signedIn = opts.signedIn;
   onChange = opts.onChange;
   onData = opts.onData;
   ask = opts.ask;
-  const userId = document.getElementById("timetable")?.dataset.user;
-  key = signedIn && userId ? `${GUEST_KEY}:u${userId}` : GUEST_KEY;
-  who = signedIn && userId ? { "x-plan-user": userId } : {};
-  mine = signedIn ? userId : undefined;
-  // A page from the browser's cache may be older than the last sign-out. One reload settles it.
-  const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
-  noted = nav?.type === "reload" ? browserUser() : mine;
-  if (takenOver()) return;
+  mine = document.getElementById("timetable")?.dataset.user;
+  if (mine) {
+    key = `${GUEST_KEY}:u${mine}`;
+    who = { "x-plan-user": mine };
+  }
+  noted = browserUser();
   try {
     const guest = parseStore(localStorage.getItem(GUEST_KEY));
     if (key === GUEST_KEY) store = guest;
@@ -159,7 +156,7 @@ export function init(opts: {
         localStorage.setItem(GUEST_KEY, JSON.stringify(left));
       }
     }
-    if (!signedIn && forgetAccounts()) opts.onWaiting();
+    if (!mine && forgetAccounts()) opts.onWaiting();
   } catch {
     canStore = false;
   }
@@ -181,7 +178,7 @@ export function init(opts: {
   // Leaving or hiding the page: send what is waiting now, not after the delay.
   const now = () => {
     clearTimeout(timer);
-    void flush();
+    void flush(true);
   };
   window.addEventListener("pagehide", now);
   window.addEventListener("pageshow", (e) => e.persisted && takenOver());
@@ -200,10 +197,18 @@ export function change(fn: (s: Store) => Store, opts: { quiet?: boolean } = {}) 
   if (!opts.quiet) schedule();
 }
 
-function schedule() {
-  if (!signedIn) return;
+function flushIn(ms: number) {
   clearTimeout(timer);
-  timer = window.setTimeout(() => void flush(), AUTOSAVE_MS);
+  timer = window.setTimeout(() => void flush(), ms);
+}
+
+/**
+ * Sends the change once the student pauses: for 5 s, then 20 s, 80 s and 320 s as more saves were sent,
+ * so a plan costs few requests however slowly it is built. The browser keeps the draft meanwhile, and
+ * leaving or hiding the page sends it at once.
+ */
+function schedule() {
+  if (mine) flushIn(5000 * 4 ** Math.min(saves, 3));
 }
 
 async function push(ref: PlanRef): Promise<"ok" | "retry" | "rejected"> {
@@ -213,6 +218,7 @@ async function push(ref: PlanRef): Promise<"ok" | "retry" | "rejected"> {
   const url = `/api/plans/${ref.term}/${ref.slot}`;
   const base = sent.savedAt; // the copy this draft was built on: the server refuses the save if it moved
   store = markSent(store, ref.term, ref.slot);
+  saves++;
   persist();
   let res: Response;
   try {
@@ -246,7 +252,7 @@ async function push(ref: PlanRef): Promise<"ok" | "retry" | "rejected"> {
     rejected.set(key, { sig: sig(sent), message: await refusalText(res) });
     return "rejected";
   }
-  serverProblem = res.status >= 500;
+  serverProblem = inTrouble(res);
   if (!res.ok) return "retry"; // the session ended, or a server error
   foreign = false;
   rejected.delete(key);
@@ -277,8 +283,8 @@ async function refusalText(res: Response): Promise<string> {
 }
 
 /** Sends every dirty plan. Stops quietly when offline; the next try is on reconnect or the next change. */
-export async function flush() {
-  if (!signedIn || !navigator.onLine) return;
+export async function flush(leaving = false) {
+  if (!mine || !navigator.onLine) return;
   if (!loaded) {
     void pull();
     return;
@@ -289,33 +295,41 @@ export async function flush() {
   }
   saving = true;
   onChange();
+  const sent: Promise<string>[] = [];
   try {
     for (const ref of pending(store)) {
       const key = planKey(ref.term, ref.slot);
       const bad = rejected.get(key);
       if (waiting.has(key) || (bad && bad.sig === sig(getPlan(store, ref.term, ref.slot))))
         continue;
-      if ((await push(ref)) === "retry") break;
+      const answer = push(ref);
+      sent.push(answer);
+      // On leaving, the page may be gone before the first answer: every plan goes at once.
+      if (!leaving && (await answer) === "retry") break;
     }
+    await Promise.all(sent);
   } finally {
     saving = false;
     onChange();
     if (again) {
       again = false;
-      schedule();
+      flushIn(1000);
     }
     // A server problem is usually brief: try again by itself, once at a time.
     if (serverProblem && pending(store).length > 0) retryLater(() => void flush());
   }
 }
 
-/** Once per visit: fetch the saved plans, merge them, ask about differences, send what is ahead. */
-export async function pull() {
-  if (!signedIn || pulling) return;
+/**
+ * Merges the account's saved plans, asks about differences and sends what is ahead. The page gives the
+ * plans it opened with; without them they are fetched.
+ */
+export async function pull(given?: ServerPlan[]) {
+  if (!mine || pulling) return;
   pulling = true;
   let merged = false;
   try {
-    merged = await merge();
+    merged = await merge(given);
   } finally {
     pulling = false;
   }
@@ -324,23 +338,24 @@ export async function pull() {
   onData();
 }
 
-async function merge(): Promise<boolean> {
-  let plans: ServerPlan[];
+async function fetchPlans(): Promise<ServerPlan[] | null> {
   try {
     const res = await fetch("/api/plans", { headers: who });
-    if (await otherAccount(res)) return false;
-    serverProblem = res.status >= 500;
+    if (await otherAccount(res)) return null;
+    serverProblem = inTrouble(res);
     ended = res.status === 401;
-    if (!res.ok) {
-      if (serverProblem) retryLater(() => void pull());
-      onChange();
-      return false;
-    }
-    plans = ((await res.json()) as { plans: ServerPlan[] }).plans;
+    if (res.ok) return ((await res.json()) as { plans: ServerPlan[] }).plans;
+    if (serverProblem) retryLater(() => void pull());
+    onChange();
   } catch {
     if (navigator.onLine) retryLater(() => void pull()); // offline: the "online" event tries again
-    return false;
   }
+  return null;
+}
+
+async function merge(given?: ServerPlan[]): Promise<boolean> {
+  const plans = given ?? (await fetchPlans());
+  if (!plans) return false;
   loaded = true;
   const r = reconcile(store, plans);
   store = r.store;
@@ -366,7 +381,7 @@ export type Status = {
 export function status(ref: PlanRef): Status {
   const d = getPlan(store, ref.term, ref.slot);
   const key = planKey(ref.term, ref.slot);
-  if (!signedIn) {
+  if (!mine) {
     return {
       kind: "guest",
       text: canStore ? "Saved on this device only" : "Not kept: this browser blocks storage",

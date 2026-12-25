@@ -55,7 +55,7 @@ src/routes/        Pages and the plans API
 src/auth/          Google sign-in checks and session cookies
 src/db/            Database queries
 src/timetable/     Catalog, plan and time rules, shared by the browser and the Worker
-src/views/         Server-rendered layout and icons
+src/views/         Layout, icons and the timetable page (built into a static file)
 src/client/        Browser code and Tailwind entry (built into public/)
 public/catalog/    Course catalog, written by the update job
 scripts/catalog/   Catalog update job

@@ -8,11 +8,11 @@ import { admin } from "./routes/admin";
 import { auth } from "./routes/auth";
 import { dev } from "./routes/dev";
 import { account, home } from "./routes/home";
+import { me } from "./routes/me";
 import { plans } from "./routes/plans";
 import { privacy } from "./routes/privacy";
 import { professor } from "./routes/professor";
 import { records } from "./routes/records";
-import { timetable } from "./routes/timetable";
 import { Layout } from "./views/layout";
 
 const app = new Hono<Env>();
@@ -59,11 +59,11 @@ app.use(sessionMiddleware);
 app.route("/admin", admin);
 app.route("/auth", auth);
 app.route("/dev", dev);
+app.route("/api/me", me);
 app.route("/api/plans", plans);
 app.route("/privacy", privacy);
 app.route("/professor", professor);
 app.route("/records", records);
-app.route("/timetable", timetable);
 app.route("/account", account);
 app.route("/", home);
 

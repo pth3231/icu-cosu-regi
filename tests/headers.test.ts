@@ -86,7 +86,7 @@ describe("security headers", () => {
     const broken = { ...env, DB: undefined } as unknown as Bindings;
     const responses = [
       await get("/"),
-      await get("/timetable"),
+      await get("/api/me"),
       await get("/account"),
       await get("/account", admin),
       await get("/api/plans"),
@@ -118,6 +118,9 @@ describe("caching of personal data", () => {
       await get("/admin/times", admin),
       await get("/professor", admin),
       await get("/records", admin),
+      await get("/api/me"),
+      await get("/api/me", admin),
+      await get("/api/me", admin, broken),
       await get("/api/plans"),
       await get("/api/plans", admin),
       await get("/api/nope", admin),
@@ -127,7 +130,7 @@ describe("caching of personal data", () => {
   });
 
   it("leaves public pages alone", async () => {
-    for (const path of ["/", "/timetable", "/privacy"])
+    for (const path of ["/", "/privacy"])
       expect((await get(path)).headers.get("cache-control"), path).toBeNull();
   });
 

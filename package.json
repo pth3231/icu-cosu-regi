@@ -4,9 +4,10 @@
   "type": "module",
   "scripts": {
     "dev": "npm run build && wrangler d1 migrations apply DB --local && wrangler dev",
-    "build": "npm run build:css && npm run build:js",
+    "build": "npm run build:css && npm run build:js && npm run build:html",
     "build:css": "tailwindcss -i src/client/styles.css -o public/app.css --minify",
     "build:js": "esbuild src/client/timetable.ts --bundle --minify --outfile=public/timetable.js",
+    "build:html": "esbuild src/views/timetable-file.ts --bundle --platform=node --format=esm --outfile=.build/timetable-page.mjs --log-level=warning && node .build/timetable-page.mjs > public/timetable.html",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:preview": "wrangler d1 migrations apply DB --remote --config wrangler.preview.jsonc",
     "lint": "biome check --error-on-warnings .",

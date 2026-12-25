@@ -6,6 +6,7 @@ import app from "../../src/index";
 import type { Course } from "../../src/timetable/catalog";
 import { canAdd } from "../../src/timetable/plan";
 import { OFFICIAL, timeRows } from "../../src/timetable/schedule";
+import { timetablePage } from "../../src/views/timetable";
 import { fixtureAssets } from "./assets";
 import { createTestDb } from "./db";
 
@@ -170,12 +171,13 @@ export async function measureActions() {
       const res = await send("PUT", `/api/plans/${TERM}/${slot}`, ann, body);
       base[slot] = ((await res.json()) as { updatedAt: string }).updatedAt;
     };
-    await action("journey: guest plans", () => send("GET", "/timetable", ""));
-    // What the page sends when the student pauses over a second after each course.
+    // The page itself is a static file. This is the one call it makes.
+    const visit = (who: string) => send("GET", "/api/me", who);
+    await action("journey: guest plans", () => visit(""));
+    // The most the page sends at a steady pace: tests/client-plans.test.ts holds it to 4 saves.
     await action("journey: signed-in student builds one 8-course plan", async () => {
-      await action("open the timetable, signed in", () => send("GET", "/timetable", ann));
-      await action("load saved plans, none yet", () => send("GET", "/api/plans", ann));
-      for (let n = 1; n <= ids.length; n++)
+      await action("open the timetable, signed in", () => visit(ann));
+      for (const n of [1, 2, 3, 8])
         await action(`save a plan after adding course ${n}`, () => save(1, ids.slice(0, n)));
     });
     await action("save an 8-course plan again", () => save(1, ids));
@@ -243,26 +245,18 @@ export async function measureActions() {
       }),
     );
     await action("admin: save period times", () => send("POST", "/admin/times", admin, times));
-    await action("open the timetable, edited period times", () => send("GET", "/timetable", ""));
+    await action("open the timetable, edited period times", () => visit(""));
     await action("save an 8-course plan again, edited period times", () => save(1, ids));
     await action("admin: back to official times", () =>
       send("POST", "/admin/times/reset", admin, new URLSearchParams({ confirm: "yes" })),
     );
 
-    const pages: Record<string, string> = {};
+    const pages: Record<string, string> = { "/timetable": String(timetablePage()) };
     const open = async (path: string, who: string) => {
       pages[path] = await action(`open ${path}`, async () => (await send("GET", path, who)).text());
     };
     await action("open / as a guest", () => send("GET", "/", ""));
-    const paths = [
-      "/",
-      "/timetable",
-      "/account",
-      "/records",
-      "/records/2025A",
-      "/professor",
-      "/privacy",
-    ];
+    const paths = ["/", "/account", "/records", "/records/2025A", "/professor", "/privacy"];
     for (const p of paths) await open(p, ann);
     for (const p of ["/admin/requests", "/admin/times"]) await open(p, admin);
     return { actions, pages };

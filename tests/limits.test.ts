@@ -11,17 +11,12 @@ const ROWS: Record<string, [number, number]> = {
   "sign in, first time": [2, 3],
   "sign in again": [1, 0],
   "journey: guest plans": [1, 0],
-  "open the timetable, signed in": [1, 0],
-  "load saved plans, none yet": [3, 0],
+  "open the timetable, signed in": [4, 0],
   "save a plan after adding course 1": [4, 4],
   "save a plan after adding course 2": [7, 6],
   "save a plan after adding course 3": [9, 9],
-  "save a plan after adding course 4": [11, 12],
-  "save a plan after adding course 5": [13, 15],
-  "save a plan after adding course 6": [15, 18],
-  "save a plan after adding course 7": [17, 21],
   "save a plan after adding course 8": [19, 24],
-  "journey: signed-in student builds one 8-course plan": [99, 109],
+  "journey: signed-in student builds one 8-course plan": [35, 39],
   "save an 8-course plan again": [21, 25],
   "remove one of 8 courses": [21, 23],
   "load 3 plans of 8 courses": [53, 0],
@@ -42,7 +37,6 @@ const ROWS: Record<string, [number, number]> = {
   "admin: back to official times": [1, 11],
   "open / as a guest": [0, 0],
   "open /": [0, 0],
-  "open /timetable": [1, 0],
   "open /account": [1, 0],
   "open /records": [36, 0],
   "open /records/2025A": [2, 0],
@@ -50,6 +44,12 @@ const ROWS: Record<string, [number, number]> = {
   "open /privacy": [0, 0],
   "open /admin/requests": [17, 0],
   "open /admin/times": [2, 0],
+};
+
+// Worker requests for one plan, from opening the page to the last save.
+const REQUESTS: Record<string, number> = {
+  "journey: guest plans": 1,
+  "journey: signed-in student builds one 8-course plan": 5,
 };
 
 // Gzip bytes a page loads, with up to 0.1 KB to spare: compressed sizes differ a little between computers.
@@ -75,6 +75,12 @@ describe("D1 rows", () => {
   it.each(Object.entries(ROWS))("%s", (name, [read, written]) => {
     expect(actions[name]?.read).toBeLessThanOrEqual(read);
     expect(actions[name]?.written).toBeLessThanOrEqual(written);
+  });
+});
+
+describe("Worker requests", () => {
+  it.each(Object.entries(REQUESTS))("%s", (name, most) => {
+    expect(actions[name]?.requests).toBeLessThanOrEqual(most);
   });
 });
 

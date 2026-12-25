@@ -10,7 +10,14 @@ import {
   sheetRows,
   totalCredits,
 } from "../timetable/plan";
-import { type Day, OFFICIAL, parseSlot, readTimes, slotRange } from "../timetable/schedule";
+import {
+  type Day,
+  OFFICIAL,
+  parseSlot,
+  slotRange,
+  type TimeRow,
+  timesFrom,
+} from "../timetable/schedule";
 import type { Change } from "../timetable/seen";
 import {
   addPlan,
@@ -22,6 +29,7 @@ import {
   movePlan,
   removePlan,
   removeTerm,
+  type ServerPlan,
   type Store,
   setActive,
   setEnrolled,
@@ -31,6 +39,7 @@ import {
 import {
   formatPeriod,
   formatSlots,
+  jstDate,
   KEEP_YEARS,
   openingTerm,
   sortTerms,
@@ -46,9 +55,16 @@ const PAGE = 40;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const root = $("timetable");
 
-/** The period times the server put in the page, or the official ones when it could not read them. */
-const loadTimes = () => readTimes(root.dataset.times) ?? OFFICIAL;
-const times = loadTimes();
+/** The answer to the page's one personal call. Undefined when the Worker did not answer. */
+let me:
+  | {
+      user: { id: number; role: string } | null;
+      plans: ServerPlan[];
+      times: TimeRow[]; // the saved ones: the official table applies to the rest
+      today: string;
+    }
+  | undefined;
+let times = OFFICIAL;
 
 const state = {
   terms: [] as string[], // what the chips show: shownTerms of the plans store
@@ -62,7 +78,7 @@ const state = {
 };
 
 // The shortest period stays 45px tall, the smallest comfortable tap target.
-const PX_MIN =
+const pxMin = () =>
   45 /
   Math.min(
     ...[...Object.values(times.normal), ...Object.values(times.super)].map(([s, e]) => e - s),
@@ -94,19 +110,25 @@ const DAY_LABEL: Record<Day, string> = {
   SA: "Sat",
 };
 
-function fail(message: string) {
-  const box = $("tt-error");
-  box.textContent = message;
-  box.hidden = false;
+const fail = () => {
+  $("tt-error").hidden = false;
+};
+
+/** What the server answers, with its date. Null when there is no usable answer. */
+async function get<T = unknown>(path: string, signal?: AbortSignal) {
+  try {
+    const res = await fetch(path, { signal });
+    return res.ok ? { body: (await res.json()) as T, date: res.headers.get("date") ?? "" } : null;
+  } catch {
+    return null;
+  }
 }
 
 /** One request per file for the whole visit. The files are static assets, so the browser cache keeps them too. */
 async function loadCatalog(term: string): Promise<Catalog> {
   const cached = state.catalogs.get(term);
   if (cached) return cached;
-  const res = await fetch(`/catalog/${term}.json`);
-  if (!res.ok) throw new Error("catalog");
-  const v = validateCatalog(await res.json());
+  const v = validateCatalog((await get(`/catalog/${term}.json`))?.body);
   if (!v.ok) throw new Error("catalog");
   state.catalogs.set(term, v.catalog);
   return v.catalog;
@@ -292,7 +314,6 @@ function renderNotice(plan: Course[]) {
     btn.dataset.course = c.id;
     return btn;
   };
-  const signedIn = root.dataset.signedIn === "true";
   const parts: (Node | string)[] = [];
   if (pair)
     parts.push(
@@ -300,7 +321,7 @@ function renderNotice(plan: Course[]) {
       " and ",
       open(pair[1]),
       el("span", "", " now overlap. Remove one."),
-      ...(signedIn ? [el("span", "", " Changes are not saved until then.")] : []),
+      ...(root.dataset.user ? [el("span", "", " Changes are not saved until then.")] : []),
     );
   if (changed.length) {
     const btn = el("button", "btn btn-quiet", "See changes") as HTMLButtonElement;
@@ -346,7 +367,7 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   // Fit the grid to the room it has, so the frame does not scroll. It scrolls inside only on tiny screens.
   const room = $("tt-gridwrap").clientHeight;
   const fit = room > 0 ? (room - HEAD - 12) / (shape.end - shape.start) : 0.75;
-  px = Math.max(PX_MIN, Math.min(PX_MAX, fit));
+  px = Math.max(pxMin(), Math.min(PX_MAX, fit));
   const n = plan.length;
   $<HTMLButtonElement>("tt-open-calendar").disabled = n === 0;
   $<HTMLButtonElement>("tt-open-sheet").disabled = saved === 0;
@@ -735,6 +756,7 @@ function renderPlanBar() {
 
 /** Everything that depends on which plan is open or what the account sent. */
 function refreshAll() {
+  $("tt-away").hidden = !!me || plans.synced();
   renderPlanBar();
   renderPlan();
   renderList();
@@ -970,7 +992,7 @@ async function pickTerm(term: string) {
       $("tt-count").textContent = "";
       refreshAll();
     }
-    fail("The course list could not be loaded. Check your connection and reload the page.");
+    fail();
   }
 }
 
@@ -1274,7 +1296,7 @@ let calendarText = "";
 
 function openCalendar() {
   const dates = TERM_DATES[state.term];
-  const saved = readTimes(root.dataset.times);
+  const saved = me && times; // a file with outdated times would be wrong for the whole term
   const plan = planCourses();
   const made = saved && calendarFile(plan, state.term, saved, new Date());
   const ready = !!made && made.left.length < plan.length; // else the file would hold no class
@@ -1368,10 +1390,12 @@ function wire() {
   }).observe($("tt-gridwrap"));
   wireDraft();
   let timer = 0;
-  $<HTMLInputElement>("tt-text").addEventListener("input", (e) => {
+  const search = $<HTMLInputElement>("tt-text");
+  state.text = search.value; // typed while the page was loading
+  search.addEventListener("input", () => {
     clearTimeout(timer);
     timer = window.setTimeout(() => {
-      state.text = (e.target as HTMLInputElement).value;
+      state.text = search.value;
       state.shown = PAGE;
       renderList();
     }, 120);
@@ -1503,11 +1527,46 @@ function wire() {
   }
 }
 
+/** Takes the period times, or those of the last visit when the Worker did not answer. */
+function takeTimes() {
+  const key = "icu:times:v1";
+  if (me) times = timesFrom(me.times);
+  try {
+    if (me) localStorage.setItem(key, JSON.stringify(me.times));
+    else times = timesFrom(JSON.parse(localStorage.getItem(key) ?? "[]"));
+  } catch {
+    // Nothing usable is stored: the official times stay.
+  }
+}
+
+/** Puts the header and tab bar of a role in place. */
+function showNav(role = "guest") {
+  const own = $<HTMLTemplateElement>(`nav-${role}`).content.cloneNode(true) as DocumentFragment;
+  for (const part of ["header", ".tabbar"])
+    document.querySelector(part)?.replaceWith(own.querySelector(part) as Element);
+}
+
 async function start() {
-  wire();
-  seen.open(root.dataset.signedIn === "true" ? root.dataset.user : undefined);
+  const noted = Number(plans.browserUser()) || undefined;
+  if (noted) showNav("student"); // most visitors are; the answer puts it right
+  const [answer, index] = await Promise.all([
+    get<typeof me>("/api/me", AbortSignal.timeout(8000)),
+    get<{ terms: { term: string }[] }>("/catalog/index.json"),
+  ]);
+  me = answer?.body;
+  if (me) showNav(me.user?.role);
+  // Never the device's date: with a wrong clock, plans would be removed as too old.
+  const today = me?.today ?? (index?.date && jstDate(Date.parse(index.date)));
+  if (!today || !index?.body?.terms) return fail();
+  takeTimes();
+  const user = me ? me.user?.id : noted; // no answer: the plans of whoever used this browser last
+  root.dataset.today = today;
+  root.dataset.signedIn = String(!!user);
+  if (user) root.dataset.user = String(user);
+  for (const e of root.querySelectorAll<HTMLElement>("[data-guest]")) e.hidden = !!user;
+  wire(); // not sooner: a change before the stored plans are read would overwrite them
+  seen.open(root.dataset.user);
   plans.init({
-    signedIn: root.dataset.signedIn === "true",
     onChange: () => {
       refreshTerms();
       trackChanges(state.term); // a course added now is known on the next visit
@@ -1534,23 +1593,16 @@ async function start() {
         `${terms.join(", ")}: schedule obsolete (over ${KEEP_YEARS} years old), so it was removed.`,
       ),
   });
-  try {
-    const res = await fetch("/catalog/index.json");
-    if (!res.ok) throw new Error("index");
-    const index = (await res.json()) as { terms: { term: string }[] };
-    state.catalogTerms = sortTerms(index.terms.map((t) => t.term));
-    refreshTerms();
-  } catch {
-    fail("The course list could not be loaded. Check your connection and reload the page.");
-    return;
-  }
+  state.catalogTerms = sortTerms(index.body.terms.map((t) => t.term));
+  refreshTerms();
   if (state.terms.length === 0) {
     $("tt-count").textContent = "No course list has been published yet.";
     return;
   }
   const remembered = plans.current().active?.term ?? "";
   await pickTerm(openingTerm(state.terms, remembered, plans.today()));
-  await plans.pull();
+  // Already fetched when the page was hidden before this point: these plans may be older by now.
+  if (!plans.synced()) await plans.pull(me?.plans);
 }
 
 void start();

@@ -22,8 +22,8 @@ Issues #138, #139, #169, #170, built in that order.
 |---|---|---|---|
 | 1 | Export is an `.ics` file built in the browser | Free, no permission, no request | Yes |
 | 2 | Saved times live in one D1 table. No rows means the official table | Reset is one `DELETE` | Yes, with a new migration |
-| 3 | The `/timetable` page carries the times in `data-times` | No extra Worker request | Yes |
-| 4 | If the page cannot read the times, it logs the error, uses the official times and turns export off | The page must survive peak; a wrong calendar is worse than none | Yes |
+| 3 | The page gets the times with its one personal call, `GET /api/me` (since milestone 6) | The page is a static file | Yes |
+| 4 | If the page cannot get the times, it uses the last known ones, or the official ones, says so and turns export off | The page must survive peak; a wrong calendar is worse than none | Yes |
 | 5 | The server plan check never falls back. A read error is a 500 and the page retries | The server is the authority | Yes |
 | 6 | Pure rules take `times` as a required argument, with no module variable and no default | The type checker finds every caller; no state shared between requests | Yes |
 | 7 | A saved plan that newly clashes is kept as is. The page names the pair. The server refuses every save of it until no clash is left | Keeps "no clashes" true without deleting a student's choice | Yes |
@@ -32,7 +32,7 @@ Issues #138, #139, #169, #170, built in that order.
 | 10 | Change notices compare with a snapshot kept in this browser | No storage or request; works signed out. A dismissal does not follow to another device, and a new device starts silently | Yes |
 | 11 | Changes that count: time, room, instructors, credits, removal | These change what a student does. Title and mode do not | Yes |
 | 12 | Sheet rows: registration number, course code and section, title, periods, credits; then the total | What a student needs to copy | Yes |
-| 13 | The sheet is a view inside the timetable page | It needs no request once the page is open. That is how #170's "when the server is unavailable" is met: an open page keeps working, but opening `/timetable` still needs the Worker | Yes |
+| 13 | The sheet is a view inside the timetable page | It needs no request once the page is open. That is how #170's "when the server is unavailable" is met: an open page keeps working. Since milestone 6 the page also opens without the Worker | Yes |
 | 14 | Times must be `HH:MM` in one day, every period at least 30 minutes long, normal periods in order without overlap, and at least 40 minutes between periods 3 and 4 | The grid draws rows from these. A row too low for its label grows and pushes the blocks out of line | Yes |
 
 ## Needs the owner
@@ -95,7 +95,7 @@ Browser only (`localStorage`): key `icu:seen:v1`, or `icu:seen:v1:u<id>` when si
 | GET `/admin/times` | admin | `done` = `saved` or `reset`; anything else is ignored | 200 form; 302 `/auth/login` signed out; 403 not admin; 500 read error (no fallback) |
 | POST `/admin/times` | admin | urlencoded, at most 2048 characters. Exactly 22 fields, once each: `n1_start`, `n1_end` to `n8_end`, and `s4_*`, `s5_*`, `s7_*`. Each `HH:MM` | 303 `/admin/times?done=saved`; 400 missing, unknown or repeated field; 413; 422 form again with the typed values and errors, nothing stored; 401 form again with the typed values and a sign-in link; 403 not admin or cross-site; 500 |
 | POST `/admin/times/reset` | admin | urlencoded, `confirm=yes` only, at most 64 characters | 303 `/admin/times?done=reset`; 400; 413; 401; 403; 500 |
-| GET `/timetable` | anyone | none | 200 always. `data-times` is the JSON of `Times`, or empty after a read error |
+| GET `/api/me` | anyone | none | 200 with the saved times among the rest (see `2-timetable.md`); 500 after a read error |
 | PUT `/api/plans/:term/:slot` | signed in | unchanged | Unchanged codes. Clashes use the saved times (422 `invalid_plan`); times unreadable gives 500 |
 
 ## Pure functions
@@ -113,7 +113,6 @@ export function timesFrom(rows: readonly TimeRow[]): Times; // OFFICIAL overlaid
 export function timeRows(times: Times): TimeRow[]; // 11 rows: normal 1-8, super 4, 5, 7
 export function checkTimes(times: Times): TimeError[]; // empty when valid
 export function parseClock(text: string): number | null; // strict "HH:MM"
-export function readTimes(json: string | undefined): Times | null; // null if empty, malformed or invalid
 ```
 
 `range`: not a whole number in 0 to 1439. `short`: the end is less than 30 minutes after the start (this covers an end before the start). `overlap`: a normal period starts before the previous one ends. `lunch`: period 4 starts less than 40 minutes after period 3 ends. `parseSlot` does not change, so the catalog job is untouched.
