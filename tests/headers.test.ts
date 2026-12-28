@@ -139,10 +139,15 @@ describe("caching of personal data", () => {
       expect((await get(path)).headers.get("cache-control"), path).toBeNull();
   });
 
-  // Never "storage": that would delete guest plans and drafts that are not saved yet.
-  it("empties the browser's page cache, and only that, when a session ends", async () => {
+  it("never lets a page drawn for a signed-in visitor be stored", async () => {
+    for (const path of ["/", "/privacy", "/nope"])
+      expect((await get(path, admin)).headers.get("cache-control"), path).toBe("private, no-store");
+  });
+
+  // Emptying the whole cache makes signing out slow; the no-store above keeps pages out of it.
+  it("does not empty the browser cache when a session ends", async () => {
     for (const path of ["/auth/logout", "/auth/switch"])
-      expect((await post(path, admin)).headers.get("clear-site-data"), path).toBe('"cache"');
+      expect((await post(path, admin)).headers.get("clear-site-data"), path).toBeNull();
   });
 });
 
