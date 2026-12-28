@@ -11,17 +11,12 @@ const ROWS: Record<string, [number, number]> = {
   "sign in, first time": [2, 3],
   "sign in again": [1, 0],
   "journey: guest plans": [1, 0],
-  "open the timetable, signed in": [1, 0],
-  "load saved plans, none yet": [2, 0],
+  "open the timetable, signed in": [3, 0],
   "save a plan after adding course 1": [4, 2],
   "save a plan after adding course 2": [5, 1],
   "save a plan after adding course 3": [5, 1],
-  "save a plan after adding course 4": [5, 1],
-  "save a plan after adding course 5": [5, 1],
-  "save a plan after adding course 6": [5, 1],
-  "save a plan after adding course 7": [5, 1],
   "save a plan after adding course 8": [5, 1],
-  "journey: signed-in student builds one 8-course plan": [42, 9],
+  "journey: signed-in student builds one 8-course plan": [22, 5],
   "save an 8-course plan again, nothing changed": [3, 0],
   "remove one of 8 courses": [5, 1],
   "load 3 plans of 8 courses": [5, 0],
@@ -46,7 +41,6 @@ const ROWS: Record<string, [number, number]> = {
   "admin: back to official times": [1, 11],
   "open / as a guest": [0, 0],
   "open /": [0, 0],
-  "open /timetable": [1, 0],
   "open /account": [1, 0],
   "open /records": [3, 0],
   "open /records/2025A": [1, 0],
@@ -58,6 +52,12 @@ const ROWS: Record<string, [number, number]> = {
   "open /privacy": [0, 0],
   "open /admin/requests": [17, 0],
   "open /admin/times": [2, 0],
+};
+
+// Worker requests for one plan, from opening the page to the last save.
+const REQUESTS: Record<string, number> = {
+  "journey: guest plans": 1,
+  "journey: signed-in student builds one 8-course plan": 5,
 };
 
 // Gzip bytes a page loads, with up to 0.1 KB to spare: compressed sizes differ a little between computers.
@@ -86,6 +86,12 @@ describe("D1 rows", () => {
   });
 });
 
+describe("Worker requests", () => {
+  it.each(Object.entries(REQUESTS))("%s", (name, most) => {
+    expect(actions[name]?.requests).toBeLessThanOrEqual(most);
+  });
+});
+
 describe("page size", () => {
   it("finds the files a page loads", () => {
     // Otherwise a page would pass every limit with 0 bytes.
@@ -95,7 +101,8 @@ describe("page size", () => {
 
   it("takes styles from the app source only", () => {
     // This file names a class the app does not use. Text outside src must not change the stylesheet.
-    const css = readFileSync(join(dir, "app.css"), "utf8");
+    const [, name = ""] = /href="(\/assets\/[^"]+\.css)"/.exec(pages["/"] ?? "") ?? [];
+    const css = readFileSync(join(dir, name), "utf8");
     expect(css).not.toContain("mt-\\[1234px\\]"); // mt-[1234px]
     expect(css).toContain(".text-ink-soft");
   });

@@ -27,7 +27,16 @@ Features do not change, except for the design work in phase 4 and where a measur
 | Catalog file | 184 KB, 21 KB gzip | Cache headers are the platform default; none are set by us |
 | `npm audit` | 0 vulnerabilities | Keep it there |
 
-Not measured yet: browser memory, page timing on a slow phone, Worker CPU time on the real platform.
+Not measured yet: browser memory, Worker CPU time on the real platform.
+
+**Page timing (measured 2026-12-28, local, #228).** Chromium at 375 x 812, 4 times slower CPU, 562 ms delay per request, 1.5 Mbit/s down and 0.7 up. Largest contentful paint of the timetable, middle of 5 visits (a guest and a signed-in student are within 0.2 s of each other):
+
+| Visit | Before | After |
+|---|---|---|
+| First | 2.8 s | 2.2 s |
+| Second | 2.4 s | 1.2 s |
+
+**Script (measured 2026-12-28).** 20.6 KB gzip. Milestones 4 and 5 added 4.5 KB, commit by commit, so the target is 22.5 KB.
 
 ## Security leads (from reading the code, to be confirmed by an attack)
 
@@ -117,8 +126,14 @@ In order of measured gain:
    While the views exist, a full database export cannot be imported again. Export with `--no-schema` and restore in the order given in [Backup and restore](../ideas/3-auth-and-deployment.md#backup-and-restore).
 2. **Remove what is unused:** `htmx.org`, `sortablejs`, `@types/sortablejs`, `app.js` and their build steps. `hono` is then the only runtime dependency.
 3. **Static timetable page and one personal call,** as described above.
+
+   Result (#227): `GET /api/me` is the only call of a visit. A guest makes 1 request, a signed-in student at most 5 while building an 8-course plan: the call and 4 saves, sent after a pause that grows from 5 to 320 seconds. Looking at other tabs in between does not add any. Changes over 320 seconds apart, or leaving the page and coming back, do. Details: [2-timetable.md](2-timetable.md).
 4. **Fewer saves.** Send a plan when the student pauses or leaves the page, not one second after each change. The browser copy already protects the draft.
+
+   Result (#227, #228): the pause grows from 5 to 320 seconds, see 3. No change is lost when a request fails, the page is left or restored, another tab saves, or storage is blocked: [2-timetable.md](2-timetable.md), "State and saving".
 5. **Caching.** Hashed names and long caching for scripts and styles. Catalog files are shown from cache while a newer copy is fetched.
+
+   Result (#228): scripts and styles are kept for a year, course lists for a day. The first course list is fetched while the Worker still answers.
 6. **Split `src/client/timetable.ts`** (1,270 lines) into list, grid, plans, terms and drag modules. Behavior stays the same and the current tests must pass unchanged.
 7. **Drawing and memory.** Measure first. Reuse cards instead of rebuilding the list on each key press, and look for listeners and catalogs that are never released.
 

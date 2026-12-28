@@ -81,8 +81,8 @@ Needs Node 24 or newer. Local runs use a local D1 database kept in `.wrangler/` 
 |---|---|
 | `npm run lint` | Style and common mistakes (Biome). Any warning fails. Fix with `npm run lint:fix` |
 | `npm run typecheck` | Types |
-| `npm test` | Tests, on a real local D1 |
-| `npm run build` | CSS and browser bundle |
+| `npm test` | Tests, on a real local D1. Builds first, because pages name the built files |
+| `npm run build` | CSS, browser bundle and the timetable page |
 | `npm run measure` | Prints page sizes, database rows and requests per action. The limits are in `tests/limits.test.ts` |
 | `npm run test:e2e` | Main flows in a real browser, on a laptop and a phone viewport. Run it last, and once |
 
