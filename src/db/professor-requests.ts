@@ -1,17 +1,17 @@
 import type { User } from "./users";
 
 export type RequestStatus = "pending" | "approved" | "rejected";
-export type ProfessorRequest = { status: RequestStatus; note: string | null; createdAt: string };
+export type ProfessorRequest = { status: RequestStatus; note: string | null };
 
 const COOLDOWN_HOURS = 24;
 const NOTE_MAX = 500;
 
 export async function getRequest(db: D1Database, userId: number): Promise<ProfessorRequest | null> {
   const row = await db
-    .prepare("SELECT status, note, created_at FROM professor_requests WHERE user_id = ?")
+    .prepare("SELECT status, note FROM professor_requests WHERE user_id = ?")
     .bind(userId)
-    .first<{ status: RequestStatus; note: string | null; created_at: string }>();
-  return row ? { status: row.status, note: row.note, createdAt: row.created_at } : null;
+    .first<ProfessorRequest>();
+  return row;
 }
 
 // At most one request is ever pending, and a rejected user waits COOLDOWN_HOURS: this is the
@@ -22,7 +22,8 @@ export async function requestProfessorRole(
   note: string,
 ): Promise<{ ok: true } | { error: "not_student" | "pending" | "cooldown" }> {
   if (user.role !== "student") return { error: "not_student" };
-  const cleaned = note.trim().slice(0, NOTE_MAX) || null;
+  // A form posts a line break as two characters; the field's maxlength counts one.
+  const cleaned = note.replace(/\r\n/g, "\n").trim().slice(0, NOTE_MAX) || null;
   const result = await db
     .prepare(
       `INSERT INTO professor_requests (user_id, note) VALUES (?1, ?2)
@@ -41,22 +42,16 @@ export type PendingRequest = {
   userId: number;
   email: string;
   note: string | null;
-  createdAt: string;
 };
 
 export async function listPending(db: D1Database): Promise<PendingRequest[]> {
   const { results } = await db
     .prepare(
-      `SELECT r.user_id, u.email, r.note, r.created_at FROM professor_requests r
+      `SELECT r.user_id, u.email, r.note FROM professor_requests r
        JOIN users u ON u.id = r.user_id WHERE r.status = 'pending' ORDER BY r.created_at`,
     )
-    .all<{ user_id: number; email: string; note: string | null; created_at: string }>();
-  return results.map((r) => ({
-    userId: r.user_id,
-    email: r.email,
-    note: r.note,
-    createdAt: r.created_at,
-  }));
+    .all<{ user_id: number; email: string; note: string | null }>();
+  return results.map((r) => ({ userId: r.user_id, email: r.email, note: r.note }));
 }
 
 // One D1 batch is one transaction: the role change only happens while the request is still

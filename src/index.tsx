@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
@@ -11,9 +12,12 @@ import { account, home } from "./routes/home";
 import { plans } from "./routes/plans";
 import { privacy } from "./routes/privacy";
 import { professor } from "./routes/professor";
+import { ratings } from "./routes/ratings";
 import { records } from "./routes/records";
 import { timetable } from "./routes/timetable";
 import { Layout } from "./views/layout";
+
+const MAX_BODY = 64 * 1024; // a record term of 30 long titles fits; the other routes allow less
 
 const app = new Hono<Env>();
 
@@ -47,7 +51,14 @@ app.use(
   }),
 );
 // Personal pages and answers are never cached.
-for (const path of ["/account/*", "/admin/*", "/api/*", "/professor/*", "/records/*"]) {
+for (const path of [
+  "/account/*",
+  "/admin/*",
+  "/api/*",
+  "/professor/*",
+  "/ratings/*",
+  "/records/*",
+]) {
   app.use(path, async (c, next) => {
     await next();
     c.header("Cache-Control", "private, no-store");
@@ -56,12 +67,30 @@ for (const path of ["/account/*", "/admin/*", "/api/*", "/professor/*", "/record
 // Rejects form posts whose Origin is another site.
 app.use(csrf());
 app.use(sessionMiddleware);
+// A larger body is refused before it is read whole, on every route.
+app.use(
+  bodyLimit({
+    maxSize: MAX_BODY,
+    onError: (c) => {
+      if (c.req.path.startsWith("/api/")) return c.json({ error: "too_large" }, 413);
+      const session = c.get("session");
+      return c.html(
+        <Layout title="Too much text" user={session && { role: session.role }}>
+          <h1 class="text-2xl font-bold tracking-tight">Too much text</h1>
+          <p class="mt-2 text-ink-soft">Nothing was saved. Go back, shorten the text and retry.</p>
+        </Layout>,
+        413,
+      );
+    },
+  }),
+);
 app.route("/admin", admin);
 app.route("/auth", auth);
 app.route("/dev", dev);
 app.route("/api/plans", plans);
 app.route("/privacy", privacy);
 app.route("/professor", professor);
+app.route("/ratings", ratings);
 app.route("/records", records);
 app.route("/timetable", timetable);
 app.route("/account", account);

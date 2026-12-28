@@ -29,11 +29,10 @@ import {
   slotsOf,
 } from "../timetable/store";
 import {
-  currentTerm,
   formatPeriod,
   formatSlots,
-  jstDate,
   KEEP_YEARS,
+  openingTerm,
   sortTerms,
   termAge,
   termLabel,
@@ -101,10 +100,21 @@ function fail(message: string) {
   box.hidden = false;
 }
 
-/** One request per file for the whole visit. The files are static assets, so the browser cache keeps them too. */
+const coursesOf = (term = state.term) => state.catalogs.get(term)?.courses ?? [];
+const courseById = (id: string | undefined, term = state.term) =>
+  coursesOf(term).find((c) => c.id === id);
+
+/** False when a plan holds a course the kept list lacks: the list may be older than the plan. */
+const knowsPlanned = (term: string) => termPlanned(term).every((id) => courseById(id, term));
+
+/**
+ * One request per file for the visit, unless the kept list lacks a planned course: it is then
+ * read again before anything is removed as unknown.
+ */
 async function loadCatalog(term: string): Promise<Catalog> {
   const cached = state.catalogs.get(term);
-  if (cached) return cached;
+  if (cached && knowsPlanned(term)) return cached;
+  // Static assets are revalidated on every request, so this reads the list published now.
   const res = await fetch(`/catalog/${term}.json`);
   if (!res.ok) throw new Error("catalog");
   const v = validateCatalog(await res.json());
@@ -120,6 +130,12 @@ const el = (tag: string, cls = "", text = "") => {
   return e;
 };
 
+function button(cls: string, text = "") {
+  const b = el("button", cls, text) as HTMLButtonElement;
+  b.type = "button";
+  return b;
+}
+
 function card(c: Course): HTMLLIElement {
   const li = el("li", "tt-card") as HTMLLIElement;
   li.dataset.id = c.id;
@@ -131,16 +147,14 @@ function card(c: Course): HTMLLIElement {
   if (c.lang) head.appendChild(el("span", "tt-meta", { E: "EN", J: "JP", O: "Other" }[c.lang]));
   li.appendChild(head);
   const title = el("p", "tt-title");
-  const open = el("button", "tt-title-btn", c.title) as HTMLButtonElement;
-  open.type = "button";
+  const open = button("tt-title-btn", c.title);
   open.setAttribute("aria-label", `Details ${c.code} ${c.title}`);
   title.appendChild(open);
   li.appendChild(title);
   const sub = [c.titleJa, c.instructors.join(", ")].filter(Boolean).join(" · ");
   if (sub) li.appendChild(el("p", "tt-sub", sub));
   li.appendChild(el("p", "tt-slots", formatSlots(c.slots, c.practice)));
-  const b = el("button", "btn tt-add") as HTMLButtonElement;
-  b.type = "button";
+  const b = button("btn tt-add");
   b.dataset.add = c.id;
   li.appendChild(b);
   paintButton(li, c);
@@ -156,8 +170,7 @@ const draft = () => getPlan(plans.current(), state.term, slotNo());
 const planIds = () => draft().courseIds;
 
 const planCourses = (ids = planIds()): Course[] => {
-  const catalog = state.catalogs.get(state.term);
-  return ids.flatMap((id) => catalog?.courses.find((c) => c.id === id) ?? []);
+  return ids.flatMap((id) => courseById(id) ?? []);
 };
 
 function paintButton(li: HTMLElement, c: Course) {
@@ -281,15 +294,13 @@ function courseColours(plan: Course[]) {
 /** Names the first pair of the plan that overlaps, and says how many courses changed since they were last dismissed. */
 function renderNotice(plan: Course[]) {
   const [pair] = planClashes(plan, times);
-  const changed = seen.changes(state.term, state.catalogs.get(state.term)?.courses ?? []);
+  const changed = seen.changes(state.term, coursesOf());
   const box = $("tt-notice");
   const key = JSON.stringify([state.term, pair?.map((c) => c.id), changed.map((c) => c.id)]);
   if ((box.dataset.key ?? "") === key) return; // unchanged: not announced again, and focus stays
   box.dataset.key = key;
-  if (!pair && !changed.length) return box.replaceChildren();
   const open = (c: Course) => {
-    const btn = el("button", "tt-notice-course", c.code) as HTMLButtonElement;
-    btn.type = "button";
+    const btn = button("tt-notice-course", c.code);
     btn.dataset.course = c.id;
     return btn;
   };
@@ -304,8 +315,7 @@ function renderNotice(plan: Course[]) {
       ...(signedIn ? [el("span", "", " Changes are not saved until then.")] : []),
     );
   if (changed.length) {
-    const btn = el("button", "btn btn-quiet", "See changes") as HTMLButtonElement;
-    btn.type = "button";
+    const btn = button("btn btn-quiet", "See changes");
     btn.dataset.changes = "";
     parts.push(
       el("span", "", `${changed.length} ${changed.length === 1 ? "course" : "courses"} changed`),
@@ -417,8 +427,7 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
       if (row.label !== "Lunch") {
         const period = Number(row.label);
         if (!takenAt(blocks, { day: d, period })) {
-          const b = el("button", "tt-cell-btn") as HTMLButtonElement;
-          b.type = "button";
+          const b = button("tt-cell-btn");
           b.dataset.day = d;
           b.dataset.period = String(period);
           b.setAttribute(
@@ -430,8 +439,7 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
         }
         // A super class has its own times, so it gets its own strip in the cell.
         if (parseSlot(`*${period}/${d}`) && !takenAt(blocks, { day: d, period, super: true })) {
-          const b = el("button", "tt-super-btn", "Super") as HTMLButtonElement;
-          b.type = "button";
+          const b = button("tt-super-btn", "Super");
           b.dataset.day = d;
           b.dataset.period = String(period);
           b.dataset.super = "true";
@@ -460,9 +468,8 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const side = lanes(blocks);
   for (const [i, b] of blocks.entries()) {
     const course = plan.find((c) => c.id === b.id) as Course;
-    const btn = el("button", `tt-block tt-c${colours.get(b.id)}`) as HTMLButtonElement;
+    const btn = button(`tt-block tt-c${colours.get(b.id)}`);
     if (lastGrid.key === key && !lastGrid.ids.has(b.id)) btn.classList.add("tt-new");
-    btn.type = "button";
     btn.dataset.block = b.id;
     place(btn, b, shape, side[i]);
     if ((side[i]?.of ?? 1) > 1) btn.classList.add("tt-shared");
@@ -567,9 +574,8 @@ function place(
 }
 
 function syncButtons() {
-  const catalog = state.catalogs.get(state.term);
   for (const li of $("tt-list").querySelectorAll<HTMLElement>("li[data-id]")) {
-    const c = catalog?.courses.find((x) => x.id === li.dataset.id);
+    const c = courseById(li.dataset.id);
     if (c) paintButton(li, c);
   }
 }
@@ -646,9 +652,6 @@ function previewCard(li: HTMLElement | null) {
   renderPlan();
 }
 
-const courseById = (id: string | undefined) =>
-  state.catalogs.get(state.term)?.courses.find((c) => c.id === id);
-
 function openDetail(c: Course) {
   const dlg = $<HTMLDialogElement>("tt-detail");
   $("tt-detail-title").textContent = `${c.code}${c.section ? ` ${c.section}` : ""} ${c.title}`;
@@ -692,20 +695,14 @@ function renderPlanBar() {
   $("tt-plans").replaceChildren(
     $("tt-plans").querySelector("legend") as HTMLElement,
     ...slotsOf(plans.current(), state.term).map((n) => {
-      const b = el(
-        "button",
-        "",
-        displayName(n, getPlan(plans.current(), state.term, n).name),
-      ) as HTMLButtonElement;
-      b.type = "button";
+      const b = button("", displayName(n, getPlan(plans.current(), state.term, n).name));
       b.dataset.slot = String(n);
       b.setAttribute("aria-pressed", String(n === ref.slot));
       return b;
     }),
     (() => {
       const full = slotsOf(plans.current(), state.term).length === 3;
-      const b = el("button", "tt-more-btn") as HTMLButtonElement;
-      b.type = "button";
+      const b = button("tt-more-btn");
       b.id = "tt-new-plan";
       b.disabled = full;
       if (full) {
@@ -805,15 +802,12 @@ function ask(c: Conflict): Promise<"mine" | "saved"> {
   });
 }
 
-/** A newer catalog may have dropped courses a saved plan still lists. */
+/** Only with the term's list loaded. A newer catalog may have dropped courses a saved plan still lists. */
 function pruneUnknown(term: string) {
-  const catalog = state.catalogs.get(term);
-  if (!catalog) return; // no list loaded: every saved id is kept
-  const known = new Set(catalog.courses.map((c) => c.id));
   let removed = 0;
   for (const n of [1, 2, 3]) {
     const ids = getPlan(plans.current(), term, n).courseIds;
-    const keep = ids.filter((id) => known.has(id));
+    const keep = ids.filter((id) => courseById(id, term));
     if (keep.length === ids.length) continue;
     removed += ids.length - keep.length;
     plans.change((s) => edit(s, term, n, { courseIds: keep }));
@@ -872,8 +866,7 @@ function changeItem(ch: Change): HTMLLIElement {
 
 // The Course changes dialog: what changed in the open term's plans since the notice was dismissed.
 function openChanges() {
-  const catalog = state.catalogs.get(state.term)?.courses ?? [];
-  $("tt-changes-list").replaceChildren(...seen.changes(state.term, catalog).map(changeItem));
+  $("tt-changes-list").replaceChildren(...seen.changes(state.term, coursesOf()).map(changeItem));
   $<HTMLDialogElement>("tt-changes").showModal();
 }
 
@@ -881,8 +874,7 @@ function renderTerms() {
   const box = $("tt-terms");
   box.replaceChildren(
     ...state.terms.map((t) => {
-      const b = el("button", "", t) as HTMLButtonElement;
-      b.type = "button";
+      const b = button("", t);
       b.dataset.term = t;
       b.setAttribute("aria-label", `${t}, ${termLabel(t)}`); // starts with the visible text
       b.setAttribute("aria-pressed", String(t === state.term));
@@ -911,12 +903,9 @@ function markFades(row: HTMLElement) {
   row.classList.toggle("more-end", row.scrollLeft + row.clientWidth < row.scrollWidth - padEnd - 1);
 }
 
-/** The server's date: the retention limit does not depend on the device's clock. */
-const serverDay = () => $("timetable").dataset.today ?? jstDate(Date.now());
-
 /** The chips: the student's terms, without any past the retention limit. */
 const visibleTerms = (s: Store) =>
-  shownTerms(s, state.catalogTerms).filter((t) => termAge(t, serverDay()) !== "obsolete");
+  shownTerms(s, state.catalogTerms).filter((t) => termAge(t, plans.today()) !== "obsolete");
 
 function refreshTerms() {
   const next = visibleTerms(plans.current());
@@ -950,16 +939,21 @@ async function pickTerm(term: string) {
     refreshAll();
     return;
   }
-  try {
-    await loadCatalog(term);
-    if (pick !== picks) return; // a later click won
+  // Read twice: a plan may have changed while the list loaded.
+  const fresh = await loadCatalog(term)
+    .then(() => loadCatalog(term))
+    .catch(() => null);
+  if (pick !== picks) return; // a later click won
+  // A list read before is still good to show. Nothing is removed against it.
+  if (state.catalogs.has(term)) {
     listed = term;
     $("tt-error").hidden = true;
-    trackChanges(term); // before pruneUnknown: a course it removes is still reported
-    pruneUnknown(term);
+    if (fresh) {
+      trackChanges(term); // before pruneUnknown: a course it removes is still reported
+      pruneUnknown(term);
+    }
     refreshAll();
-  } catch {
-    if (pick !== picks) return;
+  } else {
     // Show the last list again rather than a blank page. With none yet, keep the chosen term.
     if (listed && state.terms.includes(listed)) {
       Object.assign(state, before, { term: listed });
@@ -1049,7 +1043,7 @@ function addFromTerms() {
   const year = yearOf($<HTMLInputElement>("tt-add-year"));
   if (year === null) return termMsg("Enter a year from 2000 to 2100.");
   const term = `${year}${$<HTMLElement & { value: string }>("tt-add-season").value}`;
-  const age = termAge(term, serverDay());
+  const age = termAge(term, plans.today());
   if (age === "obsolete")
     return termMsg(`The ${term} schedule is obsolete: it is over ${KEEP_YEARS} years old.`);
   if (age === "future") return termMsg(`${term} is more than ${KEEP_YEARS} years ahead.`);
@@ -1090,7 +1084,7 @@ function enrollFromTerms() {
   const year = yearOf($<HTMLInputElement>("tt-enroll-year"));
   if (year === null) return termMsg("Enter a year from 2000 to 2100.");
   const term = `${year}${$<HTMLElement & { value: string }>("tt-enroll-season").value}`;
-  if (termAge(term, serverDay()) === "future")
+  if (termAge(term, plans.today()) === "future")
     return termMsg(`${term} is more than ${KEEP_YEARS} years ahead.`);
   plans.change((s) => setEnrolled(s, term));
   // Earlier terms may have dropped out of the list: move to the enrolled term if so.
@@ -1317,7 +1311,7 @@ function renderSheet() {
   const term = state.term;
   const slot = slotNo();
   const plan = planCourses();
-  const rows = sheetRows(planIds(), state.catalogs.get(term)?.courses ?? []);
+  const rows = sheetRows(planIds(), coursesOf(term));
   $("tt-sheet-title").textContent =
     `${termLabel(term)} · ${displayName(slot, getPlan(plans.current(), term, slot).name)}`;
   $("tt-sheet-rows").replaceChildren(
@@ -1438,7 +1432,7 @@ function wire() {
     });
   $("tt-changes-close").addEventListener("click", closeChanges);
   $("tt-changes-dismiss").addEventListener("click", () => {
-    seen.dismissChanges(state.term, state.catalogs.get(state.term)?.courses ?? []);
+    seen.dismissChanges(state.term, coursesOf());
     closeChanges();
     renderNotice(planCourses());
   });
@@ -1514,19 +1508,25 @@ async function start() {
     signedIn: root.dataset.signedIn === "true",
     onChange: () => {
       refreshTerms();
-      trackChanges(state.term); // a course added now is known on the next visit
+      // A course added now is known on the next visit. An older list would call it dropped.
+      if (knowsPlanned(state.term)) trackChanges(state.term);
       renderPlanBar();
     },
     onData: () => {
       refreshTerms();
       const gone = state.term && state.catalogTerms.length && !state.terms.includes(state.term);
       // Removed or hidden elsewhere: move on rather than keep adding to it.
-      if (gone) void pickTerm(state.terms.at(-1) as string);
-      else if (state.catalogs.has(state.term) || !state.catalogTerms.includes(state.term)) {
-        trackChanges(state.term);
-        pruneUnknown(state.term);
+      if (gone) return void pickTerm(state.terms.at(-1) as string);
+      const term = state.term;
+      const show = () => {
+        if (term !== state.term) return; // a later click won
+        trackChanges(term);
+        pruneUnknown(term);
         refreshAll();
-      }
+      };
+      // A list that cannot be read again removes nothing.
+      if (state.catalogs.has(term)) loadCatalog(term).then(show, refreshAll);
+      else if (!state.catalogTerms.includes(term)) refreshAll(); // no list: nothing to check
     },
     ask,
     onWaiting: () => {
@@ -1552,15 +1552,8 @@ async function start() {
     $("tt-count").textContent = "No course list has been published yet.";
     return;
   }
-  const today = serverDay();
-  const now = currentTerm(today);
   const remembered = plans.current().active?.term ?? "";
-  const first = state.terms.includes(remembered)
-    ? remembered
-    : state.terms.includes(now)
-      ? now
-      : (state.terms.at(-1) ?? "");
-  await pickTerm(first);
+  await pickTerm(openingTerm(state.terms, remembered, plans.today()));
   await plans.pull();
 }
 
