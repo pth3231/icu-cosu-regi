@@ -22,6 +22,7 @@ import { formatCredits } from "../timetable/plan";
 import { displayName } from "../timetable/store";
 import { currentTerm, jstDate, termLabel, termOrder } from "../timetable/terms";
 import { Layout } from "../views/layout";
+import { MessagePage } from "../views/message";
 import { SignInAgain } from "../views/sign-in-again";
 
 const BLANK_ROWS = 5;
@@ -36,16 +37,15 @@ const creditText = (n: number) => `${formatCredits(n)} ${n === 1 ? "credit" : "c
 
 export const records = new Hono<Env>();
 
-/** A short page for a request that cannot be answered. */
 const refuse = (c: Context<Env>, status: ContentfulStatusCode, title: string, text: string) =>
   c.html(
-    <Layout title={title} user={c.get("user") ?? c.get("session")} tab="records">
-      <h1 class="text-2xl font-bold tracking-tight">{title}</h1>
-      <p class="mt-2 text-ink-soft">{text}</p>
-      <a href="/records" class="btn btn-primary mt-5">
-        Back to records
-      </a>
-    </Layout>,
+    <MessagePage
+      title={title}
+      text={text}
+      user={c.get("user") ?? c.get("session")}
+      tab="records"
+      link={{ href: "/records", text: "Back to records" }}
+    />,
     status,
   );
 

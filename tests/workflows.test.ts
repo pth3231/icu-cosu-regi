@@ -268,7 +268,7 @@ describe("CI", () => {
     const triggers = text.slice(text.indexOf("\non:"), text.indexOf("\njobs:"));
     expect(triggers).toMatch(/^ {2}pull_request:$/m);
     expect(triggers).toMatch(/^ {4}branches: \[main\]$/m);
-    for (const step of ["lint", "typecheck", "build", "test:e2e"])
+    for (const step of ["lint", "typecheck", "test:e2e"])
       expect(text).toContain(`- run: npm run ${step}\n`);
     expect(text).toContain("- run: npm test\n");
 

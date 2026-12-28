@@ -15,7 +15,7 @@ import { privacy } from "./routes/privacy";
 import { professor } from "./routes/professor";
 import { ratings } from "./routes/ratings";
 import { records } from "./routes/records";
-import { Layout } from "./views/layout";
+import { HOME, MessagePage } from "./views/message";
 
 const MAX_BODY = 64 * 1024; // a record term of 30 long titles fits; the other routes allow less
 
@@ -73,12 +73,12 @@ app.use(
     maxSize: MAX_BODY,
     onError: (c) => {
       if (c.req.path.startsWith("/api/")) return c.json({ error: "too_large" }, 413);
-      const session = c.get("session");
       return c.html(
-        <Layout title="Too much text" user={session && { role: session.role }}>
-          <h1 class="text-2xl font-bold tracking-tight">Too much text</h1>
-          <p class="mt-2 text-ink-soft">Nothing was saved. Go back, shorten the text and retry.</p>
-        </Layout>,
+        <MessagePage
+          title="Too much text"
+          text="Nothing was saved. Go back, shorten the text and retry."
+          user={c.get("session")}
+        />,
         413,
       );
     },
@@ -98,19 +98,17 @@ app.route("/", home);
 
 app.get("/health", (c) => c.json({ ok: true }));
 
-app.notFound((c) => {
-  const session = c.get("session");
-  return c.html(
-    <Layout title="Page not found" user={session && { role: session.role }}>
-      <h1 class="text-2xl font-bold tracking-tight">Page not found</h1>
-      <p class="mt-2 text-ink-soft">That page does not exist.</p>
-      <a href="/" class="btn btn-primary mt-5">
-        Back to home
-      </a>
-    </Layout>,
+app.notFound((c) =>
+  c.html(
+    <MessagePage
+      title="Page not found"
+      text="That page does not exist."
+      user={c.get("session")}
+      link={HOME}
+    />,
     404,
-  );
-});
+  ),
+);
 
 // Anything not handled above (for example a database that is behind on migrations). One clear log
 // line with the cause, a JSON body for the API and a page for everything else. Never the stack.
@@ -119,15 +117,13 @@ app.onError((err, c) => {
   const path = new URL(c.req.url).pathname;
   console.error(`${c.req.method} ${path} failed: ${err.message.slice(0, 300)}`);
   if (path.startsWith("/api/")) return c.json({ error: "server_error" }, 500);
-  const session = c.get("session");
   return c.html(
-    <Layout title="Something went wrong" user={session && { role: session.role }}>
-      <h1 class="text-2xl font-bold tracking-tight">Something went wrong</h1>
-      <p class="mt-2 text-ink-soft">The server had a problem. Please try again in a moment.</p>
-      <a href="/" class="btn btn-primary mt-5">
-        Back to home
-      </a>
-    </Layout>,
+    <MessagePage
+      title="Something went wrong"
+      text="The server had a problem. Please try again in a moment."
+      user={c.get("session")}
+      link={HOME}
+    />,
     500,
   );
 });

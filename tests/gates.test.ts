@@ -160,18 +160,17 @@ describe("gate: churn (review, never auto-merged)", () => {
   });
 });
 
-describe("gate: unique ids and known notation", () => {
+describe("gate: format", () => {
   it("rejects duplicate ids", () => {
     const bad = cat(100);
     bad.courses[1] = { ...course(2), id: "1" };
-    expect(gate([cat(100)], [bad], "unique-ids")?.level).toBe("fail");
+    expect(gate([cat(100)], [bad], "format")?.level).toBe("fail");
     expect(verdictOf([cat(100)], [bad])).toBe("reject");
   });
   it("rejects an unknown slot and a super period on Tuesday", () => {
     for (const s of ["3/X", "*4/TU"]) {
       const bad = cat(100);
       bad.courses[0] = course(1, { slots: [s] });
-      expect(gate([cat(100)], [bad], "known-notation")?.level).toBe("fail");
       expect(gate([cat(100)], [bad], "format")?.level).toBe("fail");
       expect(verdictOf([cat(100)], [bad])).toBe("reject");
     }

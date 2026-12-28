@@ -75,7 +75,7 @@ Needs Node 24 or newer. Local runs use a local D1 database kept in `.wrangler/` 
 4. After editing `.dev.vars`, restart `npm run dev`.
 5. Use two browser profiles (or a private window) to be two people at once.
 
-**Run the automated checks** (CI runs all five, so run them before opening a PR)
+**Run the automated checks** (CI runs lint, typecheck and both test commands, which build first. Run them before opening a PR)
 
 | Command | What it checks |
 |---|---|

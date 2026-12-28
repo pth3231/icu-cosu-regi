@@ -4,6 +4,7 @@
 
 import { type Catalog, type Course, validateCatalog } from "../../src/timetable/catalog.ts";
 import { parseSlot } from "../../src/timetable/schedule.ts";
+import { type Letter, SEASON } from "../../src/timetable/terms.ts";
 import { EMAIL } from "./gates.ts";
 import { labels } from "./html.ts";
 
@@ -161,8 +162,7 @@ export function parseCatalogs(html: string, updated: string): Catalog[] {
   const catalogs = [...terms]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([term, courses]): Catalog => {
-      const season = { S: "Spring", A: "Autumn", W: "Winter" }[term.slice(4) as "S" | "A" | "W"];
-      return { term, season, updated, courses };
+      return { term, season: SEASON[term.slice(4) as Letter], updated, courses };
     });
   const problems = catalogs.flatMap((c) => {
     const v = validateCatalog(c);
