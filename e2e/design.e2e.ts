@@ -32,3 +32,18 @@ test("gives the footer link a 44px target", async ({ page }) => {
   expect(box?.width).toBeGreaterThanOrEqual(43.5);
   expect(box?.height).toBeGreaterThanOrEqual(43.5);
 });
+
+test("gives the Super strip a 44px target on the narrowest laptop layout", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "laptop", "a phone has a button beside the list instead (#261)");
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("/timetable");
+  await expect(page.locator("#tt-list li").first()).toBeVisible(); // drawn for good
+  const box = await page.locator('.tt-super-btn[data-day="M"][data-period="4"]').boundingBox();
+  expect(box?.width).toBeGreaterThanOrEqual(43.5);
+  expect(box?.height).toBeGreaterThanOrEqual(43.5);
+  // What is left of the cell still takes a tap for the normal period.
+  const cell = await page.locator('.tt-cell-btn[data-day="M"][data-period="4"]').boundingBox();
+  expect((box?.x ?? 0) - (cell?.x ?? 0)).toBeGreaterThanOrEqual(43.5);
+});
