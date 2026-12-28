@@ -67,6 +67,12 @@ for (const path of [
 // Rejects form posts whose Origin is another site.
 app.use(csrf());
 app.use(sessionMiddleware);
+// Back after sign-out must not show the last user's name on the pages outside the list above.
+app.use(async (c, next) => {
+  const signedIn = c.get("session");
+  await next();
+  if (signedIn) c.header("Cache-Control", "private, no-store");
+});
 // A larger body is refused before it is read whole, on every route.
 app.use(
   bodyLimit({
