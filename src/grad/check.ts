@@ -1,4 +1,5 @@
 // Graduation check: compares a student's passed courses with one year's rules. Pure functions, no imports from browser or Worker.
+import { isObject } from "../timetable/catalog";
 import type { Line, Pattern, Rules } from "./rules";
 
 export type Completed = {
@@ -56,8 +57,8 @@ export function parseProfile(text: string | null): Partial<Profile> {
   } catch {
     return {};
   }
-  if (typeof data !== "object" || data === null || Array.isArray(data)) return {};
-  const { entryYear, track, pattern, majors } = data as Record<string, unknown>;
+  if (!isObject(data)) return {};
+  const { entryYear, track, pattern, majors } = data;
   const out: Partial<Profile> = {};
   if (typeof entryYear === "number" && Number.isInteger(entryYear)) out.entryYear = entryYear;
   if (typeof track === "string") out.track = track;
@@ -78,32 +79,20 @@ export function check(passed: Completed[], rules: Rules, profile: Profile): Repo
     return m && profile.majors.indexOf(m.id) === k ? [{ m, p }] : [];
   });
 
-  const rule = (l: Line): Slot => {
-    const { codes, prefixes } = l.match;
-    return {
-      id: l.id,
-      label: l.label,
-      min: l.min,
-      empty: codes.length === 0 && prefixes.length === 0,
-      takes: (c) => codes.includes(c) || prefixes.includes(letters(c)),
-      feeds: false,
-      courses: [],
-    };
-  };
-  const listed = (
-    id: string,
-    label: string,
-    min: number,
-    codes: string[],
-    feeds: boolean,
-  ): Slot => ({
+  const slot = ({ id, label, min, match: { codes, prefixes } }: Line, feeds = false): Slot => ({
     id,
     label,
     min,
-    empty: codes.length === 0,
-    takes: (c) => codes.includes(c),
+    empty: codes.length === 0 && prefixes.length === 0,
+    takes: (c) => codes.includes(c) || prefixes.includes(letters(c)),
     feeds,
     courses: [],
+  });
+  const listed = (id: string, label: string, min: number, codes: string[]): Line => ({
+    id,
+    label,
+    min,
+    match: { codes, prefixes: [] },
   });
 
   // Common lines first, then the track's lines, then the thesis. Each course goes to one of them at most.
@@ -111,10 +100,10 @@ export function check(passed: Completed[], rules: Rules, profile: Profile): Repo
     ...rules.lines,
     ...(rules.tracks.find((t) => t.id === profile.track)?.lines ?? []),
   ].filter((l) => l.min > 0);
-  const lineSlots = common.map(rule);
+  const lineSlots = common.map((l) => slot(l));
   const thesisMin = parts[0]?.thesis ?? 0;
   const thesisSlots =
-    thesisMin > 0 ? [listed("thesis", "Thesis", thesisMin, rules.thesis, false)] : [];
+    thesisMin > 0 ? [slot(listed("thesis", "Thesis", thesisMin, rules.thesis))] : [];
 
   const owner = new Map<number, Slot>();
   const give = (i: number, c: Completed, s: Slot) => {
@@ -129,8 +118,8 @@ export function check(passed: Completed[], rules: Rules, profile: Profile): Repo
   // Majors: a course in one list goes first, then a course in several goes to the larger gap.
   const majorSlots = picks
     .flatMap(({ m, p }) => [
-      listed(`foundation:${m.id}`, `Foundation, ${m.name}`, p.foundation, m.foundation, true),
-      listed(`area:${m.id}`, `Area, ${m.name}`, p.area, m.area, false),
+      slot(listed(`foundation:${m.id}`, `Foundation, ${m.name}`, p.foundation, m.foundation), true),
+      slot(listed(`area:${m.id}`, `Area, ${m.name}`, p.area, m.area)),
     ])
     .filter((s) => s.min > 0);
   const best = (cands: Slot[]) => cands.reduce((a, b) => (gap(b) > gap(a) ? b : a));
@@ -146,19 +135,13 @@ export function check(passed: Completed[], rules: Rules, profile: Profile): Repo
     ...rules.majors.flatMap((m) => m.foundation),
     ...rules.foundation.codes,
   ]);
-  const overall: Slot = {
+  const overall = {
     id: "foundation",
     label: "Foundation",
     min: rules.foundation.min,
     empty: foundationCodes.size === 0 || rules.majors.some((m) => m.foundation.length === 0),
-    takes: (c) => foundationCodes.has(c),
-    feeds: false,
-    courses: [],
+    courses: counted.filter((c, i) => foundationCodes.has(c.code) && (owner.get(i)?.feeds ?? true)),
   };
-  counted.forEach((c, i) => {
-    const s = owner.get(i);
-    if (foundationCodes.has(c.code) && (!s || s.feeds)) overall.courses.push(c);
-  });
 
   const result = (s: Pick<Slot, "id" | "label" | "min" | "empty" | "courses">): LineResult => {
     const earned = round(sum(s.courses));
