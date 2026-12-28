@@ -20,18 +20,8 @@ export function blocksOf(plan: Course[], times: Times): Block[] {
     c.slots.flatMap((text) => {
       const slot = parseSlot(text);
       if (!slot) return [];
-      const r = slotRange(slot, times);
-      return [
-        {
-          id: c.id,
-          code: c.code,
-          day: r.day,
-          start: r.start,
-          end: r.end,
-          super: slot.super,
-          practice: !!c.practice?.includes(text),
-        },
-      ];
+      const practice = !!c.practice?.includes(text);
+      return [{ id: c.id, code: c.code, ...slotRange(slot, times), super: slot.super, practice }];
     }),
   );
 }

@@ -1,4 +1,4 @@
-import type { Course } from "./catalog";
+import { type Course, isObject, isStrings } from "./catalog";
 
 /** The counted facts of a course as the student last saw them. */
 export type Snap = {
@@ -25,19 +25,10 @@ export type Change = {
   }[];
 };
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-const isStrings = (v: unknown): v is string[] =>
-  Array.isArray(v) && v.every((x) => typeof x === "string");
 const isSnap = (v: unknown): v is Snap =>
-  isRecord(v) &&
-  typeof v.code === "string" &&
-  typeof v.title === "string" &&
-  typeof v.room === "string" &&
-  typeof v.credits === "string" &&
-  isStrings(v.slots) &&
-  isStrings(v.practice) &&
-  isStrings(v.instructors);
+  isObject(v) &&
+  isStrings([v.code, v.title, v.room, v.credits]) &&
+  [v.slots, v.practice, v.instructors].every(isStrings);
 
 const empty = (): Seen => ({ v: 1, courses: {} });
 
@@ -87,9 +78,9 @@ export function parseSeen(text: string | null): Seen {
   } catch {
     return empty();
   }
-  if (!isRecord(data) || data.v !== 1 || !isRecord(data.courses)) return empty();
+  if (!isObject(data) || data.v !== 1 || !isObject(data.courses)) return empty();
   for (const entry of Object.values(data.courses)) {
-    if (!isRecord(entry) || !(entry.snap === null || isSnap(entry.snap))) return empty();
+    if (!isObject(entry) || !(entry.snap === null || isSnap(entry.snap))) return empty();
     if (entry.gone !== undefined && entry.gone !== "new" && entry.gone !== "seen") return empty();
   }
   return { v: 1, courses: data.courses as Record<string, Entry> };

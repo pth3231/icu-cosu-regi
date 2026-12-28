@@ -47,13 +47,13 @@ const COURSE = [
 ];
 const TEXT = ["code", "section", "title", "titleJa", "creditsText", "room", "mode", "note"];
 
-const isObject = (v: unknown): v is Record<string, unknown> =>
+export const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 // Far above anything ICUMap lists today, so only a broken page reaches them.
 const MAX_TEXT = 500;
 const MAX_LIST = 50;
 const isText = (v: unknown): v is string => typeof v === "string" && v.length <= MAX_TEXT;
-const isStrings = (v: unknown): v is string[] =>
+export const isStrings = (v: unknown): v is string[] =>
   Array.isArray(v) && v.length <= MAX_LIST && v.every(isText);
 
 /**
