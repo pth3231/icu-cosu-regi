@@ -38,7 +38,7 @@ export const Header = ({ user, tab, fixed }: Nav & { fixed: boolean }) => (
     >
       <a href="/" class="flex min-h-11 items-center gap-2 font-bold tracking-tight">
         <Logo />
-        <span class={user ? "md:max-lg:sr-only" : undefined}>ICU Course Registration</span>
+        <span class={user ? "md:max-xl:sr-only" : undefined}>ICU Course Registration</span>
       </a>
       <nav class="hidden items-center gap-3 md:flex" aria-label="Main">
         <div class="nav-tray">
