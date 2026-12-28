@@ -183,6 +183,13 @@ async function hour(returns: number) {
     ],
     { stdio: ["ignore", "ignore", "inherit"], detached: true },
   );
+  // The server has its own process group, so Ctrl-C does not reach it.
+  const stop = () => {
+    if (server.pid && server.exitCode === null) process.kill(-server.pid, "SIGKILL");
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+    process.exit(130);
+  };
+  process.once("SIGINT", stop);
   try {
     const used = async () => (await (await fetch(`${ORIGIN}/used`)).json()) as Use;
     for (let tries = 0; ; tries++) {
@@ -222,6 +229,7 @@ async function hour(returns: number) {
     );
     return (Object.keys(LIMITS) as (keyof Use)[]).every((k) => use[k] <= LIMITS[k]);
   } finally {
+    process.off("SIGINT", stop);
     if (server.pid && server.exitCode === null) process.kill(-server.pid); // with its children
     await new Promise((done) => (server.exitCode === null ? server.once("exit", done) : done(0)));
     rmSync(dir, { recursive: true, force: true });
