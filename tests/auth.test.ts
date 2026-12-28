@@ -1,4 +1,7 @@
+import { Hono } from "hono";
+import { setSignedCookie } from "hono/cookie";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { cookieSecret } from "../src/auth/session";
 import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { noAssets } from "./helpers/assets";
@@ -111,7 +114,7 @@ describe("GET /auth/callback", () => {
     });
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("/");
-    expect(cookieOf(res, "session")).toMatch(/^session=/);
+    expect(cookieOf(res, "__Host-session")).toMatch(/^__Host-session=/);
     expect(res.headers.getSetCookie().some((c) => /^oauth=;|oauth=.*Max-Age=0/.test(c))).toBe(true);
     expect(await count()).toBe(1);
 
@@ -143,6 +146,25 @@ describe("GET /auth/callback", () => {
     expect(await count()).toBe(0);
   });
 
+  it("refuses a session signed with the key of the sign-in cookie", async () => {
+    const value = decodeURIComponent((await signIn()).slice("__Host-session=".length));
+    const session = value.slice(0, value.lastIndexOf("."));
+    const accountWith = async (purpose: "session" | "oauth") => {
+      const signer = new Hono<{ Bindings: Bindings }>();
+      signer.get("/", async (c) => {
+        await setSignedCookie(c, "__Host-session", session, cookieSecret(c.env, purpose), {
+          path: "/",
+          secure: true,
+        });
+        return c.text("");
+      });
+      const cookie = cookieOf(await signer.request("/", {}, env), "__Host-session");
+      return (await call("/account", { headers: { cookie } })).status;
+    };
+    expect(await accountWith("session")).toBe(200);
+    expect(await accountWith("oauth")).toBe(302);
+  });
+
   it("rejects a callback with no sign-in in progress", async () => {
     expect((await call("/auth/callback?code=abc&state=x")).status).toBe(400);
   });
@@ -165,7 +187,7 @@ describe("GET /auth/callback", () => {
       headers: { cookie: oauth },
     });
     expect(res.status).toBe(403);
-    expect(cookieOf(res, "session")).toBe("");
+    expect(cookieOf(res, "__Host-session")).toBe("");
     expect(await count()).toBe(0);
   });
 
@@ -179,7 +201,7 @@ describe("GET /auth/callback", () => {
       headers: { cookie: oauth },
     });
     expect(res.status).toBe(403);
-    expect(cookieOf(res, "session")).toBe("");
+    expect(cookieOf(res, "__Host-session")).toBe("");
     expect(await count()).toBe(1);
   });
 
@@ -191,6 +213,40 @@ describe("GET /auth/callback", () => {
     });
     expect(res.status).toBe(502);
     expect(await res.text()).not.toContain("client-secret-1");
+  });
+});
+
+describe("where a sign-in ends", () => {
+  const landing = async (login: string) => {
+    const { url, oauth } = await startLogin(login);
+    mockToken(jwt(goodClaims(url.searchParams.get("nonce") ?? "")));
+    const res = await call(`/auth/callback?code=abc&state=${url.searchParams.get("state")}`, {
+      headers: { cookie: oauth },
+    });
+    return res.headers.get("location");
+  };
+
+  it("returns to the timetable, which sends unsaved plans, from every sign-in link there", async () => {
+    const html = await (await call("/timetable")).text();
+    const links = [...html.matchAll(/href="\/auth\/login([^"]*)"/g)].map((m) =>
+      (m[1] ?? "").replaceAll("&amp;", "&"),
+    );
+    expect(links).toHaveLength(3); // the header, the phone menu and the save line
+    for (const query of links) expect(await landing(query), query).toBe("/timetable");
+  });
+
+  it("goes home from anywhere else, whatever the address says", async () => {
+    for (const query of ["", "?from=records", "?from=//evil.example", "?from=/timetable"])
+      expect(await landing(query), query).toBe("/");
+  });
+
+  it("keeps the way back when the sign-in is refused and tried again", async () => {
+    const { url, oauth } = await startLogin("?from=timetable");
+    const res = await call(
+      `/auth/callback?error=access_denied&state=${url.searchParams.get("state")}`,
+      { headers: { cookie: oauth } },
+    );
+    expect(await res.text()).toContain('href="/auth/login?from=timetable">');
   });
 });
 
@@ -219,7 +275,7 @@ async function signIn() {
     headers: { cookie: oauth },
   });
   vi.restoreAllMocks();
-  return cookieOf(res, "session");
+  return cookieOf(res, "__Host-session");
 }
 
 describe("signing out and switching account", () => {
@@ -228,9 +284,46 @@ describe("signing out and switching account", () => {
     const res = await call("/auth/logout", form(session));
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe("/");
-    expect(res.headers.getSetCookie().join("\n")).toMatch(
-      /session=;.*Max-Age=0|Max-Age=0.*session=;/,
-    );
+    expect(res.headers.getSetCookie().join("\n")).toMatch(/__Host-session=;.*Max-Age=0/);
+  });
+
+  it.each(["/auth/logout", "/auth/switch"])(
+    "%s ends every session of the account",
+    async (path) => {
+      const here = await signIn();
+      const elsewhere = await signIn();
+      expect((await call("/account", { headers: { cookie: elsewhere } })).status).toBe(200);
+      const res = await call(path, form(here));
+      for (const cookie of [here, elsewhere]) {
+        expect((await call("/account", { headers: { cookie } })).status).toBe(302);
+        expect((await call("/api/plans", { headers: { cookie } })).status).toBe(401);
+      }
+      // An open page of this browser sees that nobody is signed in now.
+      expect(cookieOf(res, "__Host-user")).toBe("__Host-user=0");
+
+      const fresh = await signIn();
+      await call(path, form(here)); // an ended session cannot end the new one
+      expect((await call("/account", { headers: { cookie: fresh } })).status).toBe(200);
+      expect((await call("/account", { headers: { cookie: here } })).status).toBe(302);
+    },
+  );
+
+  it("an ended session stays ended after the account is deleted and made again", async () => {
+    const old = await signIn();
+    await db.prepare("DELETE FROM users").run();
+    await signIn();
+    expect((await call("/account", { headers: { cookie: old } })).status).toBe(302);
+  });
+
+  it("still signs this browser out when the database cannot be written, and says so", async () => {
+    const session = await signIn();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const broken = { ...env, DB: undefined } as unknown as Bindings;
+    const res = await app.request(`${ORIGIN}/auth/logout`, form(session), broken);
+    expect(res.status).toBe(500);
+    expect(res.headers.getSetCookie().join("\n")).toMatch(/__Host-session=;.*Max-Age=0/);
+    expect(await res.text()).toContain("other devices");
+    expect(log).toHaveBeenCalledOnce();
   });
 
   it("logging out while signed out is harmless", async () => {

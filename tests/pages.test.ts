@@ -46,7 +46,9 @@ describe("Records in the main navigation", () => {
       signedIn,
     );
     return (
-      (res.headers.getSetCookie().find((c) => c.startsWith("session=")) ?? "").split(";")[0] ?? ""
+      (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(
+        ";",
+      )[0] ?? ""
     );
   }
 

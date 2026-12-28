@@ -20,7 +20,8 @@ const call = (path: string, init: RequestInit = {}) => app.request(`${ORIGIN}${p
 async function signInAs(email: string, role: string) {
   const res = await call("/dev/login", formInit("", { email, role }));
   return (
-    (res.headers.getSetCookie().find((c) => c.startsWith("session=")) ?? "").split(";")[0] ?? ""
+    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
+    ""
   );
 }
 const idOf = async (email: string) =>
@@ -57,7 +58,7 @@ beforeEach(async () => {
 
 async function pendingRequest(email = "prof@icu.ac.jp", note = "my page") {
   const cookie = await signInAs(email, "student");
-  await call("/professor/request", formInit(cookie, { note }));
+  await call("/professor/request", formInit(cookie, { user: String(await idOf(email)), note }));
   return idOf(email);
 }
 
@@ -68,6 +69,7 @@ describe("promoteIfAdmin", () => {
       id: (await idOf("ann@icu.ac.jp")) ?? 0,
       email: "ann@icu.ac.jp",
       googleSub: "s1",
+      sessionKey: "",
       role: "student" as const,
     };
   };
@@ -130,7 +132,9 @@ describe("admin pages", () => {
     const admin = await signInAs("admin@icu.ac.jp", "admin");
     await call(`/admin/requests/${id}/approve`, formInit(admin));
     // The old cookie still says student, but the write route reads the database.
-    expect((await call("/professor/request", formInit(oldCookie))).status).toBe(403);
+    expect(
+      (await call("/professor/request", formInit(oldCookie, { user: String(id) }))).status,
+    ).toBe(403);
   });
 
   it("rejecting keeps the role and records the decision", async () => {

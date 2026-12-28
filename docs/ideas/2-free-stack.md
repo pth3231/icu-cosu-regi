@@ -12,7 +12,7 @@ Chosen $0 stack. Figures are from memory: re-check Cloudflare's current limits b
 | Interactivity | Plain TypeScript in the browser | Collision checks and drag and drop run client-side. The server checks again on save |
 | Styling | Tailwind, built with the CLI to one static CSS file | No Play CDN in production |
 | Auth | Google OIDC (`arctic` or hand-rolled with Web Crypto) | Check `hd` claim and email domain server-side. Store only the email |
-| Sessions | Signed cookie (HMAC, stateless) | No DB read per request |
+| Sessions | Signed cookie (HMAC) plus a key on the user row | No DB read for public pages, no extra read elsewhere |
 | Scheduled jobs | GitHub Actions | Weekly catalog update from ICUMap, published through a pull request |
 | Backups | D1 Time Travel + periodic export to R2 | R2 free tier is ~10 GB |
 | Static files | Workers static assets | CSS, JS and the course catalog. Do not count against dynamic request limits |
@@ -25,7 +25,7 @@ Chosen $0 stack. Figures are from memory: re-check Cloudflare's current limits b
 - Per-request CPU time is small on free (~10 ms). Keep the graduation check cheap or precomputed.
 - Bundle size limit is ~3 MB compressed on free.
 - At the limit, requests fail. Nothing bills.
-- Observability (logs, traces, issue detection) is on in production and previews: logs at 100% sampling, traces at 10%. `redact_query_string` is false, so query strings (including the OAuth callback's `code` and `state`) appear in logs. Turn it on if that matters. The free plan has a daily cap on log events (about 200k as I remember) and short retention. Past the cap, logs and traces are dropped but the app keeps running. At peak, lower `head_sampling_rate` for logs if the cap is reached. Never log emails, tokens or comment text.
+- Observability (logs, traces, issue detection) is on in production and previews: logs at 100% sampling, traces at 10%. `redact_query_string` is true, so query strings stay out of logs. The free allowance is 0.5 GB a day, shared by logs and traces and kept 7 days. Past the cap, logs and traces are dropped but the app keeps running. At peak, lower `head_sampling_rate` for logs if the cap is reached. Never log emails, tokens or comment text.
 
 ## Surge design rules
 

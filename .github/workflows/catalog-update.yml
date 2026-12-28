@@ -14,11 +14,15 @@ concurrency:
   group: catalog-update
   cancel-in-progress: false
 jobs:
-  update:
+  # Holds the ICU login, never the repository token. It runs only this repository's code: no packages.
+  scrape:
     if: github.event_name == 'workflow_dispatch' || vars.CATALOG_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: catalog
+    outputs:
+      changed: ${{ steps.scrape.outputs.changed }}
+      verdict: ${{ steps.scrape.outputs.verdict }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -26,8 +30,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
-      - run: npm ci
       - name: Read, check and write the catalog
         id: scrape
         run: npm run catalog:update
@@ -35,12 +37,37 @@ jobs:
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
           ICU_USER: ${{ secrets.ICU_USER }}
           ICU_PASS: ${{ secrets.ICU_PASS }}
-      - name: Open pull request
+      - name: Hand over the checked files
         if: steps.scrape.outputs.changed == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: catalog-update
+          path: |
+            public/catalog/*.json
+            .build/catalog-report.md
+          include-hidden-files: true # the report is in .build
+          if-no-files-found: error
+          retention-days: 1
+  # A fresh machine that holds the repository token, never the login.
+  publish:
+    needs: scrape
+    if: needs.scrape.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: catalog
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: catalog-update
+          path: .build/update
+      - name: Open pull request
         run: .github/scripts/open-catalog-pr.sh
         env:
           GH_TOKEN: ${{ secrets.CATALOG_BOT_TOKEN }}
           TARGET: ${{ vars.CATALOG_TARGET_BRANCH || 'main' }}
           ISSUE: "89"
-          VERDICT: ${{ steps.scrape.outputs.verdict }}
+          VERDICT: ${{ needs.scrape.outputs.verdict }}
           REPO: ${{ github.repository }}

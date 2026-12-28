@@ -68,7 +68,7 @@ describe("dev-only fake login", () => {
     const res = await post("/dev/login", { email: "Ann@icu.ac.jp", role: "professor" }, dev());
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe("/");
-    expect(res.headers.getSetCookie().join("\n")).toMatch(/^session=/);
+    expect(res.headers.getSetCookie().join("\n")).toMatch(/^__Host-session=/);
     expect(await users()).toEqual([{ email: "ann@icu.ac.jp", role: "professor" }]);
   });
 

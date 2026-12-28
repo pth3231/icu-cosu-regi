@@ -21,7 +21,7 @@ export const Layout = ({
   title: string;
   user?: Viewer;
   tab?: Tab;
-  /** An extra script for one page, on top of the shared one. */
+  /** The script of a page that needs one. */
   script?: string;
   /** App-like page: the frame fills the window and the page itself never scrolls. */
   fixed?: boolean;
@@ -29,6 +29,8 @@ export const Layout = ({
 }) => {
   const roleLabel = user?.role === "admin" ? "Requests" : "Professor";
   const roleHref = user?.role === "admin" ? "/admin/requests" : "/professor";
+  // A sign-in from the timetable returns there: its script sends the plans that wait in the browser.
+  const signInHref = tab === "timetable" ? "/auth/login?from=timetable" : "/auth/login";
   return (
     <>
       {raw("<!DOCTYPE html>")}
@@ -47,8 +49,6 @@ export const Layout = ({
             href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%232b1d12'/%3E%3Cpath d='M8 12h16M8 17h16M8 22h10' stroke='%23e9b44c' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E"
           />
           <link rel="stylesheet" href="/app.css" />
-          <script src="/vendor/htmx.min.js" defer></script>
-          <script src="/app.js" defer></script>
           {script && <script src={script} defer></script>}
         </head>
         <body
@@ -111,7 +111,7 @@ export const Layout = ({
                     </button>
                   </form>
                 ) : (
-                  <a href="/auth/login" class="btn btn-primary">
+                  <a href={signInHref} class="btn btn-primary">
                     Sign in with Google
                   </a>
                 )}
@@ -176,7 +176,7 @@ export const Layout = ({
                 {roleLabel}
               </a>
             )}
-            <a href={user ? "/account" : "/auth/login"} class={tabLink(tab === "account")}>
+            <a href={user ? "/account" : signInHref} class={tabLink(tab === "account")}>
               <span class="tab-ico">
                 <UserIcon />
               </span>

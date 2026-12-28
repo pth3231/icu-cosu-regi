@@ -98,6 +98,15 @@ describe("parseOfferings on the real-shaped fixture", () => {
     expect(byId("10111").note).toMatch(/^\(For Sophomore/);
   });
 
+  it("replaces an email address in a comment and keeps the rest", () => {
+    const html = change(
+      "(For Sophomore SEA Program students)",
+      "Contact sample.teacher@example.ac.jp or b@example.org before registering",
+    );
+    const note = parseOfferings(html).find((x) => x.course.id === "10111")?.course.note;
+    expect(note).toBe("Contact (address on ICUMap) or (address on ICUMap) before registering");
+  });
+
   it("leaves out everything the catalog does not hold", () => {
     expect(Object.keys(byId("10301")).sort()).toEqual(
       [

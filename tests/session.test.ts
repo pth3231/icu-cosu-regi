@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireUser, type SessionEnv, sessionMiddleware, startSession } from "../src/auth/session";
 import { findOrCreateUser } from "../src/db/users";
 import { createTestDb } from "./helpers/db";
@@ -16,7 +16,7 @@ app.post("/login/:id/:role", async (c) => {
     c,
     {
       id: Number(c.req.param("id")),
-      googleSub: c.req.query("sub") ?? "sub-1",
+      sessionKey: c.req.query("key") ?? "key-1",
       role: c.req.param("role") as "student",
     },
     now,
@@ -46,13 +46,21 @@ const newUser = async () => {
 };
 
 describe("session cookie", () => {
-  it("is HttpOnly, Secure, SameSite=Lax, site-wide and lasts about 30 days", async () => {
-    const header =
-      (await call("/login/1/student", { method: "POST" })).headers.get("set-cookie") ?? "";
-    expect(header).toMatch(/^session=/);
-    for (const part of ["HttpOnly", "Secure", "SameSite=Lax", "Path=/", "Max-Age=2592000"]) {
+  it("is HttpOnly, Secure, SameSite=Lax, bound to this host and lasts 7 days", async () => {
+    const res = await call("/login/1/student", { method: "POST" });
+    const header = res.headers.getSetCookie()[0] ?? "";
+    expect(header).toMatch(/^__Host-session=/);
+    for (const part of ["HttpOnly", "Secure", "SameSite=Lax", "Path=/", "Max-Age=604800"]) {
       expect(header).toContain(part);
     }
+  });
+
+  it("comes with a note for the page that holds the user id and nothing else", async () => {
+    const res = await call("/login/7/student", { method: "POST" });
+    const header = res.headers.getSetCookie()[1] ?? "";
+    expect(header).toMatch(/^__Host-user=7;/);
+    expect(header).toContain("Secure");
+    expect(header).not.toContain("HttpOnly");
   });
 
   it("is read back on the next request", async () => {
@@ -90,6 +98,51 @@ describe("session cookie", () => {
   });
 });
 
+describe("renewal", () => {
+  const DAY = 24 * 60 * 60;
+  const now = () => Math.floor(Date.now() / 1000);
+  const renewed = async (daysAgo: number) => {
+    const user = await newUser();
+    const login = `/login/${user.id}/student?key=${user.sessionKey}&now=${now() - daysAgo * DAY}`;
+    return call("/write", withCookie(cookieOf(await call(login, { method: "POST" }))));
+  };
+
+  it("leaves a cookie from today alone", async () => {
+    const res = await renewed(0);
+    expect(res.status).toBe(200);
+    expect(res.headers.getSetCookie()).toEqual([]);
+  });
+
+  it("extends an older one to 7 days from now", async () => {
+    const res = await renewed(3);
+    expect(res.status).toBe(200);
+    expect(res.headers.getSetCookie()).toHaveLength(1);
+    expect(res.headers.getSetCookie()[0]).toContain("Max-Age=604800");
+    const again = await call("/whoami", { headers: { cookie: cookieOf(res) } });
+    expect(((await again.json()) as { exp: number }).exp).toBeGreaterThan(now() + 6 * DAY);
+  });
+
+  it("never goes past 30 days after the sign-in", async () => {
+    const user = await newUser();
+    const start = now() - 26 * DAY;
+    vi.useFakeTimers({ toFake: ["Date"], now: start * 1000 });
+    try {
+      const login = `/login/${user.id}/student?key=${user.sessionKey}`;
+      let cookie = cookieOf(await call(login, { method: "POST" }));
+      for (const day of [6, 12, 18, 24, 29]) {
+        vi.setSystemTime((start + day * DAY) * 1000);
+        const res = await call("/write", withCookie(cookie));
+        expect(res.status, `day ${day}`).toBe(200);
+        cookie = cookieOf(res) || cookie;
+      }
+      vi.setSystemTime((start + 30 * DAY + 1) * 1000);
+      expect((await call("/write", withCookie(cookie))).status).toBe(401);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("requireUser (write routes)", () => {
   it("refuses a request with no session", async () => {
     expect((await call("/write", { method: "POST" })).status).toBe(401);
@@ -97,14 +150,18 @@ describe("requireUser (write routes)", () => {
 
   it("uses the role in the database, not the one in the cookie", async () => {
     const user = await newUser();
-    const cookie = cookieOf(await call(`/login/${user.id}/admin`, { method: "POST" }));
+    const cookie = cookieOf(
+      await call(`/login/${user.id}/admin?key=${user.sessionKey}`, { method: "POST" }),
+    );
     const res = await call("/write", withCookie(cookie));
     expect(await res.json()).toEqual({ id: user.id, role: "student" });
   });
 
   it("rejects an old cookie after its user was deleted and the id was reused", async () => {
     const user = await newUser();
-    const cookie = cookieOf(await call(`/login/${user.id}/student`, { method: "POST" }));
+    const cookie = cookieOf(
+      await call(`/login/${user.id}/student?key=${user.sessionKey}`, { method: "POST" }),
+    );
     await db.prepare("DELETE FROM users WHERE id = ?").bind(user.id).run();
     await db
       .prepare("INSERT INTO users (id, email, google_sub) VALUES (?, 'bob@icu.ac.jp', 'sub-2')")
@@ -114,12 +171,31 @@ describe("requireUser (write routes)", () => {
     expect(res.status).toBe(401);
   });
 
+  it("refuses a session key that is not the account's, and an empty one", async () => {
+    const user = await newUser();
+    const other = await call(`/login/${user.id}/student?key=other`, { method: "POST" });
+    expect((await call("/write", withCookie(cookieOf(other)))).status).toBe(401);
+    // A row from before the column holds an empty key until the next sign-in.
+    await db.prepare("UPDATE users SET session_key = '' WHERE id = ?").bind(user.id).run();
+    const empty = await call(`/login/${user.id}/student?key=`, { method: "POST" });
+    expect((await call("/write", withCookie(cookieOf(empty)))).status).toBe(401);
+  });
+
+  it("keeps the note about whose browser it is when a session has ended", async () => {
+    const cookie = cookieOf(await call("/login/1/student", { method: "POST" }));
+    const res = await call("/write", withCookie(cookie));
+    expect(res.status).toBe(401);
+    expect(res.headers.getSetCookie().join("\n")).not.toContain("__Host-user");
+  });
+
   it("blocks a deleted user at once and clears the cookie", async () => {
     const user = await newUser();
-    const cookie = cookieOf(await call(`/login/${user.id}/student`, { method: "POST" }));
+    const cookie = cookieOf(
+      await call(`/login/${user.id}/student?key=${user.sessionKey}`, { method: "POST" }),
+    );
     await db.prepare("DELETE FROM users WHERE id = ?").bind(user.id).run();
     const res = await call("/write", withCookie(cookie));
     expect(res.status).toBe(401);
-    expect(res.headers.get("set-cookie")).toMatch(/session=;|Max-Age=0/);
+    expect(res.headers.get("set-cookie")).toMatch(/__Host-session=;.*Max-Age=0/);
   });
 });

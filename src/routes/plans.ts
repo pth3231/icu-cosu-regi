@@ -2,7 +2,7 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import { requireUser } from "../auth/session";
 import { readTimeRows } from "../db/period-times";
-import { deletePlan, listPlans, purgePlansBefore, savedAtOf, savePlan } from "../db/plans";
+import { deletePlan, findPlan, listPlans, purgePlansBefore, savePlan } from "../db/plans";
 import type { Env } from "../env";
 import { loadCatalog } from "../timetable/load";
 import { validatePlan } from "../timetable/plan";
@@ -39,20 +39,6 @@ const hasControlCharacter = (text: string) =>
   });
 const bad = (c: Context<Env>) => c.json({ error: "bad_request" }, 400);
 const stale = (c: Context<Env>) => c.json({ error: "stale" }, 409);
-
-/**
- * The save time the student's copy was built on. A different stored copy means another device or tab
- * saved first, so the save is refused and the page reconciles. No base: no check (older pages).
- * shortcut: read then write, so two saves in the same instant can both pass; upgrade to a conditional write.
- */
-async function isStale(
-  c: Context<Env>,
-  where: { term: string; slot: number },
-  base: string | null | undefined,
-) {
-  if (base === undefined) return false;
-  return (await savedAtOf(c.env.DB, c.get("user").id, where.term, where.slot)) !== base;
-}
 
 plans.get("/", async (c) => {
   const year = Number(currentTerm(jstDate(Date.now())).slice(0, 4));
@@ -94,7 +80,11 @@ plans.put("/:term/:slot", async (c) => {
     return bad(c);
   }
 
-  if (await isStale(c, where, base as string | null | undefined)) return stale(c);
+  // The base is the save time the student's copy was built on. A different stored copy means another device
+  // or tab saved first, so the save is refused and the page reconciles. No base: no check (older pages).
+  const userId = c.get("user").id;
+  const stored = await findPlan(c.env.DB, userId, where.term, where.slot);
+  if (base !== undefined && base !== (stored?.updatedAt ?? null)) return stale(c);
 
   // The catalog is a static file; read once per save.
   const loaded = await loadCatalog(c.env.ASSETS, c.req.url, where.term);
@@ -106,24 +96,40 @@ plans.put("/:term/:slot", async (c) => {
   const checked = validatePlan(courseIds as string[], loaded.catalog.courses, times);
   if (!checked.ok) return c.json({ error: "invalid_plan", errors: checked.errors }, 422);
 
-  return c.json(
-    await savePlan(
-      c.env.DB,
-      c.get("user").id,
-      where.term,
-      where.slot,
-      name.trim(),
-      courseIds as string[],
-      (position as number | undefined) ?? null,
-    ),
+  const next = { name: name.trim(), courseIds: courseIds as string[] };
+  const place = (position as number | undefined) ?? null;
+  if (
+    stored &&
+    stored.name === next.name &&
+    stored.courseIds.join() === next.courseIds.join() &&
+    (place === null || place === (stored.position ?? 0))
+  )
+    return c.json(stored);
+
+  const saved = await savePlan(
+    c.env.DB,
+    userId,
+    where.term,
+    where.slot,
+    next.name,
+    next.courseIds,
+    place,
+    base as string | null | undefined,
   );
+  return saved ? c.json(saved) : stale(c);
 });
 
 plans.delete("/:term/:slot", async (c) => {
   const where = address(c);
   if (!where) return bad(c);
-  const raw = c.req.query("base");
-  if (raw !== undefined && (await isStale(c, where, raw === "" ? null : raw))) return stale(c);
-  await deletePlan(c.env.DB, c.get("user").id, where.term, where.slot);
+  const base = c.req.query("base");
+  const userId = c.get("user").id;
+  // An empty base: the page knows of no saved plan, so there must be none.
+  if (base === "") {
+    if (await findPlan(c.env.DB, userId, where.term, where.slot)) return stale(c);
+  } else {
+    const deleted = await deletePlan(c.env.DB, userId, where.term, where.slot, base);
+    if (base !== undefined && !deleted) return stale(c);
+  }
   return c.body(null, 204);
 });

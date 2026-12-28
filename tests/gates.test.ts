@@ -35,13 +35,20 @@ const edited = (n: number, k: number, r: number): Catalog => {
     .map((x, i) => (i < k ? { ...x, instructors: ["SAMPLE, Other"] } : x));
   return c;
 };
-const verdictOf = (prev: Catalog[], next: Catalog[]) => checkRun(prev, next).verdict;
+/** In the Winter term of 2026, so 2027S has not started. */
+const DATE = "2027-01-15";
+const verdictOf = (prev: Catalog[], next: Catalog[]) => checkRun(prev, next, DATE).verdict;
 const gate = (prev: Catalog[], next: Catalog[], name: string) =>
-  checkRun(prev, next).results.find((r) => r.gate === name);
+  checkRun(prev, next, DATE).results.find((r) => r.gate === name);
 
 describe("limits", () => {
   it("are the documented constants", () => {
-    expect(LIMITS).toEqual({ minKeepRatio: 0.7, maxChangedRatio: 0.4, maxRemoved: 25 });
+    expect(LIMITS).toEqual({
+      minKeepRatio: 0.7,
+      maxChangedRatio: 0.4,
+      maxRemoved: 25,
+      maxTimesLost: 10,
+    });
   });
 });
 
@@ -100,6 +107,41 @@ describe("gate: size (at least 70 percent of the last good count)", () => {
     expect(gate([cat(100)], [cat(150)], "size")?.level).toBe("pass"));
 });
 
+describe("a term that has not started yet", () => {
+  const early = (n: number) => cat(n, "2027S", "Spring");
+  it("asks for review, not a reject, when it shrinks", () => {
+    const next = [cat(100), early(2)];
+    expect(gate([early(3)], [early(2)], "size")?.level).toBe("review");
+    expect(verdictOf([cat(100), early(3)], next)).toBe("review");
+  });
+  it("asks for review, not a reject, when it is gone from the page", () => {
+    const prev = [cat(100), early(3)];
+    expect(gate(prev, [cat(100)], "terms-kept")?.level).toBe("review");
+    expect(verdictOf(prev, [cat(100)])).toBe("review");
+  });
+  it("is rejected again once it has started", () => {
+    const prev = [cat(100), early(3)];
+    expect(checkRun(prev, [cat(100), early(2)], "2027-04-06").verdict).toBe("reject");
+    expect(checkRun(prev, [cat(100)], "2027-04-06").verdict).toBe("reject");
+  });
+});
+
+describe("gate: times kept (review, never auto-merged)", () => {
+  const without = (k: number) => {
+    const c = cat(100);
+    c.courses = c.courses.map((x, i) => (i < k ? { ...x, slots: [] } : x));
+    return c;
+  };
+  it("passes when 10 courses lose their times and asks for review at 11", () => {
+    expect(gate([cat(100)], [without(10)], "times-kept")?.level).toBe("pass");
+    expect(gate([cat(100)], [without(11)], "times-kept")?.level).toBe("review");
+    expect(verdictOf([cat(100)], [without(11)])).toBe("review");
+  });
+  it("does not count courses that had no times before", () => {
+    expect(gate([without(30)], [without(40)], "times-kept")?.level).toBe("pass");
+  });
+});
+
 describe("gate: churn (review, never auto-merged)", () => {
   it("passes at 40 changed or removed out of 100", () => {
     expect(gate([cat(100)], [edited(100, 40, 0)], "churn")?.level).toBe("pass");
@@ -139,6 +181,16 @@ describe("gate: unique ids and known notation", () => {
 describe("gate: no personal data", () => {
   it.each([
     ["a login line", { note: "Login ID: someone" }],
+    ["a login line with a full-width colon", { note: "Login ID：someone" }],
+    ["the page header's two labels", { note: "Login ID someone Name：Some One" }],
+    [
+      "the page header's two labels, the other way round",
+      { note: "Name：Some One Login ID someone" },
+    ],
+    ["a login line in the instructors, in capitals", { instructors: ["LOGIN ID: someone"] }],
+    ["a login line in the room, in lower case", { room: "login id: someone" }],
+    ["a login line in the title, in mixed case", { title: "Login Id: someone" }],
+    ["the name line in the room", { room: "Name：someone" }],
     ["a student id", { note: "see c123456x" }],
     ["an email address", { instructors: ["a.person@example.org"] }],
     ["a markup leftover", { title: "lbl_login_id" }],
@@ -147,6 +199,23 @@ describe("gate: no personal data", () => {
     bad.courses[0] = course(1, over as Partial<Course>);
     expect(gate([cat(100)], [bad], "no-personal-data")?.level).toBe("fail");
     expect(verdictOf([cat(100)], [bad])).toBe("reject");
+  });
+
+  it("names the course but not the match", () => {
+    const bad = cat(100);
+    bad.courses[41] = course(42, { instructors: ["a.person@example.org"] });
+    const detail = gate([cat(100)], [bad], "no-personal-data")?.detail;
+    expect(detail).toBe("found: email address (course 42)");
+  });
+
+  it.each([
+    "Zoom login ID is on Moodle",
+    "Zoom Login ID is on Moodle",
+    "Zoom Meeting Name：GEN101",
+  ])("accepts the ordinary comment %j", (note) => {
+    const next = cat(100);
+    next.courses[0] = course(1, { note });
+    expect(verdictOf([cat(100)], [next])).toBe("publish");
   });
 });
 
@@ -189,7 +258,7 @@ describe("diffCatalogs", () => {
 describe("renderReport", () => {
   const run = (prev: Catalog[], next: Catalog[]) => ({
     date: "2026-12-20",
-    ...checkRun(prev, next),
+    ...checkRun(prev, next, DATE),
     prev,
     next,
   });

@@ -9,6 +9,7 @@ Read [CONVENTION.md](CONVENTION.md) and [CONTRIBUTION.md](CONTRIBUTION.md) befor
 - Specs: `docs/specs/2-timetable.md` and `docs/specs/2-catalog-update.md`. Read the matching one before changing the timetable or the catalog.
 - Merging into `main` deploys to production.
 - Run the full browser suite (`npm run test:e2e`) once, at the very end, after the other checks pass and review findings are fixed. Before that, run only the browser test you are working on. This replaces any general rule to run it after each step or sub-task. See CONVENTION.md, "When to run the browser tests".
+- Only one browser test run may be going on this machine, across all agents. If a run is refused because another is in progress, wait; never start it another way.
 - Never edit `public/catalog/` by hand: the weekly update job writes it. Only its clean pull requests may auto-merge.
 - Never put the ICU login or any value from it in code, logs, issues or docs.
 - Never ignore or silence a warning or error (install, lint, typecheck, tests, build, CI, Wrangler). Find the root cause and fix it. If it cannot be fixed here, track it in issue #45. See CONVENTION.md, section Warnings and errors.

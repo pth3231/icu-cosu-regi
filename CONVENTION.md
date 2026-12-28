@@ -62,11 +62,13 @@ The full suite (`npm run test:e2e`) takes minutes, so it runs once, at the very 
 5. Skip it locally when the change cannot affect the app in a browser, such as docs. CI still runs it.
 6. CI runs the full suite on every push to a pull request. Open the pull request when the work is finished, and push fixes together, not one by one.
 
+One run at a time on a machine: a lock in `playwright.config.ts` refuses a second one, from any checkout or agent. Wait for the first to finish; do not delete the lock or work around it.
+
 Fewer runs never means skipping the last one. Do not report app work as done until the full suite has passed on the final code.
 
 **Git**
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org): `type(scope): imperative summary`, where type is `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `perf` or `ci`. Breaking changes are marked `!`.
-- Small, reviewable PRs. Squash-merge into `develop` so history stays linear and readable.
+- Small, reviewable PRs. Merge with a merge commit, never squash or rebase. See CONTRIBUTION.md, "Merging".
 - Branch names: `type/issue-number-short-slug`, for example `feat/12-timetable-collision-check`.
 
 **Security**

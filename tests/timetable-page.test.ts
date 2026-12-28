@@ -30,7 +30,8 @@ async function cookieFor(role: string) {
     body: new URLSearchParams({ email: `${role}@icu.ac.jp`, role }).toString(),
   });
   return (
-    (res.headers.getSetCookie().find((c) => c.startsWith("session=")) ?? "").split(";")[0] ?? ""
+    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
+    ""
   );
 }
 

@@ -1,4 +1,4 @@
-import type { Catalog, Course } from "../../src/timetable/catalog";
+import type { Catalog, Course } from "../../src/timetable/catalog.ts";
 
 export type FieldChange = { field: keyof Course; before: unknown; after: unknown };
 export type Diff = {

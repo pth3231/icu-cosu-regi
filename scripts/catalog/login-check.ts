@@ -1,5 +1,5 @@
 // Manual check that the stored login still gets into ICUMap. Prints one line and nothing else.
-import { SignInError, signIn } from "./signin";
+import { SignInError, signIn } from "./signin.ts";
 
 const user = process.env.ICU_USER;
 const password = process.env.ICU_PASS;
