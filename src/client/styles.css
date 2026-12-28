@@ -1,5 +1,7 @@
 /* Only src/ names classes. Without this, words in docs, tests and the catalog add rules too. */
 @import "tailwindcss" source("../");
+/* Words in comments and text that would each add a rule nobody uses. */
+@source not inline("visible static contents table grow transform rounded outline filter");
 
 /* Warm paper and cocoa, from the ICUrriculum screenshots, with a deeper amber for contrast. */
 @theme {
@@ -1268,8 +1270,18 @@
     box-shadow: var(--shadow-card);
     pointer-events: none;
   }
-  .tt-toast[hidden] {
-    display: none;
+  /* Emptied, never hidden: a screen reader does not read out a region that was not there. */
+  .tt-toast:empty {
+    padding: 0;
+  }
+  .tt-skip {
+    flex: none;
+    padding: 0.75rem 0.15rem;
+    text-decoration: underline;
+  }
+  .tt-skip:not(:focus) {
+    position: absolute;
+    left: -999px;
   }
   .tt-dialog {
     margin: auto;

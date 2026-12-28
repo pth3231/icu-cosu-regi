@@ -84,11 +84,14 @@ export const timetablePage = () => (
                   Japanese
                 </button>
               </fieldset>
-              <p id="tt-count" class="tt-count">
+              <p id="tt-count" class="tt-count" role="status">
                 Loading…
               </p>
             </div>
           </div>
+          <a href="#tt-plan" class="tt-skip tt-laptop-only">
+            Skip to timetable
+          </a>
           <div class="tt-scroll">
             <ul id="tt-list" class="tt-list" />
             <button type="button" id="tt-more" class="btn btn-quiet mt-3 w-full" hidden>
@@ -96,7 +99,7 @@ export const timetablePage = () => (
             </button>
           </div>
         </section>
-        <section class="tt-plan" aria-label="Timetable" id="tt-plan">
+        <section class="tt-plan" aria-label="Timetable" id="tt-plan" tabindex={-1}>
           <div id="tt-gridwrap" class="tt-gridwrap" />
           <section id="tt-sheet" class="tt-regsheet" aria-label="Registration sheet" hidden>
             <div class="tt-regsheet-bar">
@@ -207,7 +210,7 @@ export const timetablePage = () => (
           </button>
         </div>
       </dialog>
-      <p id="tt-toast" class="tt-toast" role="status" aria-live="polite" hidden />
+      <p id="tt-toast" class="tt-toast" role="status" aria-live="polite" />
       <p id="tt-error" class="tt-error" role="alert" hidden>
         The course list could not be loaded. Check your connection and reload the page.
       </p>

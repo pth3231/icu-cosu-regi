@@ -20,7 +20,7 @@ function card(c: Course): HTMLLIElement {
   if (c.lang) head.appendChild(el("span", "tt-meta", { E: "EN", J: "JP", O: "Other" }[c.lang]));
   const title = el("p", "tt-title");
   const open = button("tt-title-btn", c.title);
-  open.setAttribute("aria-label", `Details ${c.code} ${c.title}`);
+  open.ariaLabel = `Details ${c.code} ${c.title}`;
   title.appendChild(open);
   li.replaceChildren(head, title);
   const sub = [c.titleJa, c.instructors.join(", ")].filter(Boolean).join(" · ");
@@ -79,7 +79,7 @@ export function syncButtons() {
     const b = li.lastElementChild as HTMLElement; // the Add button
     const inPlan = ids.includes(c.id);
     b.textContent = inPlan ? "Remove" : "Add";
-    b.setAttribute("aria-label", `${inPlan ? "Remove" : "Add"} ${c.code}`);
+    b.ariaLabel = `${inPlan ? "Remove" : "Add"} ${c.code}`;
     b.classList.toggle("btn-quiet", inPlan);
     b.classList.toggle("btn-primary", !inPlan);
   }

@@ -159,7 +159,7 @@ export function renderPlan(ghost?: { course: Course; ok: boolean }) {
   for (const [start] of Object.values(times.normal)) marks.delete(start);
   for (const d of shape.days) {
     const th = el("th", "tt-day", shortDay(d));
-    th.setAttribute("scope", "col");
+    (th as HTMLTableCellElement).scope = "col";
     head.appendChild(th);
   }
   const thead = el("thead");
@@ -177,7 +177,7 @@ export function renderPlan(ghost?: { course: Course; ok: boolean }) {
       th.appendChild(el("span", "tt-time", clock(at.start)));
       th.appendChild(el("span", "tt-time", clock(at.end)));
     }
-    th.setAttribute("scope", "row");
+    (th as HTMLTableCellElement).scope = "row";
     tr.appendChild(th);
     for (const d of shape.days) {
       const td = el("td", "tt-cell");
@@ -187,11 +187,10 @@ export function renderPlan(ghost?: { course: Course; ok: boolean }) {
           const b = button("tt-cell-btn");
           b.dataset.day = d;
           b.dataset.period = String(period);
-          b.setAttribute(
-            "aria-pressed",
-            String(state.slot?.day === d && state.slot.period === period && !state.slot.super),
+          b.ariaPressed = String(
+            state.slot?.day === d && state.slot.period === period && !state.slot.super,
           );
-          b.setAttribute("aria-label", `${formatPeriod(d, period)}: show courses that fit`);
+          b.ariaLabel = `${formatPeriod(d, period)}: show courses that fit`;
           td.appendChild(b);
         }
         // A super class has its own times, so it gets its own strip in the cell.
@@ -201,14 +200,10 @@ export function renderPlan(ghost?: { course: Course; ok: boolean }) {
           b.dataset.period = String(period);
           b.dataset.super = "true";
           const at = cellRange({ day: d, period, super: true });
-          b.setAttribute(
-            "aria-pressed",
-            String(state.slot?.day === d && state.slot.period === period && !!state.slot.super),
+          b.ariaPressed = String(
+            state.slot?.day === d && state.slot.period === period && !!state.slot.super,
           );
-          b.setAttribute(
-            "aria-label",
-            `Super ${clock(at.start)} to ${clock(at.end)}, ${formatPeriod(d, period)}: show super courses that fit`,
-          );
+          b.ariaLabel = `Super ${clock(at.start)} to ${clock(at.end)}, ${formatPeriod(d, period)}: show super courses that fit`;
           b.title = `${clock(at.start)} to ${clock(at.end)}`;
           td.appendChild(b);
         }
@@ -236,12 +231,12 @@ export function renderPlan(ghost?: { course: Course; ok: boolean }) {
       : course.code;
     if (b.practice) btn.classList.add("tt-practice");
     const kind = b.practice ? " practice," : "";
-    btn.setAttribute(
-      "aria-label",
-      `${shownText}${kind} ${course.title}, ${shortDay(b.day)}. Details`,
-    );
+    btn.ariaLabel = `${shownText}${kind} ${course.title}, ${shortDay(b.day)}. Details`;
     btn.title = `${clock(b.start)} to ${clock(b.end)}`;
-    const code = el("span", "tt-block-code", course.code);
+    // A code wider than its block turns to a second line between its letters and its number.
+    const code = el("span", "tt-block-code");
+    code.replaceChildren(...course.code.split(/(\d.*)/));
+    (code.firstChild as ChildNode).after(el("wbr"));
     // The space keeps the text "CODE Super" for the accessible-name check; flex layout ignores it.
     btn.replaceChildren(code, ...(b.super ? [" ", el("span", "tt-block-tag", "Super")] : []));
     layer.appendChild(btn);
@@ -270,7 +265,7 @@ export function renderPlan(ghost?: { course: Course; ok: boolean }) {
   if (clash && ghost) {
     const codes = clashes(plan, ghost.course, times).map((c) => c.code);
     const pop = el("div", "tt-pop", `Overlaps ${codes.join(", ")}`);
-    pop.setAttribute("aria-hidden", "true"); // the toast announces it
+    pop.ariaHidden = "true"; // the toast announces it
     const col = shape.days.indexOf(clash.day);
     pop.dataset.edge = col === 0 ? "start" : col === shape.days.length - 1 ? "end" : "";
     pop.style.left = `${((col + 0.5) / shape.days.length) * 100}%`;

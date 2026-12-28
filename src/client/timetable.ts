@@ -65,8 +65,7 @@ function wire() {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-lang]");
     if (!b) return;
     state.lang = b.dataset.lang as typeof state.lang;
-    for (const x of $("tt-lang").querySelectorAll("button"))
-      x.setAttribute("aria-pressed", String(x === b));
+    for (const x of $("tt-lang").querySelectorAll("button")) x.ariaPressed = String(x === b);
     state.shown = PAGE;
     renderList();
   });
