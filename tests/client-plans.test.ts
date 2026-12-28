@@ -510,6 +510,19 @@ describe("how much the page asks of the server", () => {
     expect(plans.synced()).toBe(true);
   });
 
+  it("keeps a new plan that another tab saved after this page asked for the plans", async () => {
+    const plan = { ...REF, name: "", courseIds: ["7"], position: 0, updatedAt: "x" };
+    const theirs = reconcile(parseStore(null), [plan]).store;
+    const newValue = JSON.stringify(theirs);
+    stored.set("icu:timetable:v1:u1", newValue);
+    const told = { key: "icu:timetable:v1:u1", newValue, storageArea: localStorage };
+    window.dispatchEvent(Object.assign(new Event("storage"), told));
+    vi.stubGlobal("fetch", async () => Response.json({ plans: [plan] }));
+    await plans.pull([]); // what the account held before that save
+    expect(ids()).toEqual(["7"]);
+    expect([...stored.values()].join()).toContain('"7"');
+  });
+
   it("keeps a change while the daily limit is used up, and saves it by itself afterwards", async () => {
     status = 429;
     await plans.pull();

@@ -46,6 +46,10 @@ let onChange: () => void = () => {};
 let onData: () => unknown = () => {};
 let onRefused: (term: string) => unknown = () => {};
 let ask: (c: Conflict) => Promise<"mine" | "saved"> = async () => "mine";
+let told = false; // another tab stored something: the plans this page was opened with may be older
+window.addEventListener("storage", () => {
+  told = true;
+});
 const rejected = new Map<string, { sig: string; message: string }>(); // plan key -> why the account refused it
 const waiting = new Set<string>(); // plan keys whose conflict the student has not answered yet
 
@@ -382,7 +386,7 @@ export async function flush(leaving = false): Promise<void> {
 
 /**
  * Merges the account's saved plans, asks about differences and sends what is ahead. The page gives the
- * plans it opened with; without them they are fetched.
+ * plans it opened with; without them, or once another tab stored something, they are fetched.
  */
 export async function pull(given?: ServerPlan[]) {
   if (!mine || pulling) return;
@@ -413,7 +417,7 @@ async function fetchPlans(): Promise<ServerPlan[] | null> {
 }
 
 async function merge(given?: ServerPlan[]): Promise<boolean> {
-  const plans = given ?? (await fetchPlans());
+  const plans = given && !told ? given : await fetchPlans();
   if (!plans) return false;
   loaded = true;
   const r = reconcile(store, plans);
