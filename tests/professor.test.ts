@@ -90,6 +90,12 @@ describe("professor role request", () => {
     expect(html).toContain("pending");
   });
 
+  it("counts a line break as one character, as the form field does", async () => {
+    const note = `${"a".repeat(495)}\r\n\r\nend`; // 502 sent, 500 as typed
+    await ask(await signInAs("ann@icu.ac.jp", "student"), { note });
+    expect((await requests())[0]?.note).toBe(note.replaceAll("\r\n", "\n"));
+  });
+
   it("works without a note and cuts a long note to 500 characters", async () => {
     const cookie = await signInAs("ann@icu.ac.jp", "student");
     await ask(cookie, { note: "x".repeat(900) });
