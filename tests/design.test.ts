@@ -50,4 +50,26 @@ describe("design rules", () => {
     expect(headings.length).toBeGreaterThan(10);
     expect(headings.filter((tag) => !tag.includes("text-lg font-bold"))).toEqual([]);
   });
+
+  it("keeps to the type sizes and corner radii", () => {
+    const css = read("src/client/styles.css");
+    const values = (property: string) =>
+      [...css.matchAll(new RegExp(`${property}: ([^;]+);`, "g"))].flatMap((m) => m[1].split(" "));
+    const scale = [
+      "1.5rem",
+      "1.125rem",
+      "0.9375rem",
+      "0.875rem",
+      "0.8125rem",
+      "0.75rem",
+      "0.6875rem",
+    ];
+    // Inside the grid and on a tag a size may go down to 0.5625rem.
+    const cell = (size: string) => parseFloat(size) >= 0.5625 && parseFloat(size) <= 0.625;
+    expect(values("font-size").filter((v) => !scale.includes(v) && !cell(v))).toEqual([]);
+    const radii = ["999px", "1.25rem", "1rem", "0.75rem", "0.6rem", "0.5rem", "6px", "0"];
+    expect(values("radius").filter((v) => !radii.includes(v))).toEqual([]);
+    const off = /\btext-base\b/;
+    expect(sources.filter((file) => off.test(read(file)))).toEqual([]);
+  });
 });
