@@ -1,8 +1,7 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { guard, requireUserPage } from "../auth/session";
+import { guard, mayWrite, requireUserPage } from "../auth/session";
 import { listPlans, type SavedPlan } from "../db/plans";
 import { byCode, deleteTerm, listRecords, saveTerm, type TermRecord } from "../db/records";
 import type { Env } from "../env";
@@ -25,7 +24,6 @@ import { currentTerm, jstDate, termLabel, termOrder } from "../timetable/terms";
 import { Layout } from "../views/layout";
 import { SignInAgain } from "../views/sign-in-again";
 
-const MAX_BODY = 64 * 1024;
 const BLANK_ROWS = 5;
 const TERM = /^(20\d\d|2100)[SAW]$/;
 const FORM = /^application\/x-www-form-urlencoded\b/i;
@@ -315,7 +313,7 @@ const termForm = (
   stored: TermRecord | undefined,
   /** What was typed, when the save was refused, and why. */
   refused?: {
-    status: 401 | 403 | 409 | 422;
+    status: 401 | 403 | 409 | 422 | 429;
     rows: Row[];
     errors?: RowError[];
     message?: string;
@@ -441,10 +439,14 @@ records.get("/:term", requireUserPage, async (c) => {
 const readPost = async (c: Context<Env>) =>
   FORM.test(c.req.header("content-type") ?? "") ? parsePost(await c.req.parseBody()) : null;
 
-/** The form again as it was posted, to be sent once its account is signed in. */
-const keepTyped = (c: Context<Env>, term: string, status: 401 | 403, post: Post) => {
+/** The form again as it was posted: to be sent later, or once its account is signed in. */
+const keepTyped = (c: Context<Env>, term: string, status: 401 | 403 | 429, post: Post) => {
   const stored = post.base ? { term, updatedAt: post.base, entries: [] } : undefined;
-  return termForm(c, term, stored, { status, rows: post.rows, owner: post.user });
+  const why =
+    status === 429
+      ? { message: "Nothing was saved. Too many changes at once: wait a minute, then save again." }
+      : { owner: post.user };
+  return termForm(c, term, stored, { status, rows: post.rows, ...why });
 };
 
 const requireUserKeepTyped = guard(async (c) => {
@@ -455,51 +457,44 @@ const requireUserKeepTyped = guard(async (c) => {
   return keepTyped(c, term, 401, post);
 });
 
-records.post(
-  "/:term",
-  bodyLimit({
-    maxSize: MAX_BODY,
-    onError: (c) => refuse(c, 413, "Too much text", "Nothing was saved. Shorten the titles."),
-  }),
-  requireUserKeepTyped,
-  async (c) => {
-    const user = c.get("user");
-    const term = c.req.param("term");
-    if (!canRecord(term)) return c.notFound();
-    const post = await readPost(c);
-    if (!post) return refuse(c, 400, "Nothing was saved", "Open the term again and retry.");
-    // The page says whose it is: after another account signs in, an open page must not write to it.
-    if (post.user !== String(user.id)) return keepTyped(c, term, 403, post);
+records.post("/:term", requireUserKeepTyped, async (c) => {
+  const user = c.get("user");
+  const term = c.req.param("term");
+  if (!canRecord(term)) return c.notFound();
+  const post = await readPost(c);
+  if (!post) return refuse(c, 400, "Nothing was saved", "Open the term again and retry.");
+  // The page says whose it is: after another account signs in, an open page must not write to it.
+  if (post.user !== String(user.id)) return keepTyped(c, term, 403, post);
+  if (!(await mayWrite(c))) return keepTyped(c, term, 429, post);
 
-    const find = async () => (await listRecords(c.env.DB, user.id)).find((t) => t.term === term);
-    const changed = (now: TermRecord | undefined) => {
-      const message = "Changed in another tab or device. Saving again replaces it.";
-      return termForm(c, term, now, { status: 409, rows: post.rows, message });
-    };
-    const stored = await find();
-    if (post.base !== (stored?.updatedAt ?? "")) return changed(stored);
+  const find = async () => (await listRecords(c.env.DB, user.id)).find((t) => t.term === term);
+  const changed = (now: TermRecord | undefined) => {
+    const message = "Changed in another tab or device. Saving again replaces it.";
+    return termForm(c, term, now, { status: 409, rows: post.rows, message });
+  };
+  const stored = await find();
+  if (post.base !== (stored?.updatedAt ?? "")) return changed(stored);
 
-    const checked =
-      post.intent === "save" ? checkRows(post.rows) : { ok: true as const, entries: [] };
-    if (!checked.ok) {
-      return termForm(c, term, stored, { status: 422, rows: post.rows, errors: checked.errors });
-    }
-    if (post.intent === "save" && !stored && checked.entries.length === 0) {
-      const message = "Nothing was saved. Enter at least one course.";
-      return termForm(c, term, stored, { status: 422, rows: post.rows, message });
-    }
-    const entries = byCode(checked.entries);
-    const unchanged = stored && JSON.stringify(entries) === JSON.stringify(stored.entries);
-    const done =
-      entries.length === 0
-        ? !stored || (await deleteTerm(c.env.DB, user.id, term, post.base))
-        : unchanged || (await saveTerm(c.env.DB, user.id, term, entries, post.base));
-    if (!done) {
-      const now = await find();
-      if (post.base || now) return changed(now);
-      const message = `Nothing was saved. You can record up to ${MAX_TERMS} terms.`;
-      return termForm(c, term, now, { status: 422, rows: post.rows, message });
-    }
-    return c.redirect(`/records?saved=${term}`, 303);
-  },
-);
+  const checked =
+    post.intent === "save" ? checkRows(post.rows) : { ok: true as const, entries: [] };
+  if (!checked.ok) {
+    return termForm(c, term, stored, { status: 422, rows: post.rows, errors: checked.errors });
+  }
+  if (post.intent === "save" && !stored && checked.entries.length === 0) {
+    const message = "Nothing was saved. Enter at least one course.";
+    return termForm(c, term, stored, { status: 422, rows: post.rows, message });
+  }
+  const entries = byCode(checked.entries);
+  const unchanged = stored && JSON.stringify(entries) === JSON.stringify(stored.entries);
+  const done =
+    entries.length === 0
+      ? !stored || (await deleteTerm(c.env.DB, user.id, term, post.base))
+      : unchanged || (await saveTerm(c.env.DB, user.id, term, entries, post.base));
+  if (!done) {
+    const now = await find();
+    if (post.base || now) return changed(now);
+    const message = `Nothing was saved. You can record up to ${MAX_TERMS} terms.`;
+    return termForm(c, term, now, { status: 422, rows: post.rows, message });
+  }
+  return c.redirect(`/records?saved=${term}`, 303);
+});

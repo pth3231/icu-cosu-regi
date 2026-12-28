@@ -6,7 +6,7 @@ import app from "../src/index";
 import type { Entry } from "../src/records/rules";
 import { currentTerm, jstDate } from "../src/timetable/terms";
 import { fixtureAssets } from "./helpers/assets";
-import { createTestDb } from "./helpers/db";
+import { createTestDb, noLimit } from "./helpers/db";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -81,6 +81,7 @@ beforeAll(async () => {
     DB: db,
     ASSETS: fixtureAssets("tests/fixtures/catalog"),
     SESSION_SECRET: "test-secret-test-secret-test-secret",
+    WRITES: noLimit,
     ENVIRONMENT: "dev",
   } as Bindings;
 });
@@ -567,6 +568,22 @@ describe("POST /records/:term", () => {
     const res = await post("/records/2020S", ann.cookie, head({ intent: "delete", base: "old" }));
     expect(res.status).toBe(409);
     expect(await saved()).toHaveLength(1);
+  });
+
+  it("answers 429 over the write limit, keeps what was typed, and saves it a minute later", async () => {
+    await saveTerm("2020S", [entry()]);
+    const base = await baseOf("2020S");
+    const fields = { ...head({ base }), ...row(0, { title: "Typed here" }) };
+    env = { ...env, WRITES: { limit: async () => ({ success: false }) } };
+    const res = await post("/records/2020S", ann.cookie, fields);
+    env = { ...env, WRITES: noLimit };
+    expect(res.status).toBe(429);
+    const html = await res.text();
+    expect(html).toContain("Nothing was saved. Too many changes at once: wait a minute");
+    expect(html).toContain('value="Typed here"');
+    expect(html).toContain(`name="base" value="${base}"`);
+    expect(await saved()).toEqual([{ term: "2020S", entries: [entry()] }]);
+    expect((await post("/records/2020S", ann.cookie, fields)).status).toBe(303);
   });
 
   it("answers 413 to a body over 64 KB", async () => {
