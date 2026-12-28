@@ -3660,7 +3660,7 @@ test.describe("timetable page: changed courses (#169)", () => {
     });
     await openPlanPage(page);
     await expect(page.locator("#tt-toast")).toHaveText(
-      "1 course in your plans is no longer offered and was removed.",
+      "No longer offered and removed from your plans: 1 course.",
     );
     await expect(notice(page)).toBeEmpty();
     expect(problems).toEqual([]);

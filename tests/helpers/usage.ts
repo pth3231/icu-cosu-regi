@@ -8,7 +8,7 @@ import { canAdd } from "../../src/timetable/plan";
 import { OFFICIAL, timeRows } from "../../src/timetable/schedule";
 import { timetablePage } from "../../src/views/timetable";
 import { fixtureAssets } from "./assets";
-import { createTestDb } from "./db";
+import { createTestDb, noLimit } from "./db";
 
 export type Use = { requests: number; read: number; written: number };
 
@@ -57,14 +57,16 @@ function countRows(db: D1Database, use: Use): D1Database {
 /** Other people's data, so a query that scans a whole table shows in the counts. */
 async function fill(db: D1Database) {
   const users = "WITH RECURSIVE n(i) AS (SELECT 1001 UNION ALL SELECT i + 1 FROM n WHERE i < 1100)";
-  const courses = "c(k) AS (SELECT 1 UNION ALL SELECT k + 1 FROM c WHERE k < 8)";
+  const list = (item: string) =>
+    `(SELECT json_group_array(${item}) FROM json_each('[1,2,3,4,5,6,7,8]'))`;
+  const entry = `json_object('code', 'C' || value, 'title', 'T', 'credits', 3, 'creditsCounted', json('true'), 'result', 'passed')`;
   await db.batch(
     [
       `${users} INSERT INTO users (id, email, google_sub) SELECT i, 'u' || i || '@icu.ac.jp', 'sub' || i FROM n`,
-      `${users} INSERT INTO plans (user_id, term, slot, updated_at) SELECT i, '${TERM}', 1, 'x' FROM n`,
-      `${users}, ${courses} INSERT INTO plan_courses SELECT i, '${TERM}', 1, 'c' || k FROM n, c`,
-      `${users} INSERT INTO record_terms SELECT i, '2025A', 'x' FROM n`,
-      `${users}, ${courses} INSERT INTO records SELECT i, '2025A', 'C' || k, 'T', 3, 1, 'passed' FROM n, c`,
+      `${users} INSERT INTO plans (user_id, term, slot, updated_at, course_ids) SELECT i, '${TERM}', 1, 'x', ${list("'c' || value")} FROM n`,
+      `${users} INSERT INTO record_terms (user_id, term, updated_at, entries) SELECT i, '2025A', 'x', ${list(entry)} FROM n`,
+      // Ten ratings of each of ten classes by one instructor.
+      `${users} INSERT INTO ratings SELECT i, CASE WHEN i % 10 THEN 'C' || i % 10 ELSE 'GEX001' END, 'SAMPLE, Aiko', 8, 7, 4 FROM n`,
       `INSERT INTO professor_requests (user_id) SELECT id FROM users WHERE id <= 1005`,
     ].map((sql) => db.prepare(sql)),
   );
@@ -80,6 +82,7 @@ export async function measureActions() {
       DB: countRows(db, use),
       ASSETS: fixtureAssets(FIXTURES),
       SESSION_SECRET: "test-secret-test-secret-test-secret",
+      WRITES: noLimit,
       GOOGLE_CLIENT_ID: "client-1",
       GOOGLE_CLIENT_SECRET: "client-secret-1",
       ICU_EMAIL_DOMAIN: "icu.ac.jp",
@@ -180,7 +183,7 @@ export async function measureActions() {
       for (const n of [1, 2, 3, 8])
         await action(`save a plan after adding course ${n}`, () => save(1, ids.slice(0, n)));
     });
-    await action("save an 8-course plan again", () => save(1, ids));
+    await action("save an 8-course plan again, nothing changed", () => save(1, ids));
     await action("remove one of 8 courses", () => save(1, ids.slice(0, 7)));
     await save(1, ids);
     await save(2, ids);
@@ -190,7 +193,7 @@ export async function measureActions() {
       send("DELETE", `/api/plans/${TERM}/3?base=${encodeURIComponent(base[3] ?? "")}`, ann),
     );
 
-    const recordForm = async (intent: "save" | "delete") => {
+    const recordForm = async (intent: "save" | "delete", title = "Sample course") => {
       const stored = await db
         .prepare("SELECT updated_at FROM record_terms WHERE user_id = ? AND term = ?")
         .bind(annId, "2025A")
@@ -202,21 +205,34 @@ export async function measureActions() {
       });
       for (let i = 0; i < 8; i++) {
         form.append(`code.${i}`, `GEX00${i}`);
-        form.append(`title.${i}`, "Sample course");
+        form.append(`title.${i}`, title);
         form.append(`credits.${i}`, "3");
         form.append(`counted.${i}`, "on");
         form.append(`result.${i}`, "passed");
       }
       return form;
     };
-    const saveRecord = async () => send("POST", "/records/2025A", ann, await recordForm("save"));
-    await action("save a new record term of 8 courses", saveRecord);
-    await action("save that record term again", saveRecord);
+    const saveRecord = async (title?: string) =>
+      send("POST", "/records/2025A", ann, await recordForm("save", title));
+    await action("save a new record term of 8 courses", () => saveRecord());
+    await action("save that record term again, nothing changed", () => saveRecord());
+    await action("change a course of that record term", () => saveRecord("Another title"));
     await action("open the records page, 1 term", () => send("GET", "/records", ann));
     await action("open a term to edit", () => send("GET", "/records/2025A", ann));
     await action("fill a new term from a plan", () => send("GET", `/records/${TERM}?from=1`, ann));
     await action("delete a record term", async () =>
       send("POST", "/records/2025A", ann, await recordForm("delete")),
+    );
+
+    const pairing = { code: "GEX001", name: "SAMPLE, Aiko", term: TERM };
+    const rate = (teaching: string) => {
+      const form = { ...pairing, teaching, attitude: "7", difficulty: "4" };
+      return send("POST", "/ratings/pairing", ann, new URLSearchParams(form));
+    };
+    await action("rate a class with 10 ratings", () => rate("9"));
+    await action("change that rating", () => rate("8"));
+    await action("delete that rating", () =>
+      send("POST", "/ratings/pairing/delete", ann, new URLSearchParams(pairing)),
     );
 
     await action("open the professor page", () => send("GET", "/professor", ann));
@@ -246,7 +262,7 @@ export async function measureActions() {
     );
     await action("admin: save period times", () => send("POST", "/admin/times", admin, times));
     await action("open the timetable, edited period times", () => visit(""));
-    await action("save an 8-course plan again, edited period times", () => save(1, ids));
+    await action("change an 8-course plan, edited period times", () => save(1, ids.slice(1)));
     await action("admin: back to official times", () =>
       send("POST", "/admin/times/reset", admin, new URLSearchParams({ confirm: "yes" })),
     );
@@ -256,7 +272,18 @@ export async function measureActions() {
       pages[path] = await action(`open ${path}`, async () => (await send("GET", path, who)).text());
     };
     await action("open / as a guest", () => send("GET", "/", ""));
-    const paths = ["/", "/account", "/records", "/records/2025A", "/professor", "/privacy"];
+    const paths = [
+      "/",
+      "/account",
+      "/records",
+      "/records/2025A",
+      "/professor",
+      "/ratings",
+      `/ratings/course/${pairing.code}?term=${TERM}`,
+      `/ratings/professor?${new URLSearchParams({ name: pairing.name, term: TERM })}`,
+      `/ratings/pairing?${new URLSearchParams(pairing)}`,
+      "/privacy",
+    ];
     for (const p of paths) await open(p, ann);
     for (const p of ["/admin/requests", "/admin/times"]) await open(p, admin);
     return { actions, pages };

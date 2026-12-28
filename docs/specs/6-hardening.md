@@ -96,15 +96,29 @@ Each fix starts with a failing test taken from the attack script. Expected from 
 1. **Security headers.** Strict policy with no inline script, no framing, no referrer to other sites. Applied to static files too.
 2. **Sessions that can be ended.** A session version on the user row, checked where the user is already loaded, so it costs no extra read. Sign-out ends every session of that account. A `__Host-` cookie name, a separate signature per cookie purpose, and a shorter life with renewal. Everyone signs in once more after the release.
 3. **Limits.** Rate limits on sign-in and on every write, and one body size limit for the whole app.
+   Result (#225):
+   - One account can save or delete plans and records 30 times a minute. The page sends a refused plan again by itself, and a refused record form comes back as typed. The professor request and ratings keep their own limits in the database, and admin routes have none.
+   - No request body over 64 KB is read, on any route. Smaller limits of a route still apply.
+   - A page that cannot save asks less and less often, so a database outage does not use up the day's requests.
+   - A started sign-in can be finished for 10 minutes. There is no limit per address on sign-in: a whole campus can share one address, and a limit high enough for it would not protect the daily quota.
+   - Keeping the timetable open when the daily requests run out is phase 3, item 3 (#227).
 4. **Logs.** Query strings redacted.
 
 ## Phase 3: speed, memory and simpler code
 
 In order of measured gain:
 
-1. **One row per plan.** Course ids move into the plan row. The migration adds and fills the column first; the old table is dropped in a later release, because migrations run before the new code is live.
+1. **One row per plan.** Course ids move into the plan row. Record terms get the same change.
+
+   Result (#224): a changed plan or term writes 1 row, a new plan 2, an unchanged one none. Building an 8-course plan writes 9 rows, down from 109. Opening the records page with one term of 8 courses reads 4 rows, down from 52.
+
+   Migrations run before the new code is live, so `0009_one_row.sql` fills the new columns and puts views with the old names, `plan_courses` and `records`, over them. The released code keeps reading and writing through the views until the deploy, and after a rollback. The old tables stay for one release as `plan_courses_old` and `records_old`. **The release after that drops both tables and both views** (their triggers go with them), and `tests/helpers/previous-release/` (#236). It must not reach `main` together with 0009: the code still serving would lose its tables.
+
+   While the views exist, a full database export cannot be imported again. Export with `--no-schema` and restore in the order given in [Backup and restore](../ideas/3-auth-and-deployment.md#backup-and-restore).
 2. **Remove what is unused:** `htmx.org`, `sortablejs`, `@types/sortablejs`, `app.js` and their build steps. `hono` is then the only runtime dependency.
 3. **Static timetable page and one personal call,** as described above.
+
+   Result (#227): `GET /api/me` is the only call of a visit. A guest makes 1 request, a signed-in student 5 while building an 8-course plan at a steady pace: the call and 4 saves, sent after a pause that grows from 5 to 320 seconds. Hiding or leaving the page sends what is waiting at once, so a student who often switches tabs makes more. Details: [2-timetable.md](2-timetable.md).
 4. **Fewer saves.** Send a plan when the student pauses or leaves the page, not one second after each change. The browser copy already protects the draft.
 5. **Caching.** Hashed names and long caching for scripts and styles. Catalog files are shown from cache while a newer copy is fetched.
 6. **Split `src/client/timetable.ts`** (1,270 lines) into list, grid, plans, terms and drag modules. Behavior stays the same and the current tests must pass unchanged.

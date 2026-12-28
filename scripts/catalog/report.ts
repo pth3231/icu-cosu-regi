@@ -7,6 +7,12 @@ import { code } from "./html.ts";
 
 const LIST_MAX = 40;
 const VALUE_MAX = 80;
+const BODY_MAX = 60_000; // GitHub refuses a pull request body over 65,536 characters
+
+export const capReport = (text: string) =>
+  text.length <= BODY_MAX
+    ? text
+    : `${text.slice(0, text.lastIndexOf("\n", BODY_MAX) + 1)}\nThe report is cut here. The run summary has all of it.\n`;
 const HEADLINE: Record<Verdict, string> = {
   publish: "publish",
   review: "needs review (never auto-merged)",
