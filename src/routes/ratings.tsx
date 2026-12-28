@@ -340,7 +340,7 @@ const PostText = ({ post, user }: { post: Post; user: number }) => {
     <>
       <p class="text-sm text-ink-soft">
         {post.asProfessor === 1 && (
-          <span class="rounded-full bg-sunken px-2 py-0.5 font-medium text-ink">Professor</span>
+          <span class="rounded-full bg-sunken px-2 py-1 font-medium text-ink">Professor</span>
         )}{" "}
         {monthText(post.month)}
         {post.mine === 1 && `, your ${kind}`}
