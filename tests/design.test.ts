@@ -114,7 +114,10 @@ describe("design rules", () => {
 
   it("builds every card, message and checkbox from the shared parts", () => {
     expect(tags(/rounded-\[1\.25rem\]/)).toEqual([]);
-    expect(read("src/client/styles.css")).toMatch(/\.tt-card \{[^}]*padding: 1\.25rem;/);
+    const css = read("src/client/styles.css");
+    // A course card is packed on a phone and roomy from a tablet up.
+    expect(css).toMatch(/\.tt-card \{[^}]*padding: 0\.75rem;/);
+    expect(css).toMatch(/@media \(min-width: 768px\) \{\s*\.tt-card \{\s*padding: 1\.25rem;/);
     const errors = tags(/role="alert"/);
     expect(errors.length).toBeGreaterThan(2);
     expect(errors.filter((tag) => !tag.includes('"tt-error"'))).toEqual([]);

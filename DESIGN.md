@@ -33,7 +33,7 @@ Tokens live in `@theme` in `src/client/styles.css`. Use a token; add a colour he
 
 ## Space and shape
 
-- Padding, margins and gaps go in steps of 0.25rem; only hairlines and focus room are in px. Page sides 1rem on a phone, 1.5rem on a laptop. Cards are padded 1.25rem.
+- Padding, margins and gaps go in steps of 0.25rem; only hairlines and focus room are in px. Page sides 1rem on a phone, 1.5rem on a laptop. Cards are padded 1.25rem; a course card is padded 0.75rem on a phone, so more fit.
 - Radius: full pill for buttons, chips and tags; 1.25rem cards, dialogs and the tab bar; 1rem fields, blocks and message strips; 0.75rem inside a 1rem track; 0.6rem or less for small inner parts.
 
 ## Components
