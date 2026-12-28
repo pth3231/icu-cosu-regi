@@ -274,7 +274,10 @@ test.describe("leaving an account", () => {
     await page.getByRole("main").getByRole("button", { name: "Sign out" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Plan your ICU term");
 
-    await page.evaluate(() => history.go(-2));
+    // Later, so that the page answers before it goes: otherwise the call itself can fail.
+    await page.evaluate(() => {
+      setTimeout(() => history.go(-2));
+    });
     await expect(page).toHaveURL("/timetable");
     await expect(page.locator("#timetable")).toHaveAttribute("data-signed-in", "false");
     // The account page now sends the visitor to sign-in, and Google does not resolve here.
