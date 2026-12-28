@@ -13,6 +13,7 @@ import { type Majors, validateMajors } from "../../src/timetable/majors.ts";
 import type { Verdict } from "./gates.ts";
 import { readForms } from "./html.ts";
 import { ParseError } from "./parse.ts";
+import { capReport } from "./report.ts";
 import { type Session, SignInError, signIn } from "./signin.ts";
 
 export const SEARCH = "https://campus.icu.ac.jp/icumap/ehb/SearchCO.aspx";
@@ -105,7 +106,7 @@ export function finish(r: {
 }) {
   const dryRun = process.argv.includes("--dry-run") || process.env.DRY_RUN === "true";
   mkdirSync(".build", { recursive: true });
-  writeFileSync(".build/catalog-report.md", r.report);
+  writeFileSync(".build/catalog-report.md", capReport(r.report));
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, r.report);
   console.log(
     `verdict: ${r.verdict}; files to write: ${r.files.length}${dryRun ? " (dry run, none written)" : ""}`,

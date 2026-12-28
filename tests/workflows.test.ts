@@ -248,6 +248,11 @@ describe("the major import workflow", () => {
     expect(text).toMatch(/timeout-minutes:\s*30\n/);
   });
 
+  // The catalog is read from main, so a pull request into another branch would undo that branch's data.
+  it("opens its pull request into main", () => {
+    expect(text).toMatch(/TARGET: main\n/);
+  });
+
   it("opens a pull request that never merges itself", () => {
     expect(text).toMatch(/run: \.github\/scripts\/open-catalog-pr\.sh/);
     expect(text).toMatch(/^\s+VERDICT: review$/m);

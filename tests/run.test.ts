@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ParseError, parseCatalogs } from "../scripts/catalog/parse";
+import { capReport } from "../scripts/catalog/report";
 import { academicYear, buildUpdate } from "../scripts/catalog/run";
 import type { Catalog, Course } from "../src/timetable/catalog";
 import { validateCatalog } from "../src/timetable/catalog";
@@ -196,5 +197,14 @@ describe("buildUpdate", () => {
     expect(() =>
       buildUpdate({ prev: [], pages: [page({ html: mixed, optional })], date: DATE }),
     ).toThrow(ParseError);
+  });
+});
+
+describe("the pull request text", () => {
+  it("stays under GitHub's limit, cut between lines", () => {
+    expect(capReport("short\n")).toBe("short\n");
+    const long = capReport(`${"x".repeat(99)}\n`.repeat(700));
+    expect(long.length).toBeLessThan(61_000);
+    expect(long).toContain("x\n\nThe report is cut here");
   });
 });

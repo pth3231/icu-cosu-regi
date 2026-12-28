@@ -63,7 +63,7 @@ jobs:
         run: .github/scripts/open-catalog-pr.sh
         env:
           GH_TOKEN: ${{ secrets.CATALOG_BOT_TOKEN }}
-          TARGET: ${{ vars.CATALOG_TARGET_BRANCH || 'main' }}
+          TARGET: main
           ISSUE: "235"
           # Never "publish", so the owner always reads the run first.
           VERDICT: review
