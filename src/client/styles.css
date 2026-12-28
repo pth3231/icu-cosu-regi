@@ -1053,10 +1053,10 @@
     gap: 0.1rem;
     overflow: hidden;
     /* A transparent border insets the colour from the cell, so the grid lines stay visible. */
-    border: 3px solid transparent;
+    border: 4px solid transparent;
     background-clip: padding-box;
     border-radius: 1rem;
-    padding: 0.1rem;
+    padding: 0.1rem 0;
     font-size: 0.6875rem;
     font-weight: 700;
     line-height: 1.1;
@@ -1167,7 +1167,7 @@
   /* Practice classes (written in parentheses by ICUMap): a dashed line at the colour's edge. */
   .tt-blocks .tt-practice {
     outline: 1.5px dashed var(--color-ink);
-    outline-offset: -4px;
+    outline-offset: -5px;
     border-radius: 0.9rem;
   }
   .tt-block-tag {
@@ -1188,6 +1188,13 @@
     }
     .tt-shared .tt-block-tag {
       display: none;
+    }
+    /* Super times narrow the columns. A font wider still wraps the code and never clips it. */
+    .tt-marked .tt-block {
+      font-size: 0.625rem;
+    }
+    .tt-block-code {
+      overflow-wrap: anywhere;
     }
   }
   .tt-pulse {
