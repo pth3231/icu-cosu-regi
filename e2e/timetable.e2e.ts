@@ -4601,7 +4601,8 @@ test("phone: a course code wider than its block turns to a second line, not cut 
       const code = block.querySelector(".tt-block-code") as HTMLElement;
       return runs.filter((run) => {
         (code.firstChild as ChildNode).textContent = run;
-        return code.getBoundingClientRect().width > block.clientWidth;
+        // clientWidth is rounded to whole pixels; the block itself need not be one.
+        return code.getBoundingClientRect().width > block.clientWidth + 0.5;
       });
     }, runs);
   expect(cut).toEqual([]);
