@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { Catalog, Course } from "../src/timetable/catalog";
-import { searchCourses } from "../src/timetable/filter";
+import { ofMajors, searchCourses } from "../src/timetable/filter";
 import { blocksOf } from "../src/timetable/grid";
 import { canAdd, clashes, formatCredits, totalCredits } from "../src/timetable/plan";
 import { type Day, OFFICIAL, slotRange, type Times, timeRows } from "../src/timetable/schedule";
@@ -4749,4 +4749,196 @@ test("the empty server warning region takes no room (#263)", async ({ page }, in
   const layout = await page.locator(".tt-layout").boundingBox();
   if (!row || !layout) throw new Error("no layout");
   expect(layout.y - (row.y + row.height)).toBeLessThanOrEqual(12);
+});
+
+test.describe("timetable page: major filter (#127)", () => {
+  const MAJORS = "**/catalog/majors.json";
+  const nameIndex = (page: Page, majors?: string) =>
+    page.route("**/catalog/index.json", async (route) => {
+      const { terms } = await (await route.fetch()).json();
+      await route.fulfill({ json: { terms, majors } });
+    });
+
+  /** Serves as many majors as the search form has. The first two have courses, some in both. */
+  async function openWithMajors(page: Page) {
+    await nameIndex(page, "2026-10-01");
+    const { courses } = await (await page.request.get("/catalog/2026A.json")).json();
+    const codes = [...new Set((courses as Course[]).map((c) => c.code))];
+    const majorsOf: Record<string, string[]> = {};
+    for (const [i, code] of codes.entries()) {
+      const ids = [...(i % 5 ? [] : ["m1"]), ...(i % 7 ? [] : ["m2"])];
+      if (ids.length) majorsOf[code] = ids;
+    }
+    const majors = Array.from({ length: 43 }, (_, i) => ({
+      id: `m${i + 1}`,
+      name: i ? `Sample major ${i + 1}` : "Media, Communication, <b>and</b> Culture",
+    }));
+    let asked = 0;
+    await page.route(MAJORS, (route) => {
+      asked++;
+      return route.fulfill({ json: { updated: "2026-10-01", majors, courses: majorsOf } });
+    });
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const expected = (picked: string[], q = {}) =>
+      searchCourses(ofMajors(courses, picked, majorsOf), q, OFFICIAL).length;
+    const japanese = searchCourses(ofMajors(courses, ["m1"], majorsOf), { lang: "J" }, OFFICIAL);
+    return { expected, asked: () => asked, text: japanese[0]?.code as string };
+  }
+  const opener = (page: Page) => page.getByRole("button", { name: /^Major/ });
+  const count = (page: Page) => page.locator("#tt-count");
+  const told = (n: number) => `${n} ${n === 1 ? "course" : "courses"}`;
+
+  test("without majors in the list of terms there is no control and no request", async ({
+    page,
+  }) => {
+    await nameIndex(page);
+    const calls: string[] = [];
+    page.on("request", (r) => calls.push(new URL(r.url()).pathname));
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(opener(page)).toHaveCount(0);
+    await expect(page.locator("#tt-majors")).toBeHidden();
+    expect(calls.filter((path) => path.includes("majors"))).toEqual([]);
+    expect(calls).toContain("/catalog/index.json");
+  });
+
+  test("several majors at once work with text and language, and Clear shows all again", async ({
+    page,
+  }) => {
+    const logged: string[] = [];
+    page.on("console", (m) => logged.push(m.text()));
+    page.on("pageerror", (e) => logged.push(String(e)));
+    const { expected, asked, text } = await openWithMajors(page);
+    const all = expected([]);
+    await expect(opener(page)).toHaveText("Major");
+    await opener(page).click();
+    await page.getByLabel("Media, Communication, <b>and</b> Culture").check();
+    await expect(count(page)).toHaveText(told(expected(["m1"])));
+    await page.getByLabel("Sample major 2", { exact: true }).check();
+    await expect(count(page)).toHaveText(told(expected(["m1", "m2"])));
+    expect(expected(["m1", "m2"])).toBeGreaterThan(expected(["m1"]));
+    expect(expected(["m1", "m2"])).toBeLessThan(all);
+    await expect(opener(page)).toHaveText("Major (2)");
+
+    await page.locator("#tt-lang").getByRole("button", { name: "Japanese" }).click();
+    await expect(count(page)).toHaveText(told(expected(["m1", "m2"], { lang: "J" })));
+    await page.getByLabel("Search courses").fill(text);
+    const three = expected(["m1", "m2"], { lang: "J", text });
+    expect(three).toBeLessThan(expected(["m1", "m2"], { lang: "J" }));
+    await expect(count(page)).toHaveText(told(three));
+
+    // A major without courses this term.
+    await page.getByLabel("Sample major 2", { exact: true }).uncheck();
+    await page.getByLabel("Media, Communication, <b>and</b> Culture").uncheck();
+    await page.getByLabel("Sample major 43").check();
+    await expect(count(page)).toHaveText("No courses match.");
+
+    await page.getByRole("button", { name: "Clear majors" }).click();
+    await expect(opener(page)).toHaveText("Major");
+    await expect(page.locator("#tt-majors-panel :checked")).toHaveCount(0);
+    await expect(count(page)).toHaveText(told(expected([], { lang: "J", text })));
+    expect(asked()).toBe(1);
+    expect(logged).toEqual([]);
+  });
+
+  test("the picked majors stay when the term changes", async ({ page }) => {
+    await openWithMajors(page);
+    await opener(page).click();
+    await page.getByLabel("Sample major 43").check();
+    await expect(count(page)).toHaveText("No courses match.");
+    await page.locator("#tt-terms button[aria-pressed=false]").first().click();
+    await expect(page.locator("#tt-terms button[aria-pressed=true]")).not.toHaveAttribute(
+      "data-term",
+      "2026A",
+    );
+    await expect(count(page)).toHaveText("No courses match.");
+    await expect(opener(page)).toHaveText("Major (1)");
+  });
+
+  test("a broken file, or a script that is gone, says so and leaves the rest working", async ({
+    page,
+  }) => {
+    await nameIndex(page, "2026-10-01");
+    const message = page.getByText("The major filter is unavailable.");
+    const works = async () => {
+      await page.goto("/timetable");
+      await expect(message).toBeVisible();
+      await expect(opener(page)).toHaveCount(0);
+      await page.getByLabel("Search courses").fill("zzzz-nothing");
+      await expect(count(page)).toHaveText("No courses match.");
+    };
+    await page.route(MAJORS, (r) => r.fulfill({ json: { majors: [{ id: "m1" }], courses: [] } }));
+    await works();
+    await page.route(MAJORS, (r) => r.fulfill({ status: 404, body: "" }));
+    await works();
+    await page.route("**/assets/majors-*.js", (r) => r.fulfill({ status: 404, body: "" }));
+    await works();
+  });
+
+  test("the keyboard alone opens the majors, picks one and clears it", async ({ page }) => {
+    await openWithMajors(page);
+    await expect(opener(page)).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByRole("group", { name: "Majors" })).toHaveCount(0);
+    await opener(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(opener(page)).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("group", { name: "Majors" })).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(page.getByLabel("Media, Communication, <b>and</b> Culture")).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(opener(page)).toHaveText("Major (1)");
+    await page.keyboard.press("Shift+Tab");
+    await expect(page.getByRole("button", { name: "Clear majors" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(opener(page)).toHaveText("Major");
+    await expect(opener(page)).toBeFocused();
+  });
+
+  test("the majors scroll inside their panel, with 44px targets and results in view", async ({
+    page,
+  }) => {
+    await openWithMajors(page);
+    const top = async () => (await page.locator(".tt-scroll").boundingBox())?.y;
+    await opener(page).click();
+    const open = await top();
+    await page.getByLabel("Sample major 2", { exact: true }).check();
+    await expect(opener(page)).toHaveText("Major (1)");
+    expect(await top()).toBe(open);
+    const panel = page.locator("#tt-majors-panel");
+    const sizes = await panel.evaluate((p) => ({
+      scrolls: p.scrollHeight > p.clientHeight,
+      sideways: p.scrollWidth - p.clientWidth,
+      small: [...p.querySelectorAll("label, button")].filter(
+        (e) => e.getBoundingClientRect().height < 43.5,
+      ).length,
+    }));
+    expect(sizes).toEqual({ scrolls: true, sideways: 0, small: 0 });
+    expect((await opener(page).boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    await expect(page.locator("#tt-list li").first()).toBeInViewport();
+  });
+
+  test("the list does not move when the majors arrive after it", async ({ page }) => {
+    await nameIndex(page, "2026-10-01");
+    let arrive = () => {};
+    const late = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    await page.route(MAJORS, async (route) => {
+      await late;
+      const majors = [{ id: "m1", name: "Sample major" }];
+      await route.fulfill({ json: { updated: "2026-10-01", majors, courses: {} } });
+    });
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    const top = async () => (await page.locator(".tt-scroll").boundingBox())?.y;
+    // The page slides in when it opens.
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+    const before = await top();
+    arrive();
+    await expect(opener(page)).toBeVisible();
+    expect(await top()).toBe(before);
+  });
 });

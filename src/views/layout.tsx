@@ -186,7 +186,7 @@ export const Layout = ({
           />
           <link rel="icon" href={favicon} />
           <link rel="stylesheet" href={built(".build/app.css")} />
-          {script && <script src={built(script)} defer></script>}
+          {script && <script type="module" src={built(script)}></script>}
         </head>
         <body
           class={`flex flex-col bg-paper text-ink antialiased md:pb-0 ${

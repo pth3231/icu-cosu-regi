@@ -651,6 +651,14 @@
     justify-content: space-between;
     gap: 0.5rem;
   }
+  #tt-majors-panel {
+    max-height: 30dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.25rem;
+    scrollbar-width: thin;
+    font-size: 0.875rem;
+  }
   .tt-count {
     flex: none;
     min-width: 10ch; /* as wide as "465 courses", so "Loading…" takes the same line */
