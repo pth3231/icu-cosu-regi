@@ -364,6 +364,7 @@
   .tt-terms {
     display: flex;
     flex: none;
+    min-height: 3.05rem; /* as with its buttons, so the page does not jump when they load */
     gap: 0.6rem;
     overflow-x: auto;
     padding: 0.15rem;
@@ -437,7 +438,6 @@
     box-shadow: 0 6px 12px -8px rgb(43 29 18 / 0.6);
   }
   #tt-plans .tt-more-btn {
-    flex: none;
     background: transparent;
     box-shadow: none;
     text-decoration: underline;
