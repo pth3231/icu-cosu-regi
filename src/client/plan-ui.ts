@@ -124,25 +124,25 @@ export function renderPlanBar() {
   const again = held?.dataset.slot ? `[data-slot="${held.dataset.slot}"]` : held && `#${held.id}`;
   const more = $("tt-open-menu");
   more.hidden = false;
-  more.setAttribute("aria-label", `Options for ${displayName(ref.slot, draft().name)}`);
+  more.ariaLabel = `Options for ${displayName(ref.slot, draft().name)}`;
   const slots = slotsOf(plans.current(), state.term);
   const add = button("tt-more-btn");
   add.id = "tt-new-plan";
   add.disabled = slots.length === 3;
   if (add.disabled) {
     add.textContent = "Max 3";
-    add.setAttribute("aria-label", "New plan: at most 3 plans a term");
+    add.ariaLabel = "New plan: at most 3 plans a term";
   } else {
     // The label also replaces the text for a screen reader.
     add.replaceChildren(el("span", "tt-long", "New plan"), el("span", "tt-short", "+"));
-    add.setAttribute("aria-label", "New plan");
+    add.ariaLabel = "New plan";
   }
   $("tt-plans").replaceChildren(
     $("tt-plans").querySelector("legend") as HTMLElement,
     ...slots.map((n) => {
       const b = button("", displayName(n, getPlan(plans.current(), state.term, n).name));
       b.dataset.slot = String(n);
-      b.setAttribute("aria-pressed", String(n === ref.slot));
+      b.ariaPressed = String(n === ref.slot);
       return b;
     }),
     add,

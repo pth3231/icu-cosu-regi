@@ -1,5 +1,7 @@
 /* Only src/ names classes. Without this, words in docs, tests and the catalog add rules too. */
 @import "tailwindcss" source("../");
+/* Words in comments and text that would each add a rule nobody uses. */
+@source not inline("visible static contents table grow transform rounded outline filter");
 
 /* Warm paper and cocoa, from the ICUrriculum screenshots, with a deeper amber for contrast. */
 @theme {
@@ -1051,10 +1053,10 @@
     gap: 0.1rem;
     overflow: hidden;
     /* A transparent border insets the colour from the cell, so the grid lines stay visible. */
-    border: 5px solid transparent;
+    border: 4px solid transparent;
     background-clip: padding-box;
     border-radius: 1rem;
-    padding: 0.1rem;
+    padding: 0.1rem 0;
     font-size: 0.6875rem;
     font-weight: 700;
     line-height: 1.1;
@@ -1162,10 +1164,10 @@
     --chroma: 0.1;
     --light: 0.85;
   }
-  /* Practice classes (written in parentheses by ICUMap): a dashed edge inside the colour. */
+  /* Practice classes (written in parentheses by ICUMap): a dashed line at the colour's edge. */
   .tt-blocks .tt-practice {
     outline: 1.5px dashed var(--color-ink);
-    outline-offset: -8px;
+    outline-offset: -5px;
     border-radius: 0.9rem;
   }
   .tt-block-tag {
@@ -1186,6 +1188,13 @@
     }
     .tt-shared .tt-block-tag {
       display: none;
+    }
+    /* Super times narrow the columns. A font wider still wraps the code and never clips it. */
+    .tt-marked .tt-block {
+      font-size: 0.625rem;
+    }
+    .tt-block-code {
+      overflow-wrap: anywhere;
     }
   }
   .tt-pulse {
@@ -1268,8 +1277,18 @@
     box-shadow: var(--shadow-card);
     pointer-events: none;
   }
-  .tt-toast[hidden] {
-    display: none;
+  /* Emptied, never hidden: a screen reader does not read out a region that was not there. */
+  .tt-toast:empty {
+    padding: 0;
+  }
+  .tt-skip {
+    flex: none;
+    padding: 0.75rem 0.15rem;
+    text-decoration: underline;
+  }
+  .tt-skip:not(:focus) {
+    position: absolute;
+    left: -999px;
   }
   .tt-dialog {
     margin: auto;

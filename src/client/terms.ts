@@ -106,8 +106,8 @@ function renderTerms() {
     ...state.terms.map((t) => {
       const b = button("", t);
       b.dataset.term = t;
-      b.setAttribute("aria-label", `${t}, ${termLabel(t)}`); // starts with the visible text
-      b.setAttribute("aria-pressed", String(t === state.term));
+      b.ariaLabel = `${t}, ${termLabel(t)}`; // starts with the visible text
+      b.ariaPressed = String(t === state.term);
       return b;
     }),
   );

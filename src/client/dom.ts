@@ -37,12 +37,11 @@ export function say(message: string, quiet = false) {
     t.classList.remove("tt-out");
     t.classList.toggle("sr-only", quiet);
     t.textContent = message;
-    t.hidden = false;
     toastTimer = window.setTimeout(() => say(""), 5000);
-  } else if (!t.hidden) {
-    t.classList.add("tt-out"); // fade out, then hide
+  } else if (t.textContent) {
+    t.classList.add("tt-out"); // fade out, then empty
     toastHide = window.setTimeout(() => {
-      t.hidden = true;
+      t.textContent = "";
       t.classList.remove("tt-out");
     }, 200);
   }

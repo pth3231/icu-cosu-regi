@@ -160,6 +160,8 @@ The owner asked for three changes. They come after the critique, in this order, 
 2. **Home page (#180).** It shows the timetable, says when the course list was last updated, and promises only what is live. No invented numbers or quotes. One obvious way back to the plan for a returning student.
 3. **No footer (#179).** Its information moves to the profile page, which gets a link in the laptop header. Signed-out visitors cannot open the profile, so the privacy link also stays next to the sign-in button on the home page.
 
+Result of the critique (#257): course codes wrap instead of being cut off on a phone, messages and the course count reach screen readers, a laptop keyboard can skip the course list, and a refused save puts focus on what went wrong. The other findings are #258 (stalled connection), #259 (courses with no set time), #260 (records saved offline), #261 (narrow Super strip), #262 (the term in December, the owner decides) and #263 (smaller ones).
+
 ## Phase 5: prove it
 
 1. Run every attack again, plus one new round with fresh attackers on the final code.

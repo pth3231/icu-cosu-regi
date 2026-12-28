@@ -71,7 +71,7 @@ function makeDraggable(root: HTMLElement, o: DragOptions) {
       copy.style.cssText = "position:static;margin:0;width:100%;height:100%;";
       ghost = document.createElement("div");
       ghost.className = "tt-ghost-drag";
-      ghost.setAttribute("aria-hidden", "true");
+      ghost.ariaHidden = "true";
       ghost.style.width = `${r.width}px`;
       ghost.style.height = `${r.height}px`;
       ghost.appendChild(copy);

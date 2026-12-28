@@ -202,6 +202,7 @@ test.describe("admin period times", () => {
     await page.getByRole("button", { name: "Save times" }).click();
     const summary = page.getByRole("alert");
     await expect(summary).toContainText("Nothing was saved");
+    await expect(summary).toBeFocused();
     await expect(end).toHaveValue("13:30");
     await expect(end).toHaveAccessibleDescription(/at least 30 minutes after the start/);
     await summary.getByRole("link", { name: /^Super 4/ }).click();

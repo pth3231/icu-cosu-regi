@@ -162,7 +162,7 @@ const TimesPage = ({
       Professor requests
     </a>
     {errors.length > 0 && (
-      <div role="alert" class="panel mt-4">
+      <div role="alert" class="panel mt-4" tabindex={-1} autofocus>
         <h2 class="font-semibold text-danger">Nothing was saved. Fix these times:</h2>
         <ul>
           {errors.map((e) => (

@@ -343,7 +343,7 @@ const termForm = (
       <h1 class="text-2xl font-bold tracking-tight">{label(term)}</h1>
       {refused?.owner !== undefined && <SignInAgain otherAccount={refused.status === 403} />}
       {refused && refused.owner === undefined && (
-        <div role="alert" class="tt-error">
+        <div role="alert" class="tt-error" tabindex={-1} autofocus>
           <p>{refused.message ?? "Nothing was saved. Correct these fields:"}</p>
           {errors.length > 0 && (
             <ul>

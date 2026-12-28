@@ -4573,3 +4573,68 @@ test.describe("timetable page: drawing and memory (#230)", () => {
     }
   });
 });
+
+test("phone: a course code wider than its block turns to a second line, not cut off", async ({
+  page,
+}, info) => {
+  test.skip(!isPhone(info), "a laptop column holds a whole code");
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openPlanPage(page);
+  const all = (await catalog(page)).filter((c) => c.slots.length > 0);
+  const letters = (c: Course) => c.code.split(/\d/)[0] as string;
+  // A super class adds the times beside the table, which makes every block narrower.
+  const sup = all.find((c) => c.slots.some((s) => s.startsWith("*"))) as Course;
+  test.skip(!sup, "no super period course in this catalog");
+  const long = all
+    .filter((c) => canAdd([sup], c, OFFICIAL).ok)
+    .sort((x, y) => letters(y).length - letters(x).length)[0] as Course;
+  await add(page, sup);
+  await showCourses(page, info);
+  await add(page, long);
+  await showPlan(page, info);
+  // Letters differ in width, so every run of the longest length is tried in the block.
+  const runs = [...new Set(all.map(letters))].filter((l) => l.length === letters(long).length);
+  const cut = await page
+    .locator(`.tt-blocks [data-block="${long.id}"]`)
+    .first()
+    .evaluate((block, runs) => {
+      const code = block.querySelector(".tt-block-code") as HTMLElement;
+      return runs.filter((run) => {
+        (code.firstChild as ChildNode).textContent = run;
+        return code.getBoundingClientRect().width > block.clientWidth;
+      });
+    }, runs);
+  expect(cut).toEqual([]);
+});
+
+test("the message and the course count are regions a screen reader already knows", async ({
+  page,
+}) => {
+  await openPlanPage(page);
+  await expect(page.locator("#tt-count")).toHaveAttribute("role", "status");
+  const toast = page.locator("#tt-toast");
+  // There before the first message: a region that appears together with its text is not read out.
+  await expect(toast).toHaveCSS("display", "block");
+  await expect(toast).toBeHidden(); // empty, so it takes no room
+  const { a } = await pickPair(page);
+  await add(page, a);
+  await expect(toast).toHaveText(`Added ${a.code}.`);
+  await expect(toast).toHaveText("", { timeout: 8000 });
+  await expect(toast).toHaveCSS("display", "block");
+  await expect(toast).toBeHidden();
+});
+
+test("laptop: Skip to timetable passes the whole course list", async ({ page }, info) => {
+  await openPlanPage(page);
+  const skip = page.getByRole("link", { name: "Skip to timetable" });
+  if (isPhone(info)) return expect(skip).toBeHidden(); // a phone shows one view at a time
+  await expect(skip).not.toBeInViewport();
+  await page.getByRole("button", { name: "Japanese", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeInViewport();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#tt-plan")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#tt-plan :focus")).toHaveCount(1);
+});

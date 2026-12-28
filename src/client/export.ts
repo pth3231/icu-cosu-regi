@@ -26,7 +26,7 @@ export function setView(view: "courses" | "plan") {
   closeSheet();
   root.dataset.view = view;
   for (const b of root.querySelectorAll<HTMLButtonElement>("[data-view-button]")) {
-    b.setAttribute("aria-pressed", String(b.dataset.viewButton === view));
+    b.ariaPressed = String(b.dataset.viewButton === view);
   }
 }
 
