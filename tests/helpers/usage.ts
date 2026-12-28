@@ -276,6 +276,9 @@ export async function measureActions() {
       "/records",
       "/records/2025A",
       "/professor",
+      "/ratings",
+      `/ratings/course/${pairing.code}?term=${TERM}`,
+      `/ratings/professor?${new URLSearchParams({ name: pairing.name, term: TERM })}`,
       `/ratings/pairing?${new URLSearchParams(pairing)}`,
       "/privacy",
     ];

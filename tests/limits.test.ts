@@ -34,7 +34,7 @@ const ROWS: Record<string, [number, number]> = {
   "fill a new term from a plan": [4, 0],
   "delete a record term": [5, 1],
   "rate a class with 10 ratings": [17, 5],
-  "change that rating": [21, 2],
+  "change that rating": [20, 2],
   "delete that rating": [12, 1],
   "open the professor page": [2, 0],
   "ask for the professor role": [4, 1],
@@ -51,6 +51,9 @@ const ROWS: Record<string, [number, number]> = {
   "open /records": [3, 0],
   "open /records/2025A": [1, 0],
   "open /professor": [2, 0],
+  "open /ratings": [1, 0],
+  "open /ratings/course/GEX001?term=2026A": [11, 0], // 1 for each of the 10 ratings
+  "open /ratings/professor?name=SAMPLE%2C+Aiko&term=2026A": [101, 0], // 1 for each of the 100 ratings
   "open /ratings/pairing?code=GEX001&name=SAMPLE%2C+Aiko&term=2026A": [11, 0],
   "open /privacy": [0, 0],
   "open /admin/requests": [17, 0],
