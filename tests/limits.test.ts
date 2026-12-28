@@ -4,7 +4,8 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { buildInto, measureActions, type Use, weigh } from "./helpers/usage";
+import type { Use } from "./helpers/rows";
+import { buildInto, measureActions, weigh } from "./helpers/usage";
 
 // D1 rows per action: [read, written]. The free plan has 5 million and 100,000 a day.
 const ROWS: Record<string, [number, number]> = {
