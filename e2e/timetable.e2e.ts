@@ -4580,20 +4580,31 @@ test("phone: a course code wider than its block turns to a second line, not cut 
   test.skip(!isPhone(info), "a laptop column holds a whole code");
   await page.setViewportSize({ width: 360, height: 740 });
   await openPlanPage(page);
-  const { a } = await pickPair(page);
-  await add(page, a);
+  const all = (await catalog(page)).filter((c) => c.slots.length > 0);
+  const letters = (c: Course) => c.code.split(/\d/)[0] as string;
+  // A super class adds the times beside the table, which makes every block narrower.
+  const sup = all.find((c) => c.slots.some((s) => s.startsWith("*"))) as Course;
+  test.skip(!sup, "no super period course in this catalog");
+  const long = all
+    .filter((c) => canAdd([sup], c, OFFICIAL).ok)
+    .sort((x, y) => letters(y).length - letters(x).length)[0] as Course;
+  await add(page, sup);
+  await showCourses(page, info);
+  await add(page, long);
   await showPlan(page, info);
-  const codes = await page.locator(".tt-blocks .tt-block").evaluateAll((blocks) =>
-    blocks.map((block) => {
+  // Letters differ in width, so every run of the longest length is tried in the block.
+  const runs = [...new Set(all.map(letters))].filter((l) => l.length === letters(long).length);
+  const cut = await page
+    .locator(`.tt-blocks [data-block="${long.id}"]`)
+    .first()
+    .evaluate((block, runs) => {
       const code = block.querySelector(".tt-block-code") as HTMLElement;
-      return {
-        text: code.textContent,
-        fits: code.getBoundingClientRect().width <= block.clientWidth,
-      };
-    }),
-  );
-  expect(codes.length).toBeGreaterThan(0);
-  expect(codes).toEqual(codes.map(() => ({ text: a.code, fits: true })));
+      return runs.filter((run) => {
+        (code.firstChild as ChildNode).textContent = run;
+        return code.getBoundingClientRect().width > block.clientWidth;
+      });
+    }, runs);
+  expect(cut).toEqual([]);
 });
 
 test("the message and the course count are regions a screen reader already knows", async ({
