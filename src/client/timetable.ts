@@ -1508,13 +1508,14 @@ function takeTimes() {
 }
 
 let shown = "";
-/** Puts the header and tab bar of a role in place. */
+/** Puts the header, tab bar and notes of a role in place. */
 function showNav(role = "guest") {
   if (role === shown) return; // replacing it would take the keyboard focus away
   shown = role;
   const own = $<HTMLTemplateElement>(`nav-${role}`).content.cloneNode(true) as DocumentFragment;
   for (const part of ["header", ".tabbar"])
     document.querySelector(part)?.replaceWith(own.querySelector(part) as Element);
+  for (const e of root.querySelectorAll<HTMLElement>("[data-guest]")) e.hidden = role !== "guest";
 }
 
 async function start(): Promise<void> {
@@ -1540,7 +1541,6 @@ async function start(): Promise<void> {
   root.dataset.today = today;
   root.dataset.signedIn = String(!!user);
   if (user) root.dataset.user = String(user);
-  for (const e of root.querySelectorAll<HTMLElement>("[data-guest]")) e.hidden = !!user;
   wire(); // not sooner: a change before the stored plans are read would overwrite them
   seen.open(root.dataset.user);
   plans.init({
