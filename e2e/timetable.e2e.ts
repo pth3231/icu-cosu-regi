@@ -5,9 +5,19 @@ import { blocksOf } from "../src/timetable/grid";
 import { canAdd, clashes, formatCredits, totalCredits } from "../src/timetable/plan";
 import { type Day, OFFICIAL, slotRange, type Times } from "../src/timetable/schedule";
 import { formatSlots } from "../src/timetable/terms";
-import { expect, type Page, type TestInfo, test } from "./test";
+import { type BrowserContext, expect, type Page, type TestInfo, test } from "./test";
 
 const run = Math.random().toString(36).slice(2, 8);
+
+/** The tests use 2026A, so it has to stay the current term: the date is set before the page's script runs. */
+const setTestDay = (context: BrowserContext) =>
+  context.addInitScript(() =>
+    document.addEventListener("readystatechange", () => {
+      const root = document.getElementById("timetable");
+      if (root) root.dataset.today = "2026-10-01";
+    }),
+  );
+test.beforeEach(({ context }) => setTestDay(context));
 
 // Real catalog files are static assets. Tests read what is there and never rely on particular courses.
 async function firstCourse(page: Page) {
@@ -423,6 +433,118 @@ test.describe("timetable page: terms", () => {
     await openPlanPage(page);
     await addTerm(page, "2031", "S");
     await expect(chip(page, "2031S")).toBeFocused();
+  });
+
+  /** Opens the page in 2026A with a named plan in the term used last. */
+  const openRemembering = async (page: Page, term: string) => {
+    await page.addInitScript((term) => {
+      if (localStorage.getItem("icu:timetable:v1")) return; // a reload keeps what the page stored
+      const plan = { name: "Kept plan", courseIds: [], savedAt: null, dirty: true };
+      localStorage.setItem(
+        "icu:timetable:v1",
+        JSON.stringify({ v: 1, active: { term, slot: 1 }, plans: { [`${term}/1`]: plan } }),
+      );
+    }, term);
+    await openPlanPage(page);
+    await expect(page.locator("#timetable")).toHaveAttribute("data-today", "2026-10-01");
+  };
+  const expectOpen = async (page: Page, term: string) => {
+    await expect(chip(page, term)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#tt-terms button[aria-pressed=true]")).toHaveCount(1);
+  };
+
+  test("a remembered finished term gives way to the current one, and its plans stay", async ({
+    page,
+  }, info) => {
+    const problems: string[] = [];
+    page.on("console", (m) => problems.push(m.text()));
+    page.on("pageerror", (e) => problems.push(e.message));
+    await openRemembering(page, "2026S");
+    await expectOpen(page, "2026A");
+    await chip(page, "2026S").click();
+    await expectOpen(page, "2026S");
+    await showPlan(page, info);
+    await expect(page.locator('#tt-plans [data-slot="1"]')).toHaveText("Kept plan");
+    expect(problems).toEqual([]);
+  });
+
+  for (const [when, term] of [
+    ["current", "2026A"],
+    ["future", "2026W"],
+  ] as const)
+    test(`a remembered ${when} term still opens`, async ({ page }, info) => {
+      await openRemembering(page, term);
+      await expectOpen(page, term);
+      await showPlan(page, info);
+      await expect(page.locator('#tt-plans [data-slot="1"]')).toHaveText("Kept plan");
+    });
+
+  test("a finished term chosen by hand stays while the page is open, not on the next visit", async ({
+    page,
+    context,
+  }, info) => {
+    await openRemembering(page, "2026S");
+    await expectOpen(page, "2026A");
+    await chip(page, "2026S").click();
+    await expectOpen(page, "2026S");
+    await showPlan(page, info);
+    await newNamedPlan(page, "Second");
+    await expectOpen(page, "2026S");
+    await page.reload();
+    await expectOpen(page, "2026A");
+    // A change in another tab redraws this page. It comes last: the other tab's term is then the remembered one.
+    await chip(page, "2026S").click();
+    await expectOpen(page, "2026S");
+    const other = await context.newPage();
+    await openPlanPage(other);
+    await addTerm(other, "2031", "S");
+    await expect(chip(page, "2031S")).toBeVisible();
+    await expectOpen(page, "2026S");
+  });
+
+  test("signed in: opening on the current term saves nothing, and a late account copy keeps it", async ({
+    page,
+  }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    await chip(page, "2026S").click();
+    await showPlan(page, info);
+    await newNamedPlan(page, "Kept plan");
+    await expect(status(page)).toHaveText("Saved");
+    // Another device names a plan of the current term.
+    const put = await page.request.put("/api/plans/2026A/1", {
+      headers: { origin: new URL(page.url()).origin },
+      data: { name: "Elsewhere", courseIds: [], position: 0, base: null },
+    });
+    expect(put.status()).toBe(200);
+    let arrive = () => {};
+    const held = new Promise<void>((done) => {
+      arrive = done;
+    });
+    await page.route("**/api/plans", async (route) => {
+      await held;
+      await route.continue();
+    });
+    const writes: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().includes("/api/plans/")) writes.push(`${r.method()} ${r.url()}`);
+    });
+    await openPlanPage(page);
+    await expectOpen(page, "2026A");
+    arrive();
+    await showPlan(page, info);
+    await expect(page.locator('#tt-plans [data-slot="1"]')).toHaveText("Elsewhere");
+    await expectOpen(page, "2026A");
+    await expect(status(page)).toHaveText("Saved");
+    const kept = await page.evaluate(() =>
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith("icu:timetable:v1:u"))
+        .map((k) => localStorage.getItem(k))
+        .join(),
+    );
+    expect(kept).toContain("Kept plan");
+    expect(kept).not.toContain('"dirty":true');
+    expect(writes).toEqual([]);
   });
 });
 
@@ -1497,6 +1619,7 @@ test.describe("timetable page: plans, draft and account", () => {
       ...(info.project.use as object),
       baseURL: info.project.use.baseURL,
     });
+    await setTestDay(other.context());
     await openPlanPage(other);
     await showPlan(other, info);
     await other.locator('#tt-plans [data-slot="1"]').click();
@@ -1604,6 +1727,7 @@ test.describe("timetable page: plans, draft and account", () => {
       ...(info.project.use as object),
       baseURL: info.project.use.baseURL,
     });
+    await setTestDay(other.context());
     await openPlanPage(other);
     await add(other, free as Course);
     await signIn(other, "student", mail);
@@ -1632,6 +1756,7 @@ test.describe("timetable page: plans, draft and account", () => {
       ...(info.project.use as object),
       baseURL: info.project.use.baseURL,
     });
+    await setTestDay(other.context());
     await openPlanPage(other);
     await add(other, free as Course);
     await signIn(other, "student", mail);
