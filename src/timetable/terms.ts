@@ -13,20 +13,13 @@ export const DAY_NAME: Record<Day, string> = {
 export const shortDay = (day: Day) => DAY_NAME[day].slice(0, 3);
 
 export type Letter = keyof typeof SEASON;
-const split = (term: string) => ({
-  year: Number(term.slice(0, 4)),
-  letter: term.slice(4) as Letter,
-});
+const letter = (term: string) => term.slice(4) as Letter;
 
-export const termLabel = (term: string) => `${term.slice(0, 4)} ${SEASON[split(term).letter]}`;
+export const termLabel = (term: string) => `${term.slice(0, 4)} ${SEASON[letter(term)]}`;
 
 /** Spring, Autumn, Winter within an academic year, oldest first. */
 export const sortTerms = (terms: string[]) =>
-  [...terms].sort((a, b) => {
-    const x = split(a);
-    const y = split(b);
-    return x.year - y.year || ORDER[x.letter] - ORDER[y.letter];
-  });
+  [...terms].sort((a, b) => termOrder(a) - termOrder(b));
 
 /** The term a date (YYYY-MM-DD) falls in. The academic year starts in April, so January to March is the previous year's Winter. */
 export function currentTerm(date: string): string {
@@ -38,7 +31,7 @@ export function currentTerm(date: string): string {
 }
 
 /** A number that grows with time for real terms: Spring, Autumn, Winter, then the next year's Spring. */
-export const termOrder = (term: string) => Number(term.slice(0, 4)) * 3 + ORDER[split(term).letter];
+export const termOrder = (term: string) => Number(term.slice(0, 4)) * 3 + ORDER[letter(term)];
 
 /** The term the timetable opens on: the remembered one while it is not finished, else the current one, else the remembered one, else the latest shown. */
 export function openingTerm(shown: string[], remembered: string, today: string): string {
