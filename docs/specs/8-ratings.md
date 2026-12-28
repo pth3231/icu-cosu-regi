@@ -189,9 +189,9 @@ GET pages use `requireUserPage` (signed out: 302 to sign-in). POST routes use `r
 | GET `/ratings/pairing?code=&name=&term=&page=` | signed in | page 1 to 1000 | 200: scores, own rating form, 20 comments a page with replies. 400, 404 |
 | POST `/ratings/pairing` | student, admin | user, code, name, term optional, teaching, attitude, difficulty (the first two absent for `STAFF`/`TBA`) | 303. 400, 403, 404 unknown pairing, 429 |
 | POST `/ratings/pairing/delete` | signed in | user, code, name, term optional | 303, also when there was nothing to delete. 400, 403 |
-| POST `/ratings/comments` | student, admin | code, name, term optional, body | 303. 400, 403, 404, 429 |
-| POST `/ratings/posts/:id/reply` | signed in | body, `showName` (professor with a linked name only) | 303. 400, 404 (no such visible top comment), 429 |
-| POST `/ratings/posts/:id/delete` | author | none | 303. 404 when not the author's |
+| POST `/ratings/comments` | student, admin | user, code, name, term optional, body | 303. 400, 403, 404, 429 |
+| POST `/ratings/posts/:id/reply` | signed in | user, body, `showName` (professor with a linked name only) | 303. 400, 403, 404 (no such visible top comment), 429 |
+| POST `/ratings/posts/:id/delete` | author | user | 303. 400, 403, 404 when not the author's |
 | POST `/ratings/posts/:id/flag` | signed in | reason | 303, also for a repeat. 400, 404 (not visible), 429 |
 | GET `/admin/moderation` | admin | none | 200: up to 50 open-flagged and 50 hidden posts with flag counts, reasons and author email. 403 |
 | POST `/admin/posts/:id/:action` | admin | action `hide`, `unhide` or `dismiss` | 303. 403, 404 |
@@ -205,7 +205,7 @@ GET pages use `requireUserPage` (signed out: 302 to sign-in). POST routes use `r
 
 Notes:
 
-- `user` is the id of the account the form was made for. When someone else is signed in by then, the answer is 403 and nothing is written.
+- `user` is the id of the account the form was made for. When someone else is signed in by then, the answer is 403 and nothing is written. A refused comment or reply comes back with its text and its form, also after a sign-out.
 - A pairing is known as the decision above says. One function answers it for pages, lists and writes, so a page, a list and a 404 never disagree. It reads at most the one catalog file of the term, through `loadCatalog` in `src/timetable/load.ts` (Milestone 5, work item 4).
 - A reply is one `INSERT ... SELECT` from the parent row, with `depth = 0 AND hidden_at IS NULL AND deleted_at IS NULL` in its `WHERE`. A comment takes at most 50 replies, removed ones included, so a page stays small. The 51st is a 404 too. Code and instructor come from the parent, `as_professor` and `shown_name` from `users` and `professor_names`. No row written means 404. So a comment hidden in the same moment takes no reply, and the badge cannot come from the form.
 - `hide` sets `hidden_at` and resolves the post's open flags, `dismiss` only resolves them, `unhide` clears `hidden_at`. 404 when the post does not exist or its author removed it. Removed posts are not listed for moderation. Replies under a hidden or removed comment stay visible.

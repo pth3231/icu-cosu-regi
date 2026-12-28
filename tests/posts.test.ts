@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { addComment } from "../src/db/posts";
+import { addComment, listComments } from "../src/db/posts";
 import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { fixtureAssets } from "./helpers/assets";
@@ -495,6 +495,7 @@ describe("replies", () => {
       expect(html).toContain("A calm reply");
       expect(html).not.toMatch(/Bad words|Bad reply/);
     }
+    expect(JSON.stringify(await listComments(db, ann.id, LISTED, 1))).not.toContain("Bad");
   });
 });
 
@@ -625,9 +626,13 @@ describe("which pairings exist", () => {
     ] as const) {
       await insert({ id, course_code: code, instructor: name }).run();
     }
+    const [hidden, removed] = ["HIDDEN, Ann", "REMOVED, Ann"];
+    await insert({ id: 6, instructor: hidden, hidden_at: "x" }).run();
+    await insert({ id: 7, instructor: removed, body: "", deleted_at: "x" }).run();
     const count = (html: string, text: string) => html.split(`>${text}</a>`).length - 1;
     const course = await (await get(`/ratings/course/${LISTED.code}?term=${TERM}`)).text();
     for (const name of [LISTED.name, "GONE, Jiro", "ZED, Zoe"]) expect(count(course, name)).toBe(1);
+    for (const name of [hidden, removed]) expect(course).not.toContain(name);
     const query = new URLSearchParams({ name: LISTED.name, term: TERM });
     const professor = await (await get(`/ratings/professor?${query}`)).text();
     for (const code of [LISTED.code, OLD.code]) expect(count(professor, code)).toBe(1);
