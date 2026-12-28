@@ -63,6 +63,14 @@ export async function search(
   return res.html;
 }
 
+/** The search page's HTML. An error page or another site is not read as a form. */
+export async function searchForm(session: Pick<Session, "get">): Promise<string> {
+  const page = await session.get(SEARCH);
+  if (page.status !== 200 || new URL(page.url).origin !== new URL(SEARCH).origin)
+    throw new ParseError("not-search-page");
+  return page.html;
+}
+
 /** Why a run stopped, without page text. */
 export function reason(e: unknown, other: string): string {
   if (e instanceof SignInError) return `Sign-in failed (${e.code}).`;

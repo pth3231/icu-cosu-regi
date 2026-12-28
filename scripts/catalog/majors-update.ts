@@ -8,8 +8,8 @@ import {
   readMajors,
   readPrev,
   reason,
-  SEARCH,
   search,
+  searchForm,
   wait,
 } from "./job.ts";
 import { buildMajors } from "./majors.ts";
@@ -19,7 +19,7 @@ try {
   const session = await openSession();
   const prev = readMajors();
   const catalogs = readPrev();
-  const form = (await session.get(SEARCH)).html;
+  const form = await searchForm(session);
   result = await buildMajors({
     form,
     prev,
