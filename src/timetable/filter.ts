@@ -39,3 +39,14 @@ export function searchCourses(courses: Course[], q: Query, times: Times): Course
         a.id.localeCompare(b.id),
     );
 }
+
+/** With majors picked, keeps the courses that belong to any of them. */
+// Apart from searchCourses so the page script, at its size limit, leaves it out until it is used.
+export function ofMajors(
+  courses: Course[],
+  picked: string[],
+  majorsOf: Record<string, string[]>,
+): Course[] {
+  if (!picked.length) return courses;
+  return courses.filter((c) => majorsOf[c.code]?.some((m) => picked.includes(m)));
+}
