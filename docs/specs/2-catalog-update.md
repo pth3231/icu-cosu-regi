@@ -56,11 +56,11 @@ A run that finds no difference opens nothing.
 All of these must pass, or the run fails and nothing is published.
 
 1. Format: the whole file passes the catalog validator. One bad row fails the run. A course id is 1 to 10 digits, a text has at most 500 characters and a list at most 50 entries. A row of another academic year than the page it is on also fails the run.
-2. Not empty: each term already in the catalog still has courses. A run fetches only the current and next academic year, so from April the terms of past years are not fetched: their files stay unchanged and listed, and do not count as missing. A term that has not started yet and is gone from the page makes the run `needs review` instead.
+2. Not empty: each term already in the catalog still has courses. A run fetches only the current and next academic year, so from April the terms of past years are not fetched: their files stay unchanged and listed, and do not count as missing. A term that has not started yet and is gone from the page makes the run `needs review` instead. A `needs review` run with nothing to write opens no PR, so the job fails to tell the owner.
 3. Size: the new course count of a term is at least 70 percent of the last good count. For a term that has not started yet, fewer makes the run `needs review` instead of failing it.
 4. Churn: more than 40 percent of courses changed, or more than 25 removed, makes the run `needs review`. It is published only as a PR that is never auto-merged and says so at the top.
-5. Unique ids: no duplicate course ids inside a term.
-6. Known notation only: every slot is `[*]period/day`, with periods 1 to 8 and a super period only on Monday, Wednesday, Thursday or Friday, or the course has no slot. Parentheses must be balanced; the slots inside are regular slots.
+5. Unique ids (part of the format check): no duplicate course ids inside a term.
+6. Known notation only (part of the format check): every slot is `[*]period/day`, with periods 1 to 8 and a super period only on Monday, Wednesday, Thursday or Friday, or the course has no slot. Parentheses must be balanced; the slots inside are regular slots.
 7. No personal data: a check refuses any output containing a student id, an email address, or the words `Login ID` (in any letter case) or `Name：` from the page header. A course comment may use these words: there only `Login ID` with a colon and a value, or both together, count. Its message names the course, never the match, and the report of such a run lists no courses or changes. An email address in a course comment is replaced with `(address on ICUMap)` before the check.
 8. Times kept: more than 10 courses of a term that had times and now have none makes the run `needs review`.
 
@@ -74,7 +74,7 @@ Every update PR shows counts and a list of added, removed and changed courses, w
 
 - The owner stores the login as two secrets (`ICU_USER`, `ICU_PASS`) in a GitHub Actions environment named `catalog`, typed by the owner in the GitHub settings. Nobody else, human or agent, receives or types them.
 - The workflow runs only on `schedule` and `workflow_dispatch` on the default branch. Never on `pull_request`, so forks and pull requests cannot reach the secrets. The environment is limited to that branch.
-- The workflow has two jobs. `scrape` holds the login and never the repository token. `publish` runs on a fresh machine, holds the token and never the login, and takes only files named like `2026A.json`, `index.json` and the report.
+- The workflow has two jobs. `scrape` holds the login and never the repository token. `publish` runs on a fresh machine, holds the token and never the login, and takes only files named like `2026A.json`, `index.json`, `majors.json` and the report. The major import, started by hand, has the same two jobs.
 - Neither job, nor the login check, installs packages: the scripts under `scripts/catalog/` run with plain Node. So they and what they import use `.ts` in import paths, only types that can be stripped, and no npm package.
 - The workflow token is read-only.
 - Code reads the login from environment variables, never logs a request body, cookie or form, and never enables shell tracing.
@@ -99,7 +99,7 @@ All of these are typed by the owner in the GitHub settings. Nobody else handles 
 3. Environment secret `CATALOG_BOT_TOKEN`: a fine-grained token for this repository only, with Contents and Pull requests set to read and write. Pull requests opened with it start the required checks.
 4. Run "Catalog login check" by hand. Then run "Catalog update" by hand with the dry run left on and read the report in the run summary.
 5. When the report looks right, run it once with the dry run off, review and merge the pull request.
-6. Repository variable (Settings, Secrets and variables, Actions, Variables) `CATALOG_ENABLED` set to `true` turns the weekly schedule on. It must be a repository variable, not an environment one, because GitHub checks the job's `if` before it loads the environment. Variable `CATALOG_TARGET_BRANCH` (either kind) chooses where pull requests go (default `main`; set `develop` to hold data PRs for a release).
+6. Repository variable (Settings, Secrets and variables, Actions, Variables) `CATALOG_ENABLED` set to `true` turns the weekly schedule on. It must be a repository variable, not an environment one, because GitHub checks the job's `if` before it loads the environment. Pull requests always go to `main`.
 
 The workflows must exist on `main` to be started by hand or by the schedule, so the first run needs a release.
 

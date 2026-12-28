@@ -28,7 +28,8 @@ describe("/privacy", () => {
       "The courses you record as taken: term, code, title, credits, and passed or not passed. No grades.",
     );
     expect(html).toContain("Your saved timetables.");
-    expect(html).toContain("Your course ratings.");
+    expect(html).toContain("Your course ratings: the course, the professor and your scores.");
+    expect(html).not.toContain("Later:");
     expect(html).toContain("The comments and replies you write, and when you sent them.");
   });
 
@@ -58,8 +59,8 @@ describe("/privacy", () => {
     expect(html).toContain("what you save here");
   });
 
-  it("is linked from the home page", async () => {
+  it("is linked beside the sign-in button on the home page", async () => {
     const html = await (await app.request("/", {}, env)).text();
-    expect(html).toContain('href="/privacy"');
+    expect(html).toMatch(/href="\/auth\/login"(?:(?!<\/div>).)*href="\/privacy"/s);
   });
 });

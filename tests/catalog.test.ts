@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { validateCatalog } from "../src/timetable/catalog";
+import { validateMajors } from "../src/timetable/majors";
 
 const course = (over: Record<string, unknown> = {}) => ({
   id: "30001",
@@ -132,7 +133,8 @@ describe("validateCatalog", () => {
 
 describe("the sample catalog", () => {
   const dir = "public/catalog";
-  const files = readdirSync(dir).filter((f) => f.endsWith(".json") && f !== "index.json");
+  const all = readdirSync(dir).filter((f) => f.endsWith(".json") && f !== "index.json");
+  const files = all.filter((f) => f !== "majors.json");
 
   it("exists", () => {
     expect(files).toContain("2026A.json");
@@ -154,8 +156,21 @@ describe("the sample catalog", () => {
     }
   });
 
+  it("has a valid majors file whose date is in the index, or neither", () => {
+    const index = JSON.parse(readFileSync(`${dir}/index.json`, "utf8"));
+    if (!all.includes("majors.json")) {
+      expect(index).not.toHaveProperty("majors");
+      return;
+    }
+    const r = validateMajors(JSON.parse(readFileSync(`${dir}/majors.json`, "utf8")));
+    if (!r.ok) throw new Error(r.errors.join("\n"));
+    expect(index.majors).toBe(r.data.updated);
+  });
+
   it("covers every day, every period, super periods and the odd cases", () => {
-    const r = validateCatalog(JSON.parse(readFileSync(`${dir}/2026A.json`, "utf8")));
+    const r = validateCatalog(
+      JSON.parse(readFileSync("tests/fixtures/catalog/2026A.json", "utf8")),
+    );
     if (!r.ok) throw new Error("invalid");
     const cs = r.catalog.courses;
     const slots = cs.flatMap((c) => c.slots);

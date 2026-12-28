@@ -1,4 +1,5 @@
 import { parseSlot } from "./schedule.ts";
+import { type Letter, SEASON } from "./terms.ts";
 
 export type Lang = "J" | "E" | "O" | "";
 
@@ -26,84 +27,67 @@ export type Catalog = { term: string; season: string; updated: string; courses: 
 
 export type Validation = { ok: true; catalog: Catalog } | { ok: false; errors: string[] };
 
-const SEASONS: Record<string, string> = { S: "Spring", A: "Autumn", W: "Winter" };
-const TOP = ["term", "season", "updated", "courses"];
-const COURSE = [
-  "id",
-  "code",
-  "section",
-  "title",
-  "titleJa",
-  "lang",
-  "credits",
-  "creditsCounted",
-  "creditsText",
-  "instructors",
-  "slots",
-  "practice",
-  "room",
-  "mode",
-  "note",
-];
-const TEXT = ["code", "section", "title", "titleJa", "creditsText", "room", "mode", "note"];
-
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
 // Far above anything ICUMap lists today, so only a broken page reaches them.
 const MAX_TEXT = 500;
 const MAX_LIST = 50;
+
+export const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+const matches = (re: RegExp) => (v: unknown) => typeof v === "string" && re.test(v);
 const isText = (v: unknown): v is string => typeof v === "string" && v.length <= MAX_TEXT;
-const isStrings = (v: unknown): v is string[] =>
+export const isStrings = (v: unknown): v is string[] =>
   Array.isArray(v) && v.length <= MAX_LIST && v.every(isText);
+
+/** Per field whether its value will do. The check also gets the object the field is in. */
+type Rules<T> = Record<keyof T, (v: unknown, of: Partial<T>) => boolean>;
+
+const TOP: Rules<Catalog> = {
+  term: matches(/^\d{4}[SAW]$/), // 2026A
+  season: (v, { term }) => v === SEASON[String(term).slice(4) as Letter],
+  updated: matches(/^\d{4}-\d{2}-\d{2}$/),
+  courses: Array.isArray,
+};
+const COURSE: Rules<Course> = {
+  id: matches(/^\d{1,10}$/),
+  code: (v) => isText(v) && v !== "",
+  section: isText,
+  title: isText,
+  titleJa: isText,
+  lang: (v) => ["J", "E", "O", ""].includes(v as string),
+  credits: (v) => v === null || (typeof v === "number" && v >= 0),
+  creditsCounted: (v) => typeof v === "boolean",
+  creditsText: isText,
+  instructors: isStrings,
+  slots: (v) => isStrings(v) && v.every(parseSlot),
+  practice: (v, { slots }) =>
+    v === undefined || (isStrings(v) && v.every((s) => slots?.includes?.(s))),
+  room: isText,
+  mode: isText,
+  note: isText,
+};
+
+function problems<T>(v: unknown, rules: Rules<T>): string[] {
+  if (!isObject(v)) return ["is not an object"];
+  const checks = Object.entries(rules) as [string, Rules<T>[keyof T]][];
+  return [
+    ...Object.keys(v).flatMap((k) => (Object.hasOwn(rules, k) ? [] : `unknown key "${k}"`)),
+    ...checks.flatMap(([k, ok]) => (ok(v[k], v as Partial<T>) ? [] : `${k} is not valid`)),
+  ];
+}
 
 /**
  * Checks a catalog. Unknown keys are refused, so nothing unexpected (such as a name) can ride along.
  * Messages name the course id and the field, never the field's text.
  */
 export function validateCatalog(input: unknown): Validation {
-  const errors: string[] = [];
-  if (!isObject(input)) return { ok: false, errors: ["catalog is not an object"] };
-
-  for (const k of Object.keys(input)) if (!TOP.includes(k)) errors.push(`unknown key "${k}"`);
-  const term = input.term;
-  if (typeof term !== "string" || !/^\d{4}[SAW]$/.test(term))
-    errors.push("term must look like 2026A");
-  else if (input.season !== SEASONS[term.slice(4)]) errors.push("season does not match the term");
-  if (typeof input.updated !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(input.updated))
-    errors.push("updated must be YYYY-MM-DD");
-  if (!Array.isArray(input.courses))
-    return { ok: false, errors: [...errors, "courses must be a list"] };
-
+  const errors = problems(input, TOP);
+  const { courses } = (input ?? {}) as Partial<Catalog>;
   const seen = new Set<string>();
-  for (const [i, c] of input.courses.entries()) {
-    if (!isObject(c)) {
-      errors.push(`course #${i} is not an object`);
-      continue;
-    }
-    const id = typeof c.id === "string" && /^\d{1,10}$/.test(c.id) ? c.id : `#${i}`;
-    const bad = (what: string) => errors.push(`course ${id}: ${what}`);
-    if (id.startsWith("#")) bad("id must be 1 to 10 digits");
-    else if (seen.has(id)) bad("duplicate id");
-    else seen.add(id);
-    for (const k of Object.keys(c)) if (!COURSE.includes(k)) bad(`unknown key "${k}"`);
-    for (const k of TEXT)
-      if (!isText(c[k]) || (k === "code" && c[k] === ""))
-        bad(
-          `${k} must be text${k === "code" ? ", not empty" : ""} and at most ${MAX_TEXT} characters`,
-        );
-    if (!["J", "E", "O", ""].includes(c.lang as string)) bad("lang must be J, E, O or empty");
-    if (c.credits !== null && !(typeof c.credits === "number" && c.credits >= 0))
-      bad("credits must be a number of 0 or more, or null");
-    if (typeof c.creditsCounted !== "boolean") bad("creditsCounted must be true or false");
-    if (!isStrings(c.instructors)) bad(`instructors must be a list of at most ${MAX_LIST} texts`);
-    if (!isStrings(c.slots)) bad(`slots must be a list of at most ${MAX_LIST} texts`);
-    else for (const s of c.slots) if (!parseSlot(s)) bad(`slots has an unknown slot "${s}"`);
-    const slots = c.slots as unknown[];
-    if (c.practice !== undefined) {
-      if (!isStrings(c.practice) || !c.practice.every((s) => slots?.includes?.(s)))
-        bad("practice must list some of the slots");
-    }
+  for (const [i, c] of Array.isArray(courses) ? courses.entries() : []) {
+    const id = COURSE.id(c?.id, c) ? c.id : `#${i}`;
+    if (seen.has(id)) errors.push(`course ${id}: duplicate id`);
+    seen.add(id);
+    errors.push(...problems(c, COURSE).map((e) => `course ${id}: ${e}`));
   }
-
-  return errors.length ? { ok: false, errors } : { ok: true, catalog: input as unknown as Catalog };
+  return errors.length ? { ok: false, errors } : { ok: true, catalog: input as Catalog };
 }

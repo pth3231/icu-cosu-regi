@@ -27,7 +27,16 @@ Features do not change, except for the design work in phase 4 and where a measur
 | Catalog file | 184 KB, 21 KB gzip | Cache headers are the platform default; none are set by us |
 | `npm audit` | 0 vulnerabilities | Keep it there |
 
-Not measured yet: browser memory, page timing on a slow phone, Worker CPU time on the real platform.
+Not measured yet: browser memory, Worker CPU time on the real platform.
+
+**Page timing (measured 2026-12-28, local, #228).** Chromium at 375 x 812, 4 times slower CPU, 562 ms delay per request, 1.5 Mbit/s down and 0.7 up. Largest contentful paint of the timetable, middle of 5 visits (a guest and a signed-in student are within 0.2 s of each other):
+
+| Visit | Before | After |
+|---|---|---|
+| First | 2.8 s | 2.2 s |
+| Second | 2.4 s | 1.2 s |
+
+**Script (measured 2026-12-28).** 20.6 KB gzip. Milestones 4 and 5 added 4.5 KB, commit by commit, so the target is 22.5 KB.
 
 ## Security leads (from reading the code, to be confirmed by an attack)
 
@@ -52,22 +61,28 @@ Request floods cannot be fully blocked on a free plan: refusing a request in the
 3. If that call fails, the page uses the browser's copy of the plans and the last known period times, says so, and saves later.
 4. Rate limits stop one account or address from using up the writes that everyone shares.
 
+**Accepted:** a rating page reads one row for each rating of the course, so a very popular course uses the daily reads faster than any other page. The outcome is the one planned for above, and it takes a signed-in account. If courses get hundreds of ratings, store the totals instead.
+
 This changes one choice in the milestone 4 spec, which puts period times inside the page the Worker renders. Milestone 4 should read them through one function, so only that function changes here.
 
 ## Targets
 
-| What | Target |
-|---|---|
-| Rows written per plan save | 1 to 2, down from 25 |
-| Worker requests for a guest who plans and never signs in | at most 1 |
-| Worker requests for a signed-in student building one plan | at most 5 |
-| Script on the timetable page | at most 18 KB gzip, plus what milestones 4 and 5 add |
-| Script on every other page | 0 KB unless the page needs it |
-| Interaction to next paint, slow phone profile | under 200 ms |
-| Largest contentful paint, slow phone profile | under 2.5 s |
-| Memory after 200 term, plan and search changes | back within 10% of the start after garbage collection |
-| Lighthouse accessibility | 100 on every page |
-| Confirmed security findings still open | 0 high or medium; low ones have an issue |
+Results measured 2026-12-29 on the code of `develop` after #273, on a local copy. "Slow phone" is the profile under Baseline.
+
+| What | Target | Result |
+|---|---|---|
+| Rows written per plan save | 1 to 2, down from 25 | Met: 2 for a new plan, 1 for a changed one, 0 when nothing changed |
+| Worker requests for a guest who plans and never signs in | at most 1 | Met: 1 |
+| Worker requests for a signed-in student building one plan | at most 5 | Met: 5, for changes up to 5 minutes apart in one visit (#227). Slower changes, or leaving and coming back, cost more |
+| Script on the timetable page | at most 18 KB gzip, plus what milestones 4 and 5 add | Met: 20.75 KB of 22.5 KB |
+| Script on every other page | 0 KB unless the page needs it | Met: 0 KB |
+| Interaction to next paint, slow phone profile | under 200 ms | Met: 96 ms for the slowest of 11 kinds of tap and typing, 10 visits |
+| Largest contentful paint, slow phone profile | under 2.5 s | Met: 2.2 s on a first visit, 1.3 s on a second |
+| Memory after 200 term, plan and search changes | back within 10% of a warmed-up page after garbage collection | Met: 4 to 5% (7% with the script used for #230). See below |
+| Lighthouse accessibility | 100 on every page | Met: 100 on every page a guest, student, professor and admin can open, phone and laptop. Open dialogs and refused forms were not scored |
+| Confirmed security findings still open | 0 high or medium; low ones have an issue | Met: 0 high or medium. All attacks and one new round were run again after the fixes in #275. What is left is low and waits for the owner in #277 |
+
+**Memory.** The page counts as warmed up once every kind of change has been made once: 36 changes, for 3 terms, 2 plans and 4 searches. With only 24, first use of the rest is counted as growth and the result is 11%. The number of event listeners stays at 86.
 
 ## Phase 1: measure and attack
 
@@ -96,6 +111,12 @@ Each fix starts with a failing test taken from the attack script. Expected from 
 1. **Security headers.** Strict policy with no inline script, no framing, no referrer to other sites. Applied to static files too.
 2. **Sessions that can be ended.** A session version on the user row, checked where the user is already loaded, so it costs no extra read. Sign-out ends every session of that account. A `__Host-` cookie name, a separate signature per cookie purpose, and a shorter life with renewal. Everyone signs in once more after the release.
 3. **Limits.** Rate limits on sign-in and on every write, and one body size limit for the whole app.
+   Result (#225):
+   - One account can save or delete plans and records 30 times a minute. The page sends a refused plan again by itself, and a refused record form comes back as typed. The professor request and ratings keep their own limits in the database, and admin routes have none.
+   - No request body over 64 KB is read, on any route. Smaller limits of a route still apply.
+   - A page that cannot save asks less and less often, so a database outage does not use up the day's requests.
+   - A started sign-in can be finished for 10 minutes. There is no limit per address on sign-in: a whole campus can share one address, and a limit high enough for it would not protect the daily quota.
+   - Keeping the timetable open when the daily requests run out is phase 3, item 3 (#227).
 4. **Logs.** Query strings redacted.
 
 ## Phase 3: speed, memory and simpler code
@@ -111,10 +132,29 @@ In order of measured gain:
    While the views exist, a full database export cannot be imported again. Export with `--no-schema` and restore in the order given in [Backup and restore](../ideas/3-auth-and-deployment.md#backup-and-restore).
 2. **Remove what is unused:** `htmx.org`, `sortablejs`, `@types/sortablejs`, `app.js` and their build steps. `hono` is then the only runtime dependency.
 3. **Static timetable page and one personal call,** as described above.
+
+   Result (#227): `GET /api/me` is the only call of a visit. A guest makes 1 request, a signed-in student at most 5 while building an 8-course plan: the call and 4 saves, sent after a pause that grows from 5 to 320 seconds. Looking at other tabs in between does not add any. Changes over 320 seconds apart, or leaving the page and coming back, do. Details: [2-timetable.md](2-timetable.md).
 4. **Fewer saves.** Send a plan when the student pauses or leaves the page, not one second after each change. The browser copy already protects the draft.
+
+   Result (#227, #228): the pause grows from 5 to 320 seconds, see 3. No change is lost when a request fails, the page is left or restored, another tab saves, or storage is blocked: [2-timetable.md](2-timetable.md), "State and saving".
 5. **Caching.** Hashed names and long caching for scripts and styles. Catalog files are shown from cache while a newer copy is fetched.
+
+   Result (#228): scripts and styles are kept for a year, course lists for a day. The first course list is fetched while the Worker still answers.
 6. **Split `src/client/timetable.ts`** (1,270 lines) into list, grid, plans, terms and drag modules. Behavior stays the same and the current tests must pass unchanged.
 7. **Drawing and memory.** Measure first. Reuse cards instead of rebuilding the list on each key press, and look for listeners and catalogs that are never released.
+
+   Result (#230): the script is the modules listed in [2-timetable.md](2-timetable.md), "As built". A course that stays in the results keeps its card. Only the course lists of the last two terms shown are held, and answered conflicts leave no listeners behind. An older term is read again from the browser's copy, which the browser then checks with one static file request. The script is 20,746 bytes compressed, 4 under its limit.
+
+   JavaScript heap in Chromium (laptop size, local server, after garbage collection), 3 terms with 2 plans each, changes being equal parts term, plan and search:
+
+   | | Before | After |
+   |---|---|---|
+   | Page just opened | 1.90 MB | 1.92 MB |
+   | Start: each kind of change made a few times | 3.08 MB | 2.92 MB |
+   | After 200 changes | 3.25 MB (+6%) | 3.13 MB (+7%) |
+   | After 1,600 changes | 3.45 MB (+12%) | 3.32 MB (+14%) |
+
+   Event listeners stay at 86 and no detached elements are left, before and after. The heap levels off after about 800 changes: what still grows is compiled code and the browser's own records. The 10% target is measured against the warmed-up page. After 200 changes the heap is 7% above the warmed-up page and about 62% above the page just opened, because code is compiled as features are first used. The old script already met the target (6%), so meeting it does not come from this change.
 
 ## Phase 4: UI and UX
 
@@ -126,6 +166,8 @@ The owner asked for three changes. They come after the critique, in this order, 
 2. **Home page (#180).** It shows the timetable, says when the course list was last updated, and promises only what is live. No invented numbers or quotes. One obvious way back to the plan for a returning student.
 3. **No footer (#179).** Its information moves to the profile page, which gets a link in the laptop header. Signed-out visitors cannot open the profile, so the privacy link also stays next to the sign-in button on the home page.
 
+Result of the critique (#257): course codes wrap instead of being cut off on a phone, messages and the course count reach screen readers, a laptop keyboard can skip the course list, and a refused save puts focus on what went wrong. The other findings are #258 (stalled connection), #259 (courses with no set time), #260 (records saved offline), #261 (narrow Super strip), #262 (the term in December, the owner decides) and #263 (smaller ones).
+
 ## Phase 5: prove it
 
 1. Run every attack again, plus one new round with fresh attackers on the final code.
@@ -134,6 +176,29 @@ The owner asked for three changes. They come after the critique, in this order, 
 4. Run the full browser suite once.
 
 The attack scripts and limits stay in the repository. Later milestones, ratings above all, must pass them before they are done.
+
+### Registration hour (measured 2026-12-29, local)
+
+`npm run measure:hour` plays the hour against the real app on a local server and stops if any request is refused. Two cases, both with 4,000 students:
+
+| Used in the hour | Free per day | Each student comes back 2 times | 5 times |
+|---|---|---|---|
+| Worker requests | 100,000 | 59,492 (59%) | 94,758 (95%) |
+| Database rows read | 5,000,000 | 213,458 (4%) | 389,781 (8%) |
+| Database rows written | 100,000 | 47,492 (47%) | 70,756 (71%) |
+
+**Both cases fit, but the second leaves only 5% of the requests for the rest of the day.** Worker requests run out first. Each return costs about 3 requests per student, so a sixth return by everyone goes over. After that the timetable still opens and plans stay in the browser (#227), but signing in and saving fail until the reset.
+
+The limits are from Cloudflare's documentation, read on 2026-12-29: [Workers](https://developers.cloudflare.com/workers/platform/limits/), [D1](https://developers.cloudflare.com/d1/platform/pricing/). They are shared by everything in the Cloudflare account and start again at 00:00 UTC, 09:00 in Japan. [Static files](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) are free and not counted.
+
+Assumptions, none of them checked against real students:
+
+- All 4,000 are new and arrive in the first 10 minutes. Each opens the home page, signs in, and builds one 8-course plan with 10 to 90 seconds between courses.
+- Each return is 1 to 7 minutes after the last visit and swaps one course.
+- Half of the time a student looks at another tab after a change, which saves at once for the first 3 saves of a visit. Leaving the page saves too.
+- Nobody uses records, ratings or a second device, and no request fails and is sent again.
+
+Not measured: response times, because the hour is played faster than real time, and CPU time on the real platform. The busiest second had 89 requests.
 
 ## Who does what
 

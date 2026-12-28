@@ -6,10 +6,10 @@ import app from "../../src/index";
 import type { Course } from "../../src/timetable/catalog";
 import { canAdd } from "../../src/timetable/plan";
 import { OFFICIAL, timeRows } from "../../src/timetable/schedule";
+import { timetablePage } from "../../src/views/timetable";
 import { fixtureAssets } from "./assets";
-import { createTestDb } from "./db";
-
-export type Use = { requests: number; read: number; written: number };
+import { createTestDb, noLimit } from "./db";
+import { countRows, type Use } from "./rows";
 
 const ORIGIN = "http://localhost:8787";
 const TERM = "2026A";
@@ -23,34 +23,6 @@ function pickCourses(all: Course[], n: number): Course[] {
   }
   if (plan.length < n) throw new Error(`only ${plan.length} of ${n} courses fit together`);
   return plan;
-}
-
-/** Counts what D1 reports for every statement. `raw`, `exec` and the rest are missing on purpose: using one fails loudly instead of going uncounted. */
-function countRows(db: D1Database, use: Use): D1Database {
-  const real = new WeakMap<object, D1PreparedStatement>();
-  const add = <T>(r: D1Result<T>) => {
-    use.read += r.meta.rows_read;
-    use.written += r.meta.rows_written;
-    return r;
-  };
-  const wrap = (s: D1PreparedStatement) => {
-    const counted = {
-      bind: (...values: unknown[]) => wrap(s.bind(...values)),
-      all: async () => add(await s.all()),
-      run: async () => add(await s.run()),
-      first: async (column?: string) => {
-        const row = add(await s.all<Record<string, unknown>>()).results[0];
-        return row === undefined ? null : column ? row[column] : row;
-      },
-    } as unknown as D1PreparedStatement;
-    real.set(counted, s);
-    return counted;
-  };
-  return {
-    prepare: (sql: string) => wrap(db.prepare(sql)),
-    batch: async (list: D1PreparedStatement[]) =>
-      (await db.batch(list.map((s) => real.get(s) as D1PreparedStatement))).map(add),
-  } as unknown as D1Database;
 }
 
 /** Other people's data, so a query that scans a whole table shows in the counts. */
@@ -87,6 +59,7 @@ export async function measureActions() {
       DB: countRows(db, use),
       ASSETS: fixtureAssets(FIXTURES),
       SESSION_SECRET: "test-secret-test-secret-test-secret",
+      WRITES: noLimit,
       GOOGLE_CLIENT_ID: "client-1",
       GOOGLE_CLIENT_SECRET: "client-secret-1",
       ICU_EMAIL_DOMAIN: "icu.ac.jp",
@@ -149,7 +122,7 @@ export async function measureActions() {
       globalThis.fetch = async () => Response.json({ id_token: token });
       try {
         const path = `/auth/callback?code=abc&state=${asked.get("state")}`;
-        return cookie(await send("GET", path, cookie(login, "oauth")), "__Host-session");
+        return cookie(await send("GET", path, cookie(login, "__Host-oauth")), "__Host-session");
       } finally {
         globalThis.fetch = realFetch;
       }
@@ -178,12 +151,13 @@ export async function measureActions() {
       const res = await send("PUT", `/api/plans/${TERM}/${slot}`, ann, body);
       base[slot] = ((await res.json()) as { updatedAt: string }).updatedAt;
     };
-    await action("journey: guest plans", () => send("GET", "/timetable", ""));
-    // What the page sends when the student pauses over a second after each course.
+    // The page itself is a static file. This is the one call it makes.
+    const visit = (who: string) => send("GET", "/api/me", who);
+    await action("journey: guest plans", () => visit(""));
+    // The most the page sends at a steady pace: tests/client-plans.test.ts holds it to 4 saves.
     await action("journey: signed-in student builds one 8-course plan", async () => {
-      await action("open the timetable, signed in", () => send("GET", "/timetable", ann));
-      await action("load saved plans, none yet", () => send("GET", "/api/plans", ann));
-      for (let n = 1; n <= ids.length; n++)
+      await action("open the timetable, signed in", () => visit(ann));
+      for (const n of [1, 2, 3, 8])
         await action(`save a plan after adding course ${n}`, () => save(1, ids.slice(0, n)));
     });
     await action("save an 8-course plan again, nothing changed", () => save(1, ids));
@@ -228,14 +202,15 @@ export async function measureActions() {
     );
 
     const pairing = { code: "GEX001", name: "SAMPLE, Aiko", term: TERM };
+    const own = { ...pairing, user: String(await idOf("ann@icu.ac.jp")) };
     const rate = (teaching: string) => {
-      const form = { ...pairing, teaching, attitude: "7", difficulty: "4" };
+      const form = { ...own, teaching, attitude: "7", difficulty: "4" };
       return send("POST", "/ratings/pairing", ann, new URLSearchParams(form));
     };
     await action("rate a class with 10 ratings", () => rate("9"));
     await action("change that rating", () => rate("8"));
     await action("delete that rating", () =>
-      send("POST", "/ratings/pairing/delete", ann, new URLSearchParams(pairing)),
+      send("POST", "/ratings/pairing/delete", ann, new URLSearchParams(own)),
     );
 
     const newest = async () =>
@@ -277,20 +252,19 @@ export async function measureActions() {
       }),
     );
     await action("admin: save period times", () => send("POST", "/admin/times", admin, times));
-    await action("open the timetable, edited period times", () => send("GET", "/timetable", ""));
+    await action("open the timetable, edited period times", () => visit(""));
     await action("change an 8-course plan, edited period times", () => save(1, ids.slice(1)));
     await action("admin: back to official times", () =>
       send("POST", "/admin/times/reset", admin, new URLSearchParams({ confirm: "yes" })),
     );
 
-    const pages: Record<string, string> = {};
+    const pages: Record<string, string> = { "/timetable": String(timetablePage()) };
     const open = async (path: string, who: string) => {
       pages[path] = await action(`open ${path}`, async () => (await send("GET", path, who)).text());
     };
     await action("open / as a guest", () => send("GET", "/", ""));
     const paths = [
       "/",
-      "/timetable",
       "/account",
       "/records",
       "/records/2025A",

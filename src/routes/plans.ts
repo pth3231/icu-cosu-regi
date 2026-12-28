@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
-import { requireUser } from "../auth/session";
+import { mayWrite, requireUser } from "../auth/session";
 import { readTimeRows } from "../db/period-times";
 import { deletePlan, findPlan, listPlans, purgePlansBefore, savePlan } from "../db/plans";
 import type { Env } from "../env";
@@ -24,6 +24,7 @@ plans.use(async (c, next) => {
   const page = c.req.header("x-plan-user");
   if (page !== undefined && page !== String(c.get("user").id))
     return c.json({ error: "other_account" }, 403);
+  if (c.req.method !== "GET" && !(await mayWrite(c))) return c.json({ error: "too_many" }, 429);
   await next();
 });
 
@@ -40,11 +41,14 @@ const hasControlCharacter = (text: string) =>
 const bad = (c: Context<Env>) => c.json({ error: "bad_request" }, 400);
 const stale = (c: Context<Env>) => c.json({ error: "stale" }, 409);
 
-plans.get("/", async (c) => {
+/** The signed-in account's plans, after deleting those past the retention limit. */
+export async function accountPlans(c: Context<Env>) {
   const year = Number(currentTerm(jstDate(Date.now())).slice(0, 4));
   await purgePlansBefore(c.env.DB, c.get("user").id, String(year - KEEP_YEARS + 1));
-  return c.json({ plans: await listPlans(c.env.DB, c.get("user").id) });
-});
+  return listPlans(c.env.DB, c.get("user").id);
+}
+
+plans.get("/", async (c) => c.json({ plans: await accountPlans(c) }));
 
 plans.put("/:term/:slot", async (c) => {
   const where = address(c);

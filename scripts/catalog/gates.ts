@@ -1,6 +1,5 @@
 // Decides whether a freshly scraped catalog may be published. One bad gate rejects the run.
 import { type Catalog, validateCatalog } from "../../src/timetable/catalog.ts";
-import { parseSlot } from "../../src/timetable/schedule.ts";
 import { currentTerm, termOrder } from "../../src/timetable/terms.ts";
 import { diffCatalogs } from "./diff.ts";
 
@@ -15,7 +14,7 @@ export const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
 // Patterns that would mean personal data or page markup leaked into the catalog.
 // Matches are counted, never shown, because the match itself might be personal.
 // The last entry is the pattern for the comment, where it differs from the other fields.
-const PERSONAL: [string, RegExp, RegExp?][] = [
+export const PERSONAL: [string, RegExp, RegExp?][] = [
   // A comment may talk about a login ID or a meeting name, so there only the page header's own form counts:
   // "Login ID" with a value, or both labels together.
   [
@@ -51,22 +50,6 @@ function termGates(prev: Catalog | undefined, next: Catalog, date: string): Gate
     next.courses.length > 0
       ? r("not-empty", "pass", `${next.courses.length} courses`)
       : r("not-empty", "fail", "no courses"),
-  );
-
-  const ids = new Set<string>();
-  const dup = next.courses.filter((c) => (ids.has(c.id) ? true : !ids.add(c.id))).length;
-  out.push(r("unique-ids", dup ? "fail" : "pass", dup ? `${dup} duplicate ids` : "all unique"));
-
-  const badSlots = next.courses.reduce(
-    (n, c) => n + c.slots.filter((s) => !parseSlot(s)).length,
-    0,
-  );
-  out.push(
-    r(
-      "known-notation",
-      badSlots ? "fail" : "pass",
-      badSlots ? `${badSlots} unknown slots` : "all slots known",
-    ),
   );
 
   const hits = PERSONAL.flatMap(([name, re, inNote = re]) => {

@@ -1,23 +1,22 @@
 // The update, without any network or files: pages in, verdict, report and files to write out.
 import type { Catalog } from "../../src/timetable/catalog.ts";
+import { currentTerm } from "../../src/timetable/terms.ts";
 import { ChangeListError, crossCheck, parseChangeList, renderCrossCheck } from "./changes.ts";
 import { diffCatalogs } from "./diff.ts";
-import { checkRun, foundPersonalData } from "./gates.ts";
+import { checkRun, foundPersonalData, type Verdict } from "./gates.ts";
 import { ParseError, parseCatalogs } from "./parse.ts";
 import { renderReport } from "./report.ts";
 
 export type YearPage = { year: number; html: string; optional: boolean };
 
 /** ICU's academic year starts in April, so January to March belong to the year before. `date` is YYYY-MM-DD. */
-export function academicYear(date: string): number {
-  const year = Number(date.slice(0, 4));
-  return Number(date.slice(5, 7)) >= 4 ? year : year - 1;
-}
+export const academicYear = (date: string) => Number(currentTerm(date).slice(0, 4));
 
 export const INDEX_PATH = "public/catalog/index.json";
 
-export const renderIndex = (catalogs: Catalog[]) =>
-  `${JSON.stringify({ terms: catalogs.map((c) => ({ term: c.term, season: c.season, updated: c.updated })) }, null, 1)}\n`;
+/** `majors` is the date of majors.json, when that file exists. */
+export const renderIndex = (catalogs: Catalog[], majors?: string) =>
+  `${JSON.stringify({ terms: catalogs.map((c) => ({ term: c.term, season: c.season, updated: c.updated })), majors }, null, 1)}\n`;
 
 export function buildUpdate(input: {
   prev: Catalog[];
@@ -25,8 +24,10 @@ export function buildUpdate(input: {
   date: string;
   /** The change list page, when it was fetched. Used only for the report. */
   changeListHtml?: string;
+  /** The date of majors.json, kept in the index. */
+  majors?: string;
 }) {
-  const { prev, pages, date, changeListHtml } = input;
+  const { prev, pages, date, changeListHtml, majors } = input;
   const next: Catalog[] = [];
   const skipped: number[] = [];
   for (const p of pages) {
@@ -80,7 +81,11 @@ export function buildUpdate(input: {
   if (files.length > 0) {
     const kept = prev.filter((c) => !written.some((w) => w.term === c.term));
     const all = [...kept, ...written].sort((a, b) => a.term.localeCompare(b.term));
-    files.push({ path: INDEX_PATH, content: renderIndex(all) });
+    files.push({ path: INDEX_PATH, content: renderIndex(all, majors) });
   }
   return { verdict, results, report, files, skipped };
 }
+
+/** A failed job emails the owner. A run for review with nothing to write would otherwise be silent. */
+export const failsRun = (r: { verdict: Verdict; files: unknown[] }) =>
+  r.verdict === "reject" || (r.verdict === "review" && r.files.length === 0);

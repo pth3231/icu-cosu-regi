@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Course } from "../src/timetable/catalog";
-import { searchCourses } from "../src/timetable/filter";
+import { ofMajors, searchCourses } from "../src/timetable/filter";
 import { OFFICIAL, slotRange, type Times } from "../src/timetable/schedule";
 
 const c = (id: string, over: Partial<Course> = {}): Course => ({
@@ -122,5 +122,22 @@ describe("searchCourses with a time slot", () => {
 
   it("combines with text and language", () => {
     expect(ids(searchCourses(pool, { slot: cell(3, "M"), text: "bbb" }, OFFICIAL))).toEqual(["2"]);
+  });
+});
+
+describe("ofMajors", () => {
+  // Guesses: the major ids are made up. ELA101 has no major.
+  const majorsOf = { GEX001: ["ge"], BIO210: ["bio", "env"] };
+
+  it("keeps everything when no major is picked", () => {
+    expect(ofMajors(list, [], majorsOf)).toEqual(list);
+  });
+
+  it("keeps the courses of one major and drops a course that has none", () => {
+    expect(ids(ofMajors(list, ["env"], majorsOf))).toEqual(["2", "3"]);
+  });
+
+  it("keeps a course that has any of two majors", () => {
+    expect(ids(ofMajors(list, ["ge", "bio"], majorsOf))).toEqual(["1", "2", "3"]);
   });
 });

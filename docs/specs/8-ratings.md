@@ -187,8 +187,8 @@ GET pages use `requireUserPage` (signed out: 302 to sign-in). POST routes use `r
 | GET `/ratings/course/:code?term=` | signed in | code, optional term | 200: the course's known pairings, course difficulty. 400, 404 when there are none |
 | GET `/ratings/professor?name=&term=` | signed in | name, optional term | 200: teaching, attitude, their pairings. 400, 404 (unknown, `STAFF`, `TBA`) |
 | GET `/ratings/pairing?code=&name=&term=&page=` | signed in | page 1 to 1000 | 200: scores, own rating form, 20 comments a page with replies. 400, 404 |
-| POST `/ratings/pairing` | student, admin | code, name, term optional, teaching, attitude, difficulty (the first two absent for `STAFF`/`TBA`) | 303. 400, 403, 404 unknown pairing, 429 |
-| POST `/ratings/pairing/delete` | signed in | code, name, term optional | 303, also when there was nothing to delete |
+| POST `/ratings/pairing` | student, admin | user, code, name, term optional, teaching, attitude, difficulty (the first two absent for `STAFF`/`TBA`) | 303. 400, 403, 404 unknown pairing, 429 |
+| POST `/ratings/pairing/delete` | signed in | user, code, name, term optional | 303, also when there was nothing to delete. 400, 403 |
 | POST `/ratings/comments` | student, admin | code, name, term optional, body | 303. 400, 403, 404, 429 |
 | POST `/ratings/posts/:id/reply` | signed in | body, `showName` (professor with a linked name only) | 303. 400, 404 (no such visible top comment), 429 |
 | POST `/ratings/posts/:id/delete` | author | none | 303. 404 when not the author's |
@@ -205,6 +205,7 @@ GET pages use `requireUserPage` (signed out: 302 to sign-in). POST routes use `r
 
 Notes:
 
+- `user` is the id of the account the form was made for. When someone else is signed in by then, the answer is 403 and nothing is written.
 - A pairing is known as the decision above says. One function answers it for pages, lists and writes, so a page, a list and a 404 never disagree. It reads at most the one catalog file of the term, through `loadCatalog` in `src/timetable/load.ts` (Milestone 5, work item 4).
 - A reply is one `INSERT ... SELECT` from the parent row, with `depth = 0 AND hidden_at IS NULL AND deleted_at IS NULL` in its `WHERE`. A comment takes at most 50 replies, removed ones included, so a page stays small. The 51st is a 404 too. Code and instructor come from the parent, `as_professor` and `shown_name` from `users` and `professor_names`. No row written means 404. So a comment hidden in the same moment takes no reply, and the badge cannot come from the form.
 - `hide` sets `hidden_at` and resolves the post's open flags, `dismiss` only resolves them, `unhide` clears `hidden_at`. 404 when the post does not exist or its author removed it. Removed posts are not listed for moderation. Replies under a hidden or removed comment stay visible.
@@ -304,11 +305,11 @@ Each is one PR, tests first. Release items 2 to 7 to `main` together, so nothing
 - Accept: the user, ratings, plans, records, requests and flags are gone; their posts are blank; the privacy page describes ratings, posts and deletion, and no longer says to contact the admin to delete an account.
 - Tests: others' replies remain; the database refuses deleting a user whose posts are not blank; the old cookie is refused; a new sign-in starts empty; the admin gets 403.
 
-**8. Ratings entry points** (STANDARD). Files: `src/client/timetable.ts`, `src/routes/timetable.tsx`, `src/routes/home.tsx`, `tests/timetable-page.test.ts`, `e2e/ratings.e2e.ts`. Depends on: 3.
+**8. Ratings entry points** (STANDARD). Files: `src/client/timetable.ts`, `src/views/timetable.tsx`, `src/routes/home.tsx`, `tests/timetable-page.test.ts`, `e2e/ratings.e2e.ts`. Depends on: 3.
 - Accept: the details dialog links to the course page for the open term; the home card replaces "Soon"; no request until the link is followed.
 - Tests: link target and encoding; keyboard reaches it; opening the dialog sends nothing.
 
-**9. Course change reports, #171** (SENSITIVE: migration, server authority). Files: `migrations/0014_course_reports.sql`, `src/db/course-reports.ts`, `src/routes/reports.tsx`, `src/routes/admin.tsx`, `src/routes/privacy.tsx`, `src/index.tsx`, `src/routes/timetable.tsx`, `src/client/timetable.ts`, `tests/course-reports.test.ts`. Depends on: 2 (quota).
+**9. Course change reports, #171** (SENSITIVE: migration, server authority). Files: `migrations/0014_course_reports.sql`, `src/db/course-reports.ts`, `src/routes/reports.tsx`, `src/routes/admin.tsx`, `src/routes/privacy.tsx`, `src/index.tsx`, `src/views/timetable.tsx`, `src/client/timetable.ts`, `tests/course-reports.test.ts`. Depends on: 2 (quota).
 - Accept: a student reports from the details dialog; the admin accepts or rejects; nothing under `public/catalog/` changes. After accepting, the page tells the admin to run the catalog update job.
 - Tests: unknown course is 404; a second open report is 409; the sixth of a day is 429; a professor gets 403; control characters are refused; deciding twice is 404; deleting the account deletes its reports.
 

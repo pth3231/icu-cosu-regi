@@ -4,6 +4,7 @@
 
 import { type Catalog, type Course, validateCatalog } from "../../src/timetable/catalog.ts";
 import { parseSlot } from "../../src/timetable/schedule.ts";
+import { type Letter, SEASON } from "../../src/timetable/terms.ts";
 import { EMAIL } from "./gates.ts";
 import { labels } from "./html.ts";
 
@@ -15,7 +16,14 @@ export type ParseErrorCode =
   | "unknown-slot"
   | "unbalanced-slots"
   | "unknown-credits"
-  | "invalid-catalog";
+  | "invalid-catalog"
+  | "no-major-control"
+  | "not-search-page"
+  | "filter-ignored"
+  | "majors-empty"
+  | "too-few-courses"
+  | "personal-data"
+  | "invalid-majors";
 
 export class ParseError extends Error {
   readonly code: ParseErrorCode;
@@ -132,16 +140,19 @@ function readRow(row: string): Offering {
   };
 }
 
-/** Reads every course in the grid. */
-export function parseOfferings(html: string): Offering[] {
+/** The course rows of the grid, without its header. */
+export function gridRows(html: string): string[] {
   const grid = /<table\b[^>]*\bid="[^"]*_grv_course"[^>]*>([\s\S]*?)<\/table>/.exec(html);
   if (!grid) throw new ParseError("no-grid");
   const rows = [...(grid[1] ?? "").matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)]
     .map((m) => m[1] ?? "")
     .filter((r) => !/<th\b/.test(r));
   if (rows.length === 0) throw new ParseError("no-rows");
-  return rows.map(readRow);
+  return rows;
 }
+
+/** Reads every course in the grid. */
+export const parseOfferings = (html: string): Offering[] => gridRows(html).map(readRow);
 
 /** One validated catalog per term found on the page, sorted by term id. */
 export function parseCatalogs(html: string, updated: string): Catalog[] {
@@ -151,8 +162,7 @@ export function parseCatalogs(html: string, updated: string): Catalog[] {
   const catalogs = [...terms]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([term, courses]): Catalog => {
-      const season = { S: "Spring", A: "Autumn", W: "Winter" }[term.slice(4) as "S" | "A" | "W"];
-      return { term, season, updated, courses };
+      return { term, season: SEASON[term.slice(4) as Letter], updated, courses };
     });
   const problems = catalogs.flatMap((c) => {
     const v = validateCatalog(c);

@@ -36,6 +36,7 @@ import type { Course } from "../timetable/catalog";
 import { loadCatalog } from "../timetable/load";
 import { currentTerm, jstDate } from "../timetable/terms";
 import { Layout } from "../views/layout";
+import { HOME, MessagePage } from "../views/message";
 import { SignInAgain } from "../views/sign-in-again";
 
 const MAX_BODY = 16 * 1024;
@@ -61,27 +62,25 @@ const pairingUrl = (pairing: Pairing, page = 1) =>
 /** Keeps the chosen term in a link, when there is one. */
 const inTerm = (term?: string): Record<string, string> => (term ? { term } : {});
 
-/** A short page for a request that cannot be answered. */
 const refuse = (
   c: Context<Env>,
   status: ContentfulStatusCode,
   title: string,
   text: string,
-  back = { href: "/", text: "Back to home" },
-) =>
-  c.html(
-    <Layout title={title} user={c.get("user")}>
-      <h1 class="text-2xl font-bold tracking-tight">{title}</h1>
-      <p class="mt-2 text-ink-soft">{text}</p>
-      <a href={back.href} class="btn btn-primary mt-5">
-        {back.text}
-      </a>
-    </Layout>,
-    status,
-  );
+  back = HOME,
+) => c.html(<MessagePage title={title} text={text} user={c.get("user")} link={back} />, status);
 
 const badRequest = (c: Context<Env>) =>
   refuse(c, 400, "That did not work", "Open the page again and retry.");
+
+/** An open form must not count for whoever has signed in since. */
+const otherAccount = (c: Context<Env>) =>
+  refuse(
+    c,
+    403,
+    "Nothing was changed",
+    "This form was opened by another account. Open the page again and retry.",
+  );
 
 const isCode = (v: unknown): v is string => typeof v === "string" && CODE.test(v);
 const isName = (v: unknown): v is string =>
@@ -190,7 +189,7 @@ const ScoreList = ({ criteria, scores }: ScoresProps) => {
 
 const PublicScores = (props: ScoresProps) => (
   <section class="panel">
-    <h2 class="text-lg font-semibold">Scores</h2>
+    <h2 class="text-lg font-bold">Scores</h2>
     <ScoreList {...props} />
   </section>
 );
@@ -218,18 +217,27 @@ const PairingCard = ({
 const COMBINED = `A student counts once. Your own ratings and classes with fewer than ${MIN_RATINGS} other ratings are left out.`;
 const CARDS = "mt-3 grid gap-4 md:grid-cols-2";
 
-const PairingFields = ({ pairing }: { pairing: Pairing }) => (
+const PairingFields = ({ pairing, user }: { pairing: Pairing; user: number }) => (
   <>
+    <input type="hidden" name="user" value={String(user)} />
     {Object.entries(pairing).map(([name, value]) => (
       <input type="hidden" name={name} value={value} />
     ))}
   </>
 );
 
-const RatingForm = ({ pairing, own }: { pairing: Pairing; own: PairingRatings["own"] }) => (
+const RatingForm = ({
+  pairing,
+  user,
+  own,
+}: {
+  pairing: Pairing;
+  user: number;
+  own: PairingRatings["own"];
+}) => (
   // No autocomplete: on Back the browser would put old scores into the form of today.
   <form method="post" action="/ratings/pairing" autocomplete="off" class="mt-3 grid gap-4">
-    <PairingFields pairing={pairing} />
+    <PairingFields pairing={pairing} user={user} />
     {criteriaOf(pairing.name).map((key) => (
       <label class="font-medium">
         {LABEL[key]}
@@ -377,7 +385,7 @@ ratings.get("/", requireUserPage, async (c) => {
       <a href="/timetable" class="btn btn-primary mt-4">
         Open the timetable
       </a>
-      <h2 class="mt-8 text-lg font-semibold">Your ratings</h2>
+      <h2 class="mt-8 text-lg font-bold">Your ratings</h2>
       <p class="mt-1 text-ink-soft">Other students and professors cannot see this list.</p>
       {own.length === 0 ? (
         <p class="panel mt-3">You have not rated a course yet.</p>
@@ -414,7 +422,7 @@ ratings.get("/course/:code", requireUserPage, async (c) => {
       <div class="mt-6">
         <PublicScores criteria={["difficulty"]} scores={found.combined} />
       </div>
-      <h2 class="mt-8 text-lg font-semibold">Instructors</h2>
+      <h2 class="mt-8 text-lg font-bold">Instructors</h2>
       <ul class={CARDS}>
         {found.pairings.map(({ name, scores }) => (
           <PairingCard
@@ -442,7 +450,7 @@ ratings.get("/professor", requireUserPage, async (c) => {
       <div class="mt-6">
         <PublicScores criteria={["teaching", "attitude"]} scores={found.combined} />
       </div>
-      <h2 class="mt-8 text-lg font-semibold">Courses</h2>
+      <h2 class="mt-8 text-lg font-bold">Courses</h2>
       <ul class={CARDS}>
         {found.pairings.map(({ code, scores }) => (
           <PairingCard href={pairingUrl({ code, name, ...inTerm(term) })} text={code}>
@@ -488,7 +496,7 @@ ratings.get("/pairing", requireUserPage, async (c) => {
         <div class="grid gap-6">
           <PublicScores criteria={criteriaOf(name)} scores={found.scores} />
           <section class="panel">
-            <h2 class="text-lg font-semibold">Your rating</h2>
+            <h2 class="text-lg font-bold">Your rating</h2>
             {canRate ? (
               <>
                 <p id="scale" class="mt-1 text-ink-soft">
@@ -518,7 +526,7 @@ ratings.get("/pairing", requireUserPage, async (c) => {
           </section>
         </div>
         <section id="comments" class="scroll-mt-20">
-          <h2 class="text-lg font-semibold">Comments</h2>
+          <h2 class="text-lg font-bold">Comments</h2>
           <p class="mt-1 text-ink-soft">
             Students and professors can reply. Names are not shown. The Professor badge does not
             mean the instructor of this class.
@@ -568,6 +576,7 @@ ratings.post("/pairing", requireUser, limitBody, async (c) => {
     return refuse(c, 403, "Nothing was saved", "Professors cannot rate courses.");
   }
   const fields = await formFields(c, [
+    "user",
     "code",
     "name",
     "term",
@@ -575,6 +584,7 @@ ratings.post("/pairing", requireUser, limitBody, async (c) => {
     "attitude",
     "difficulty",
   ]);
+  if (fields && fields.user !== String(user.id)) return otherAccount(c);
   const pairing = fields && parsePairing(fields);
   const scores = pairing && parseScores(pairing.name, fields);
   if (!scores) return badRequest(c);
@@ -589,7 +599,8 @@ ratings.post("/pairing", requireUser, limitBody, async (c) => {
 });
 
 ratings.post("/pairing/delete", requireUser, limitBody, async (c) => {
-  const fields = await formFields(c, ["code", "name", "term"]);
+  const fields = await formFields(c, ["user", "code", "name", "term"]);
+  if (fields && fields.user !== String(c.get("user").id)) return otherAccount(c);
   const pairing = fields && parsePairing(fields);
   if (!pairing) return badRequest(c);
   await deleteRating(c.env.DB, c.get("user").id, pairing.code, pairing.name);
