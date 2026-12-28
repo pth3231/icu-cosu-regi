@@ -35,7 +35,7 @@ home.get("/", (c) => {
             <a href="/records" class="btn btn-quiet justify-start">
               Records: the courses you have taken
             </a>
-            <h2 class="font-semibold">Also on the way</h2>
+            <h2 class="text-lg font-bold">Also on the way</h2>
             <Soon title="Graduation check" text="Credits and requirements by major." />
             <Soon title="Course ratings" text="Anonymous, one per student and course." />
             {user.role === "student" && (

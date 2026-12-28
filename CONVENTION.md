@@ -29,7 +29,7 @@ Rules for everyone who changes this repo, human or agent. Workflow, issues and P
 - **Least privilege.** Tokens and bindings get only the access they need. Secrets live in the platform's secret store, never in the repo.
 - **Make illegal states impossible.** Prefer database constraints (unique, foreign key, check) over application checks for rules like one rating per student per course-and-professor pairing.
 - **Budget the free tier.** Every feature states how many dynamic requests and D1 writes it costs. Prefer static or client-side work. See [docs/ideas/2-free-stack.md](docs/ideas/2-free-stack.md).
-- **Accessible and fast UI.** Keyboard operable, readable contrast, semantic HTML, small assets, no heavy client libraries.
+- **Accessible and fast UI.** Keyboard operable, readable contrast, semantic HTML, small assets, no heavy client libraries. Colour, type, spacing, components and icons follow [DESIGN.md](DESIGN.md).
 - **Record decisions.** A decision that is hard to reverse (schema, auth, data flow) gets a short note in `docs/decisions/`: context, decision, consequences.
 
 ## Best practices

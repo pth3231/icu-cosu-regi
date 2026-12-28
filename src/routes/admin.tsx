@@ -174,7 +174,7 @@ const TimesPage = ({
     </a>
     {errors.length > 0 && (
       <div role="alert" class="panel mt-4" tabindex={-1} autofocus>
-        <h2 class="font-semibold text-danger">Nothing was saved. Fix these times:</h2>
+        <h2 class="text-lg font-bold text-danger">Nothing was saved. Fix these times:</h2>
         <ul>
           {errors.map((e) => (
             <li>
@@ -226,7 +226,7 @@ const TimesPage = ({
       </button>
     </form>
     <form method="post" action="/admin/times/reset" class="panel mt-8 max-w-xl">
-      <h2 class="font-semibold">Reset</h2>
+      <h2 class="text-lg font-bold">Reset</h2>
       <label class="flex min-h-11 items-center gap-3">
         <input type="checkbox" name="confirm" value="yes" required class="size-5 flex-none" />I want
         the official times back
