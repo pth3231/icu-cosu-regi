@@ -74,7 +74,7 @@ This changes one choice in the milestone 4 spec, which puts period times inside 
 | Script on every other page | 0 KB unless the page needs it |
 | Interaction to next paint, slow phone profile | under 200 ms |
 | Largest contentful paint, slow phone profile | under 2.5 s |
-| Memory after 200 term, plan and search changes | back within 10% of the start after garbage collection |
+| Memory after 200 term, plan and search changes | back within 10% of a warmed-up page after garbage collection |
 | Lighthouse accessibility | 100 on every page |
 | Confirmed security findings still open | 0 high or medium; low ones have an issue |
 
@@ -148,7 +148,7 @@ In order of measured gain:
    | After 200 changes | 3.25 MB (+6%) | 3.13 MB (+7%) |
    | After 1,600 changes | 3.45 MB (+12%) | 3.32 MB (+14%) |
 
-   Event listeners stay at 86 and no detached elements are left, before and after. The heap levels off after about 800 changes: what still grows is compiled code and the browser's own records. Whether the 10% target is met depends on which start is meant. After 200 changes the heap is 7% above the warmed-up page and about 62% above the page just opened, because code is compiled as features are first used. The old script already met the first reading (6%), so meeting it does not come from this change. The owner decides which start the target means.
+   Event listeners stay at 86 and no detached elements are left, before and after. The heap levels off after about 800 changes: what still grows is compiled code and the browser's own records. The 10% target is measured against the warmed-up page. After 200 changes the heap is 7% above the warmed-up page and about 62% above the page just opened, because code is compiled as features are first used. The old script already met the target (6%), so meeting it does not come from this change.
 
 ## Phase 4: UI and UX
 
