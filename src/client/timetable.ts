@@ -128,20 +128,21 @@ const loading = new Map<string, Promise<boolean>>();
 
 /**
  * Fetches a term's course list, once at a time. False when there is none to use. The browser may answer
- * with the copy it kept (public/_headers); "no-cache" asks for the newest.
+ * with the copy it kept (public/_headers); "no-cache" asks for the newest, which a kept one never replaces.
  */
 function loadCatalog(term: string, cache?: RequestCache): Promise<boolean> {
   const init = cache && { cache, signal: AbortSignal.timeout(8000) };
+  const key = term + cache;
   const p =
-    loading.get(term) ??
+    loading.get(key) ??
     get(`/catalog/${term}.json`, init).then((file) => {
       const v = validateCatalog(file?.body);
-      if (v.ok) state.catalogs.set(term, v.catalog);
-      loading.delete(term);
+      if (v.ok && (cache || !state.catalogs.has(term))) state.catalogs.set(term, v.catalog);
+      loading.delete(key);
       // The kept copy may have a shape from before the last deploy.
       return v.ok || (!!file && !cache && loadCatalog(term, "no-cache"));
     });
-  loading.set(term, p);
+  loading.set(key, p);
   return p;
 }
 

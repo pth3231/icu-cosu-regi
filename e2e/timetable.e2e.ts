@@ -4423,6 +4423,61 @@ test.describe("timetable page: kept files (#228)", () => {
     await expect(status(page)).toContainText("Not saved: two courses overlap in time");
   });
 
+  test("a refusal while the kept list is on its way is still checked against the newest", async ({
+    page,
+  }) => {
+    const { ids, free } = await planAhead(page);
+    const [kept] = ids; // still offered, but newer than the kept list
+    await serveLists(page, {
+      kept: (json) => ({ ...json, courses: json.courses.filter((c) => c.id !== kept) }),
+      newest: (json) => ({ ...json, courses: json.courses.filter((c) => c.id !== free.id) }),
+    });
+    const gate = () => {
+      let open = () => {};
+      const opened = new Promise<void>((done) => {
+        open = done;
+      });
+      return { open, opened };
+    };
+    const refusal = gate();
+    const list = gate();
+    await page.route("**/api/plans/2026A/1", async (route) => {
+      if (!route.request().postDataJSON().courseIds.includes(free.id)) return route.continue();
+      await refusal.opened;
+      const errors = [{ id: free.id, reason: "unknown" }];
+      await route.fulfill({ status: 422, json: { error: "invalid_plan", errors } });
+    });
+    await page.route(LIST, async (route) => {
+      await list.opened;
+      await route.fallback();
+    });
+    // Another term is on screen, and a change to the plan was not sent yet.
+    await page.evaluate((courseIds) => {
+      const sent = JSON.stringify(["", courseIds]);
+      const draft = { name: "Mine", courseIds, savedAt: null, dirty: true, sent };
+      const active = { term: "2026W", slot: 1 };
+      const store = { v: 1, active, plans: { "2026A/1": draft } };
+      const user = /__Host-user=(\d+)/.exec(document.cookie)?.[1];
+      localStorage.setItem(`icu:timetable:v1:u${user}`, JSON.stringify(store));
+    }, ids);
+    const asked = page.waitForRequest("**/api/plans/2026A/1");
+    await openPlanPage(page);
+    await asked;
+    const [first] = await Promise.all([
+      page.waitForRequest(LIST),
+      page.locator('#tt-terms [data-term="2026A"]').click(),
+    ]);
+    const refused = page.waitForResponse((r) => r.status() === 422);
+    refusal.open();
+    await (await refused).finished();
+    list.open();
+    await first.response();
+    await expect
+      .poll(async () => (await saved(page))[0], { timeout: 15_000 })
+      .toMatchObject({ name: "Mine", courseIds: [kept] });
+    await expect(status(page)).toHaveText("Saved");
+  });
+
   test("a kept list that this page cannot read is replaced by the newest", async ({ page }) => {
     await serveLists(page, { kept: (json) => ({ ...json, format: "old" }) }); // a key the page refuses
     await openPlanPage(page);
