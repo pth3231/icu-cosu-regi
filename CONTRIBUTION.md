@@ -84,6 +84,7 @@ Needs Node 24 or newer. Local runs use a local D1 database kept in `.wrangler/` 
 | `npm test` | Tests, on a real local D1. Builds first, because pages name the built files |
 | `npm run build` | CSS, browser bundle and the timetable page |
 | `npm run measure` | Prints page sizes, database rows and requests per action. The limits are in `tests/limits.test.ts` |
+| `npm run measure:hour` | Plays registration hour with 4,000 made-up students on port 8830 and compares it with the free limits. Takes about 20 minutes. `STUDENTS=40` gives a quick try. Change no file meanwhile: the server would restart |
 | `npm run test:e2e` | Main flows in a real browser, on a laptop and a phone viewport. Run it last, and once |
 
 The browser tests use a private local database on port 8790, so they never touch `.dev.vars` or real data. First time: `npx playwright install chromium`. When to run them is in [CONVENTION.md](CONVENTION.md), section Testing. To run less than the full suite:

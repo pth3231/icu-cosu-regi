@@ -65,18 +65,22 @@ This changes one choice in the milestone 4 spec, which puts period times inside 
 
 ## Targets
 
-| What | Target |
-|---|---|
-| Rows written per plan save | 1 to 2, down from 25 |
-| Worker requests for a guest who plans and never signs in | at most 1 |
-| Worker requests for a signed-in student building one plan | at most 5 |
-| Script on the timetable page | at most 18 KB gzip, plus what milestones 4 and 5 add |
-| Script on every other page | 0 KB unless the page needs it |
-| Interaction to next paint, slow phone profile | under 200 ms |
-| Largest contentful paint, slow phone profile | under 2.5 s |
-| Memory after 200 term, plan and search changes | back within 10% of a warmed-up page after garbage collection |
-| Lighthouse accessibility | 100 on every page |
-| Confirmed security findings still open | 0 high or medium; low ones have an issue |
+Results measured 2026-12-29 on the code of `develop` after #273, on a local copy. "Slow phone" is the profile under Baseline.
+
+| What | Target | Result |
+|---|---|---|
+| Rows written per plan save | 1 to 2, down from 25 | Met: 2 for a new plan, 1 for a changed one, 0 when nothing changed |
+| Worker requests for a guest who plans and never signs in | at most 1 | Met: 1 |
+| Worker requests for a signed-in student building one plan | at most 5 | Met: 5, for changes up to 5 minutes apart in one visit (#227). Slower changes, or leaving and coming back, cost more |
+| Script on the timetable page | at most 18 KB gzip, plus what milestones 4 and 5 add | Met: 20.75 KB of 22.5 KB |
+| Script on every other page | 0 KB unless the page needs it | Met: 0 KB |
+| Interaction to next paint, slow phone profile | under 200 ms | Met: 96 ms for the slowest of 11 kinds of tap and typing, 10 visits |
+| Largest contentful paint, slow phone profile | under 2.5 s | Met: 2.2 s on a first visit, 1.3 s on a second |
+| Memory after 200 term, plan and search changes | back within 10% of a warmed-up page after garbage collection | Met: 4 to 5% (7% with the script used for #230). See below |
+| Lighthouse accessibility | 100 on every page | Met: 100 on every page a guest, student, professor and admin can open, phone and laptop. Open dialogs and refused forms were not scored |
+| Confirmed security findings still open | 0 high or medium; low ones have an issue | **Not met yet:** the attacks were run again, with a new round. What they found is fixed in #275 |
+
+**Memory.** The page counts as warmed up once every kind of change has been made once: 36 changes, for 3 terms, 2 plans and 4 searches. With only 24, first use of the rest is counted as growth and the result is 11%. The number of event listeners stays at 86.
 
 ## Phase 1: measure and attack
 
@@ -170,6 +174,29 @@ Result of the critique (#257): course codes wrap instead of being cut off on a p
 4. Run the full browser suite once.
 
 The attack scripts and limits stay in the repository. Later milestones, ratings above all, must pass them before they are done.
+
+### Registration hour (measured 2026-12-29, local)
+
+`npm run measure:hour` plays the hour against the real app on a local server and stops if any request is refused. Two cases, both with 4,000 students:
+
+| Used in the hour | Free per day | Each student comes back 2 times | 5 times |
+|---|---|---|---|
+| Worker requests | 100,000 | 59,492 (59%) | 94,758 (95%) |
+| Database rows read | 5,000,000 | 213,458 (4%) | 389,781 (8%) |
+| Database rows written | 100,000 | 47,492 (47%) | 70,756 (71%) |
+
+**Both cases fit, but the second leaves only 5% of the requests for the rest of the day.** Worker requests run out first. Each return costs about 3 requests per student, so a sixth return by everyone goes over. After that the timetable still opens and plans stay in the browser (#227), but signing in and saving fail until the reset.
+
+The limits are from Cloudflare's documentation, read on 2026-12-29: [Workers](https://developers.cloudflare.com/workers/platform/limits/), [D1](https://developers.cloudflare.com/d1/platform/pricing/). They are shared by everything in the Cloudflare account and start again at 00:00 UTC, 09:00 in Japan. [Static files](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) are free and not counted.
+
+Assumptions, none of them checked against real students:
+
+- All 4,000 are new and arrive in the first 10 minutes. Each opens the home page, signs in, and builds one 8-course plan with 10 to 90 seconds between courses.
+- Each return is 1 to 7 minutes after the last visit and swaps one course.
+- Half of the time a student looks at another tab after a change, which saves at once for the first 3 saves of a visit. Leaving the page saves too.
+- Nobody uses records, ratings or a second device, and no request fails and is sent again.
+
+Not measured: response times, because the hour is played faster than real time, and CPU time on the real platform. The busiest second had 89 requests.
 
 ## Who does what
 
