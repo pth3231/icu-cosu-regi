@@ -1,18 +1,28 @@
 import { Hono } from "hono";
+import catalog from "../../public/catalog/index.json";
 import { requireUserPage } from "../auth/session";
 import type { Env } from "../env";
+import { WeekPreview } from "../views/icons";
 import { Layout } from "../views/layout";
 
 export const home = new Hono<Env>();
 export const account = new Hono<Env>();
 
-const Soon = ({ title, text }: { title: string; text: string }) => (
-  <div class="panel border-dashed">
-    <p class="font-semibold">
-      {title} <span class="ml-1 rounded-full bg-sunken px-2 py-1 text-xs font-medium">Soon</span>
-    </p>
-    <p class="text-sm text-ink-soft">{text}</p>
-  </div>
+// The day the course list last changed, as the weekly update wrote it. Built in, so it costs no read.
+const updated =
+  catalog.terms
+    .map((t) => t.updated)
+    .sort()
+    .at(-1) ?? "";
+
+const Updated = () => (
+  <>
+    Course list updated{" "}
+    <time datetime={updated}>
+      {new Date(updated).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" })}
+    </time>
+    .
+  </>
 );
 
 home.get("/", (c) => {
@@ -22,22 +32,24 @@ home.get("/", (c) => {
     <Layout title="ICU Course Registration" user={user} tab="home">
       {user ? (
         <div class="grid gap-6 md:grid-cols-[1.4fr_1fr]">
-          <section class="panel self-start bg-amber/25">
+          <section class="panel self-start">
             <h1 class="text-2xl font-bold tracking-tight">Your timetable</h1>
             <p class="mt-2 max-w-prose text-ink-soft">
-              Search courses and build a weekly plan. It stays on your device while you edit.
+              Search courses and build a weekly plan. Your plans are saved to your account.
             </p>
-            <a href="/timetable" class="btn btn-primary mt-4">
-              Open the timetable
-            </a>
+            <div class="mt-5 flex flex-col md:flex-row">
+              <a href="/timetable" class="btn btn-primary">
+                Open the timetable
+              </a>
+            </div>
+            <p class="mt-3 text-sm text-ink-soft">
+              <Updated />
+            </p>
           </section>
           <section class="flex flex-col gap-3">
             <a href="/records" class="btn btn-quiet justify-start">
               Records: the courses you have taken
             </a>
-            <h2 class="text-lg font-bold">Also on the way</h2>
-            <Soon title="Graduation check" text="Credits and requirements by major." />
-            <Soon title="Course ratings" text="Anonymous, one per student and course." />
             {user.role === "student" && (
               <a href="/professor" class="btn btn-quiet justify-start">
                 Teach at ICU? Request the professor role
@@ -51,26 +63,34 @@ home.get("/", (c) => {
           </section>
         </div>
       ) : (
-        <section class="mx-auto max-w-xl py-6 md:py-16">
-          <h1 class="text-3xl font-bold leading-tight tracking-tight md:text-5xl">
-            Plan your ICU term without the scramble.
-          </h1>
-          <p class="mt-4 text-ink-soft">
-            Build your timetable, check your credits and read honest course ratings. Sign in with
-            your ICU Google account.
-          </p>
-          <div class="mt-8 flex flex-col gap-3 md:flex-row">
-            <a href="/auth/login" class="btn btn-primary">
-              Sign in with Google
-            </a>
-            <a href="/timetable" class="btn btn-quiet">
-              Try the timetable
-            </a>
+        <section class="grid items-center gap-6 md:grid-cols-[1.4fr_1fr] md:py-10">
+          <div>
+            <h1 class="text-3xl font-bold leading-tight tracking-tight md:text-5xl">
+              Plan your ICU term without the scramble.
+            </h1>
+            <p class="mt-3 max-w-prose text-ink-soft">
+              Search ICU courses, build your week and catch clashes before you register. No sign-in
+              needed to try it.
+            </p>
+            <div class="mt-5 flex flex-col gap-3 md:flex-row">
+              <a href="/timetable" class="btn btn-primary">
+                Try the timetable
+              </a>
+              <a href="/auth/login" class="btn btn-quiet">
+                Sign in with Google
+              </a>
+            </div>
+            <p class="mt-3 text-sm text-ink-soft">
+              Sign in to keep your plans on all your devices. Only ICU accounts can sign in. We
+              store your email and what you save here, never your name or photo.
+            </p>
           </div>
-          <p class="mt-3 text-sm text-ink-soft">
-            Only ICU accounts can sign in. We store your email and what you save here, never your
-            name or photo.
-          </p>
+          <figure>
+            <WeekPreview />
+            <figcaption class="mt-2 text-sm text-ink-soft">
+              An example week. <Updated />
+            </figcaption>
+          </figure>
         </section>
       )}
     </Layout>,

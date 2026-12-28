@@ -169,7 +169,7 @@ export const Layout = ({
           <title>{title}</title>
           <meta
             name="description"
-            content="Plan your ICU term: timetable, credit check and course ratings for ICU students."
+            content="Plan your ICU term: build a weekly timetable without clashes and record the courses you have taken."
           />
           <link rel="icon" href={favicon} />
           <link rel="stylesheet" href={built(".build/app.css")} />

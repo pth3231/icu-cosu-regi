@@ -81,3 +81,60 @@ export const Logo = () => (
     {raw(MARK)}
   </svg>
 );
+
+// The home page's example week, drawn like the timetable: Monday to Saturday, periods 1 to 5.
+// Each block: day (0 is Monday), row, course code prefix, hue (the values of .tt-c0 to .tt-c7).
+const WEEK = [
+  [0, 0, "ELA", "0.89 0.1 88"],
+  [2, 0, "ELA", "0.89 0.1 88"],
+  [4, 0, "ELA", "0.89 0.1 88"],
+  [1, 1, "MTH", "0.87 0.06 235"],
+  [3, 1, "MTH", "0.87 0.06 235"],
+  [0, 2, "JLP", "0.89 0.09 120"],
+  [2, 2, "JLP", "0.89 0.09 120"],
+  [1, 3, "GEN", "0.85 0.08 25"],
+  [3, 3, "GEN", "0.85 0.08 25"],
+  [4, 4, "HPE", "0.86 0.07 300"],
+] as const;
+/** Where each period's row starts; lunch is the band between the third and the fourth. */
+const ROWS = [22, 52, 82, 126, 156] as const;
+
+export const WeekPreview = () => (
+  <svg viewBox="0 0 300 186" width="100%" role="img">
+    <title>An example week in the timetable</title>
+    <rect x=".5" y=".5" width="299" height="185" rx="12" fill="#f1e7d3" stroke="#e3d4b8" />
+    <path d="M24 22H299V173a12 12 0 0 1-12 12H24z" fill="#fffcf6" />
+    <path d="M24 112H299v14H24z" fill="#f1e7d3" />
+    <path
+      d="M0 22H300M0 52H300M0 82H300M0 112H300M0 126H300M0 156H300M24 0V186M70 0V186M116 0V186M162 0V186M208 0V186M254 0V186"
+      stroke="#e3d4b8"
+    />
+    {WEEK.map(([day, row, , hue]) => (
+      <rect
+        x={27 + 46 * day}
+        y={ROWS[row] + 3}
+        width="40"
+        height="24"
+        rx="8"
+        fill={`oklch(${hue})`}
+      />
+    ))}
+    <g fill="#2b1d12" font-size="11" font-weight="700" text-anchor="middle">
+      {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((name, day) => (
+        <text x={47 + 46 * day} y="15">
+          {name}
+        </text>
+      ))}
+      {ROWS.map((y, row) => (
+        <text x="12" y={y + 19}>
+          {row + 1}
+        </text>
+      ))}
+      {WEEK.map(([day, row, code]) => (
+        <text x={47 + 46 * day} y={ROWS[row] + 19}>
+          {code}
+        </text>
+      ))}
+    </g>
+  </svg>
+);
