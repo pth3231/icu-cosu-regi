@@ -32,7 +32,7 @@ let who: Record<string, string> = {}; // says which account this page belongs to
 let saving = false;
 let pulling = false; // one read of the account at a time: a late older answer must not win
 let again = false; // a save was asked for while one was running
-let timer = 0;
+let timer = 0; // a change waits for the pause to end
 let saves = 0; // answered since the page was opened
 let retryTimer = 0;
 let retryMs = RETRY_MS;
@@ -198,11 +198,7 @@ export function init(opts: {
   }
   if (aged.dropped.length) opts.onObsolete(aged.dropped);
   // Leaving or hiding the page: send what is waiting now, not after the delay.
-  const now = () => {
-    clearTimeout(timer);
-    void flush(true);
-  };
-  window.addEventListener("pagehide", now);
+  window.addEventListener("pagehide", () => void flush(true));
   // A sign-out ends the session before "pagehide" fires, so what is waiting goes first, for 2 s at most.
   let going = false;
   document.addEventListener("submit", (e) => {
@@ -218,8 +214,11 @@ export function init(opts: {
   });
   window.addEventListener("pageshow", (e) => e.persisted && takenOver());
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) now();
-    else if (!takenOver()) void (ended ? pull() : flush()); // perhaps signed in again in another tab
+    if (!document.hidden && takenOver()) return;
+    if (ended && !document.hidden)
+      void pull(); // perhaps signed in again in another tab
+    // A student who looks elsewhere after every course must not cost a save each time.
+    else if (!timer || !canStore || saves < 3) void flush(document.hidden);
   });
 }
 
@@ -239,8 +238,9 @@ function flushIn(ms: number) {
 
 /**
  * Sends the change once the student pauses: for 5 s, then 20 s, 80 s and 320 s as more saves were sent,
- * so a plan costs few requests however slowly it is built. The browser keeps the draft meanwhile, and
- * leaving or hiding the page sends it at once. Without storage only this page has it: 1 s.
+ * so a plan costs few requests unless its changes are over 320 s apart. The browser keeps the draft
+ * meanwhile. Leaving the page sends it at once, and so does hiding it until 3 saves were sent.
+ * Without storage only this page has it: 1 s.
  */
 function schedule() {
   if (mine) flushIn(canStore ? 5000 * 4 ** Math.min(saves, 3) : 1000);
@@ -323,6 +323,8 @@ async function refusalText(res: Response): Promise<string> {
 
 /** Sends every dirty plan. Stops quietly when offline; the next try is on reconnect or the next change. */
 export async function flush(leaving = false): Promise<void> {
+  clearTimeout(timer);
+  timer = 0;
   if (!mine || !navigator.onLine) return;
   if (!loaded) return pull(); // which sends what is ahead
   if (saving) {

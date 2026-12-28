@@ -165,6 +165,71 @@ describe("how much the page asks of the server", () => {
     },
   );
 
+  const look = async (hidden: boolean) => {
+    page.hidden = hidden;
+    page.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(1000);
+  };
+
+  it.each([5, 30, 120, 300])(
+    "stays within 4 requests when the student looks elsewhere after each course, every %i seconds",
+    async (seconds) => {
+      await plans.pull([]);
+      for (const id of eight) {
+        add(id);
+        await look(true);
+        await look(false);
+        await vi.advanceTimersByTimeAsync((seconds - 2) * 1000);
+      }
+      expect(JSON.parse(stored.get("icu:timetable:v1:u1") as string)).toEqual(plans.current());
+      await vi.advanceTimersByTimeAsync(330_000);
+      expect(calls.length).toBeLessThanOrEqual(4);
+      expect(account).toEqual(eight);
+      expect(plans.status(REF).text).toBe("Saved");
+    },
+  );
+
+  describe("after the third save", () => {
+    beforeEach(async () => {
+      await plans.pull([]);
+      for (const id of ["1", "2", "3"]) {
+        add(id);
+        await look(true);
+        await look(false);
+      }
+      expect(account).toEqual(["1", "2", "3"]);
+    });
+
+    it("sends what still waits when the page is left", async () => {
+      add("4");
+      await look(true);
+      expect(account).toEqual(["1", "2", "3"]);
+      window.dispatchEvent(new Event("pagehide"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(account).toEqual(["1", "2", "3", "4"]);
+    });
+
+    it("sends at once on hiding when the browser cannot keep the draft", async () => {
+      full = true;
+      add("4");
+      page.hidden = true;
+      page.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(account).toEqual(["1", "2", "3", "4"]);
+    });
+
+    it("tries a failed save again when the page is shown", async () => {
+      const online = fetch;
+      vi.stubGlobal("fetch", () => Promise.reject(new TypeError("no network")));
+      add("4");
+      await vi.advanceTimersByTimeAsync(330_000);
+      vi.stubGlobal("fetch", online);
+      await look(true);
+      await look(false);
+      expect(account).toEqual(["1", "2", "3", "4"]);
+    });
+  });
+
   it("sends a waiting change at once when the page is hidden", async () => {
     await plans.pull([]);
     add("1");

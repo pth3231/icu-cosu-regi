@@ -118,7 +118,7 @@ In order of measured gain:
 2. **Remove what is unused:** `htmx.org`, `sortablejs`, `@types/sortablejs`, `app.js` and their build steps. `hono` is then the only runtime dependency.
 3. **Static timetable page and one personal call,** as described above.
 
-   Result (#227): `GET /api/me` is the only call of a visit. A guest makes 1 request, a signed-in student 5 while building an 8-course plan at a steady pace: the call and 4 saves, sent after a pause that grows from 5 to 320 seconds. Hiding or leaving the page sends what is waiting at once, so a student who often switches tabs makes more. Details: [2-timetable.md](2-timetable.md).
+   Result (#227): `GET /api/me` is the only call of a visit. A guest makes 1 request, a signed-in student at most 5 while building an 8-course plan: the call and 4 saves, sent after a pause that grows from 5 to 320 seconds. Looking at other tabs in between does not add any. Changes over 320 seconds apart, or leaving the page and coming back, do. Details: [2-timetable.md](2-timetable.md).
 4. **Fewer saves.** Send a plan when the student pauses or leaves the page, not one second after each change. The browser copy already protects the draft.
 5. **Caching.** Hashed names and long caching for scripts and styles. Catalog files are shown from cache while a newer copy is fetched.
 6. **Split `src/client/timetable.ts`** (1,270 lines) into list, grid, plans, terms and drag modules. Behavior stays the same and the current tests must pass unchanged.

@@ -4141,8 +4141,11 @@ test.describe("timetable page: one call to the Worker (#227)", () => {
       (document.getElementById("tt-enroll-year") as HTMLInputElement).value = "2026";
       for (const id of ["tt-edit-terms", "tt-enroll-go"]) document.getElementById(id)?.click();
     });
+    const link = page.locator("header a").first();
+    await link.focus();
     arrive();
     await expect(page.locator(`li[data-id="${a.id}"] [data-add]`)).toHaveText("Remove");
+    await expect(link).toBeFocused(); // the answer did not redraw a header that stays the same
     await expect(page.locator("#tt-count")).not.toContainText(`${(await catalog(page)).length} `);
     await showPlan(page, info);
     await expect(page.locator(`[data-block="${a.id}"]`).first()).toBeVisible();

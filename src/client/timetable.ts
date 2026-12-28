@@ -1507,8 +1507,11 @@ function takeTimes() {
   }
 }
 
+let shown = "";
 /** Puts the header and tab bar of a role in place. */
 function showNav(role = "guest") {
+  if (role === shown) return; // replacing it would take the keyboard focus away
+  shown = role;
   const own = $<HTMLTemplateElement>(`nav-${role}`).content.cloneNode(true) as DocumentFragment;
   for (const part of ["header", ".tabbar"])
     document.querySelector(part)?.replaceWith(own.querySelector(part) as Element);
