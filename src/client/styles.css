@@ -153,11 +153,6 @@
   .tab:active .tab-ico {
     transform: scale(0.92);
   }
-  /* Page footer: its own band, divided from the content by a line. */
-  .site-footer {
-    border-top: 1px solid var(--color-line);
-    background: color-mix(in srgb, var(--color-surface) 70%, transparent);
-  }
   .nav-tray {
     display: flex;
     align-items: center;

@@ -66,6 +66,12 @@ home.get("/", (c) => {
             <a href="/timetable" class="btn btn-quiet text-lg">
               Try the timetable
             </a>
+            <a
+              href="/privacy"
+              class="flex min-h-11 items-center justify-center text-sm text-ink-soft underline underline-offset-4"
+            >
+              Privacy
+            </a>
           </div>
           <p class="mt-3 text-sm text-ink-soft">
             Only ICU accounts can sign in. We store your email and what you save here, never your
@@ -77,7 +83,7 @@ home.get("/", (c) => {
   );
 });
 
-// The phone's account tab: sign out and switch live here, the laptop header has them too.
+// The profile page: the phone's account tab and the header's Account link lead here.
 account.get("/", requireUserPage, (c) => {
   const user = c.get("user");
   return c.html(
@@ -99,6 +105,12 @@ account.get("/", requireUserPage, (c) => {
             </button>
           </form>
         </div>
+        <p class="mt-2 flex items-center justify-between gap-4 text-sm text-ink-soft">
+          <span>ICU Course Registration</span>
+          <a href="/privacy" class="flex min-h-11 items-center underline underline-offset-4">
+            Privacy
+          </a>
+        </p>
       </div>
     </Layout>,
   );
