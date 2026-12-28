@@ -179,7 +179,7 @@ function wire() {
   }
 }
 
-export let shown = "";
+let shown = "";
 
 /** Puts the header, tab bar and notes of a role in place. */
 function showNav(role = "guest") {
@@ -191,7 +191,7 @@ function showNav(role = "guest") {
   for (const e of root.querySelectorAll<HTMLElement>("[data-guest]")) e.hidden = role !== "guest";
 }
 
-export async function start(): Promise<void> {
+async function start(): Promise<void> {
   const browser = plans.browserUser();
   const noted = Number(browser) || undefined;
   showNav(noted ? "student" : undefined); // most visitors are; the answer puts it right

@@ -77,7 +77,7 @@ They are written `*4/M`, `*5/W`, `*7/F` in ICUMap. All times live in one table (
 
 ## Catalog format
 
-One file per term: `public/catalog/<term>.json`, for example `2026A.json`. Static, fetched once per visit. For a day after a visit the browser shows the copy it kept and fetches a newer one for the next visit (`public/_headers`). Written only by the update job (or by hand for the sample), checked by one validator.
+One file per term: `public/catalog/<term>.json`, for example `2026A.json`. Static. For a day after a visit the browser shows the copy it kept and fetches a newer one for the next visit (`public/_headers`). Written only by the update job (or by hand for the sample), checked by one validator.
 
 Term ids are the academic year plus a letter: `S` Spring, `A` Autumn, `W` Winter (ICUMap's terms 1, 2 and 3). The academic year is the year ICUMap shows, so `2026W` is the Winter term of academic year 2026.
 

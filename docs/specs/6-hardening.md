@@ -148,7 +148,7 @@ In order of measured gain:
    | After 200 changes | 3.25 MB (+6%) | 3.13 MB (+7%) |
    | After 1,600 changes | 3.45 MB (+12%) | 3.32 MB (+14%) |
 
-   Event listeners stay at 86 and no detached elements are left, before and after. The heap levels off after about 800 changes: what still grows is compiled code and the browser's own records. Against the page just opened it is over 10% either way, because code is compiled as features are first used.
+   Event listeners stay at 86 and no detached elements are left, before and after. The heap levels off after about 800 changes: what still grows is compiled code and the browser's own records. Whether the 10% target is met depends on which start is meant. After 200 changes the heap is 7% above the warmed-up page and about 62% above the page just opened, because code is compiled as features are first used. The old script already met the first reading (6%), so meeting it does not come from this change. The owner decides which start the target means.
 
 ## Phase 4: UI and UX
 
