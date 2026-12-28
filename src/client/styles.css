@@ -726,7 +726,7 @@
     color: var(--color-surface);
   }
   .tt-credits b {
-    font-size: 1rem;
+    font-size: 0.9375rem;
     font-weight: 800;
     line-height: 1;
     color: #f6d98f;
@@ -953,7 +953,7 @@
     bottom: 1.5px;
   }
   .tt-period {
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
     font-weight: 600;
     color: var(--color-ink-soft);
     text-align: center;
@@ -963,7 +963,7 @@
   .tt-period b {
     display: block;
     line-height: 1;
-    font-size: 1.05rem;
+    font-size: 0.9375rem;
     font-weight: 800;
     color: var(--color-ink);
   }
@@ -1183,7 +1183,7 @@
   .tt-blocks .tt-practice {
     outline: 1.5px dashed var(--color-ink);
     outline-offset: -5px;
-    border-radius: 0.9rem;
+    border-radius: 1rem;
   }
   .tt-block-tag {
     border-radius: 999px;
@@ -1233,7 +1233,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 0.7rem;
+    border-radius: 0.75rem;
     font-size: 0.6875rem;
     font-weight: 700;
     pointer-events: none;

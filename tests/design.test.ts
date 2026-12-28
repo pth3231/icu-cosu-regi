@@ -54,7 +54,9 @@ describe("design rules", () => {
   it("keeps to the type sizes and corner radii", () => {
     const css = read("src/client/styles.css");
     const values = (property: string) =>
-      [...css.matchAll(new RegExp(`${property}: ([^;]+);`, "g"))].flatMap((m) => m[1].split(" "));
+      [...css.matchAll(new RegExp(`${property}: ([^;]+);`, "g"))].flatMap((m) =>
+        String(m[1]).split(" "),
+      );
     const scale = [
       "1.5rem",
       "1.125rem",

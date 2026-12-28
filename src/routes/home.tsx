@@ -7,7 +7,7 @@ export const home = new Hono<Env>();
 export const account = new Hono<Env>();
 
 const Soon = ({ title, text }: { title: string; text: string }) => (
-  <div class="rounded-2xl border border-dashed border-line px-4 py-3">
+  <div class="rounded-[1.25rem] border border-dashed border-line px-4 py-3">
     <p class="font-semibold">
       {title} <span class="ml-1 rounded-full bg-sunken px-2 py-0.5 text-xs font-medium">Soon</span>
     </p>
