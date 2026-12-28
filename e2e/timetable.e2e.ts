@@ -4127,12 +4127,17 @@ test.describe("timetable page: one call to the Worker (#227)", () => {
           );
       }).observe({ type: "layout-shift", buffered: true });
     });
+    const countWidth = async () => (await page.locator("#tt-count").boundingBox())?.width;
+    let before: number | undefined;
     await page.route("**/api/me", async (route) => {
       await expect(page.locator("#tt-count")).toHaveText("Loading…");
       await page.waitForTimeout(300); // long enough to be drawn without the answer
+      before = await countWidth();
       await route.continue();
     });
     await openPlanPage(page);
+    // A wider count would drop to a line of its own in a wide font, and push the list down.
+    expect(await countWidth()).toBeCloseTo(before as number, 1);
     await page.waitForTimeout(300);
     const moved = await page.evaluate(() => document.documentElement.dataset.moved);
     expect(Number(moved ?? 0)).toBeLessThan(0.1); // the usual limit for a page that feels steady

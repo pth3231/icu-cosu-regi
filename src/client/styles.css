@@ -639,6 +639,7 @@
   }
   .tt-count {
     flex: none;
+    min-width: 10ch; /* as wide as "465 courses", so "Loading…" takes the same line */
     font-size: 0.75rem;
     color: var(--color-ink-soft);
   }
