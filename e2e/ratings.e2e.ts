@@ -3,9 +3,10 @@ import { expect, type Page, test } from "./test";
 
 const run = Math.random().toString(36).slice(2, 8);
 
-async function devLogin(page: Page, email: string) {
+async function devLogin(page: Page, email: string, role = "student") {
   await page.goto("/dev/login");
   await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Role").selectOption(role);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL("/");
 }
@@ -144,5 +145,62 @@ test("a student goes from a course to its professor and finds the rating in the 
   await expectGoodLayout(page);
   await page.getByRole("link", { name: `${code}, ${name}` }).click();
   await expect(page.getByLabel("Difficulty")).toHaveValue("10");
+  expect(messages).toEqual([]);
+});
+
+test("a student comments, a professor replies, and each deletes only their own post", async ({
+  browser,
+}, info) => {
+  const messages: string[] = [];
+  const open = async (email: string, role: string) => {
+    const page = await (await browser.newContext()).newPage();
+    page.on("console", (m) => messages.push(m.text()));
+    page.on("pageerror", (e) => messages.push(e.message));
+    await devLogin(page, `${email}-${run}-${info.project.name}@icu.ac.jp`, role);
+    return page;
+  };
+  const student = await open("writer", "student");
+  const professor = await open("teacher", "professor");
+  const { terms } = await (await student.request.get("/catalog/index.json")).json();
+  const term: string = terms[0].term;
+  const { courses } = await (await student.request.get(`/catalog/${term}.json`)).json();
+  const course = courses.find((c: Course) => c.instructors[0] && c.instructors[0] !== "STAFF");
+  const url = `/ratings/pairing?${new URLSearchParams({ code: course.code, name: course.instructors[0], term })}`;
+
+  // Markup, a line break and a word wider than a phone.
+  const text = `<b>${info.project.name}</b> ${run}\nsecond line\n${"wide".repeat(60)}`;
+  await student.goto(url);
+  await student.getByLabel("Your comment").fill(text);
+  await student.getByRole("button", { name: "Post your comment" }).click();
+  await expect(student).toHaveURL(/#p\d+$/);
+  const mine = student.locator(`[id="${new URL(student.url()).hash.slice(1)}"]`);
+  await expect(mine).toBeInViewport();
+  expect(await mine.getByText("second line").innerText()).toBe(text);
+  await expectGoodLayout(student);
+
+  await professor.goto(url);
+  await expect(professor.getByLabel("Your comment")).toHaveCount(0);
+  const seen = professor.getByRole("listitem").filter({ hasText: `${run}` });
+  await expect(seen.getByText("Delete your comment", { exact: true })).toHaveCount(0);
+  await seen.getByText("Reply to this comment").click();
+  await expectGoodLayout(professor);
+  await seen.getByLabel("Your reply").fill("Thank you, I will look at it.");
+  await seen.getByRole("button", { name: "Post your reply" }).click();
+  await expect(professor.getByText("Thank you, I will look at it.")).toBeVisible();
+
+  await student.reload();
+  await expect(mine.getByText("Professor", { exact: true })).toBeVisible();
+  await mine.getByText("Delete your comment", { exact: true }).click();
+  await expectGoodLayout(student);
+  await mine.getByRole("button", { name: "Delete your comment now" }).click();
+  await expect(mine.getByText("Removed by its author")).toBeVisible();
+  await expect(mine.getByText("Thank you, I will look at it.")).toBeVisible();
+  await expect(student.getByText("second line")).toHaveCount(0);
+
+  await professor.reload();
+  await professor.getByText("Delete your reply", { exact: true }).click();
+  await professor.getByRole("button", { name: "Delete your reply now" }).click();
+  await expect(professor.getByText("Thank you, I will look at it.")).toHaveCount(0);
+  await expect(professor.getByText("Removed by its author")).toHaveCount(0);
   expect(messages).toEqual([]);
 });

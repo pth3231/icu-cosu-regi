@@ -29,7 +29,7 @@ R = reversible, N = not easily reversible.
 | Each instructor of a co-taught course is a separate pairing | The overview's unit | N |
 | `STAFF` and `TBA` pairings take difficulty only | They are not people, and their courses must still be ratable | R |
 | The course code is the course, even when sections have different titles | Codes survive across terms, registration numbers do not | N |
-| A pairing exists for a viewer when the chosen term's catalog lists it, when it has 5 or more ratings by others or a visible comment, or when the viewer rated it | Stops made-up names. Listing an old pairing with one to four ratings would tell a small class that someone rated it | R |
+| A pairing exists for a viewer when the chosen term's catalog lists it, when it has 5 or more ratings by others or a visible comment or reply, or when the viewer rated it | Stops made-up names. Listing an old pairing with one to four ratings would tell a small class that someone rated it | R |
 | Accounts with role `student` or `admin` rate and comment. `professor` cannot. This narrows "everything a student can" in the overview | A professor must not score colleagues or themselves. The admin also studies | R |
 | Ratings made before a professor approval are kept and counted. The owner can delete them | Removing them would not stop someone who never asks for the role | R |
 | All rating pages need sign-in | The timetable spec requires it for ratings and feedback | R |
@@ -112,7 +112,10 @@ CREATE TABLE posts (
   CONSTRAINT posts_wiped CHECK ((body = '') = (deleted_at IS NOT NULL)),
   CONSTRAINT posts_orphan CHECK (author_id IS NOT NULL OR deleted_at IS NOT NULL)
 );
-CREATE INDEX posts_pairing ON posts (course_code, instructor, depth);
+CREATE INDEX posts_pairing ON posts
+  (course_code, instructor, depth, strftime('%Y-%m', created_at, '+9 hours') DESC, id);
+CREATE INDEX posts_instructor ON posts (instructor, course_code)
+  WHERE hidden_at IS NULL AND deleted_at IS NULL;
 CREATE INDEX posts_parent ON posts (parent_id);
 CREATE INDEX posts_author ON posts (author_id);
 CREATE INDEX posts_hidden ON posts (hidden_at) WHERE hidden_at IS NOT NULL;
@@ -186,9 +189,9 @@ GET pages use `requireUserPage` (signed out: 302 to sign-in). POST routes use `r
 | GET `/ratings/pairing?code=&name=&term=&page=` | signed in | page 1 to 1000 | 200: scores, own rating form, 20 comments a page with replies. 400, 404 |
 | POST `/ratings/pairing` | student, admin | user, code, name, term optional, teaching, attitude, difficulty (the first two absent for `STAFF`/`TBA`) | 303. 400, 403, 404 unknown pairing, 429 |
 | POST `/ratings/pairing/delete` | signed in | user, code, name, term optional | 303, also when there was nothing to delete. 400, 403 |
-| POST `/ratings/comments` | student, admin | code, name, term optional, body | 303. 400, 403, 404, 429 |
-| POST `/ratings/posts/:id/reply` | signed in | body, `showName` (professor with a linked name only) | 303. 400, 404 (no such visible top comment), 429 |
-| POST `/ratings/posts/:id/delete` | author | none | 303. 404 when not the author's |
+| POST `/ratings/comments` | student, admin | user, code, name, term optional, body | 303. 400, 403, 404, 429 |
+| POST `/ratings/posts/:id/reply` | signed in | user, body, `showName` (professor with a linked name only) | 303. 400, 403, 404 (no such visible top comment), 429 |
+| POST `/ratings/posts/:id/delete` | author | user | 303. 400, 403, 404 when not the author's |
 | POST `/ratings/posts/:id/flag` | signed in | reason | 303, also for a repeat. 400, 404 (not visible), 429 |
 | GET `/admin/moderation` | admin | none | 200: up to 50 open-flagged and 50 hidden posts with flag counts, reasons and author email. 403 |
 | POST `/admin/posts/:id/:action` | admin | action `hide`, `unhide` or `dismiss` | 303. 403, 404 |
@@ -202,9 +205,9 @@ GET pages use `requireUserPage` (signed out: 302 to sign-in). POST routes use `r
 
 Notes:
 
-- `user` is the id of the account the form was made for. When someone else is signed in by then, the answer is 403 and nothing is written.
+- `user` is the id of the account the form was made for. When someone else is signed in by then, the answer is 403 and nothing is written. A refused comment or reply comes back with its text and its form, also after a sign-out.
 - A pairing is known as the decision above says. One function answers it for pages, lists and writes, so a page, a list and a 404 never disagree. It reads at most the one catalog file of the term, through `loadCatalog` in `src/timetable/load.ts` (Milestone 5, work item 4).
-- A reply is one `INSERT ... SELECT` from the parent row, with `depth = 0 AND hidden_at IS NULL AND deleted_at IS NULL` in its `WHERE`. Code and instructor come from the parent, `as_professor` and `shown_name` from `users` and `professor_names`. No row written means 404. So a comment hidden in the same moment takes no reply, and the badge cannot come from the form.
+- A reply is one `INSERT ... SELECT` from the parent row, with `depth = 0 AND hidden_at IS NULL AND deleted_at IS NULL` in its `WHERE`. A comment takes at most 50 replies, removed ones included, so a page stays small. The 51st is a 404 too. Code and instructor come from the parent, `as_professor` and `shown_name` from `users` and `professor_names`. No row written means 404. So a comment hidden in the same moment takes no reply, and the badge cannot come from the form.
 - `hide` sets `hidden_at` and resolves the post's open flags, `dismiss` only resolves them, `unhide` clears `hidden_at`. 404 when the post does not exist or its author removed it. Removed posts are not listed for moderation. Replies under a hidden or removed comment stay visible.
 - Unlinking or changing a professor name also clears `shown_name` on that user's posts, in the same batch.
 - Account deletion is one batch: blank that user's posts (`body = ''`, `shown_name = NULL`, `deleted_at`), then delete the user. The constraints refuse a delete that skips the first step.
@@ -265,8 +268,8 @@ Plain forms and links, one column on a phone, existing design tokens. No new bot
 Figures are estimates and limits are unverified, as in [the free stack](../ideas/2-free-stack.md).
 
 - No request from tapping, filtering or choosing a score. Each rating page is one request. Each submit is two (POST and redirect).
-- A write is 1 session read, at most 1 catalog file parse, and about 3 to 6 rows written with indexes.
-- A pairing page reads that pairing's rows, up to 20 comments and their replies. No page scans all ratings.
+- A write is 1 session read, at most 1 catalog file parse, and about 3 to 7 rows written with indexes.
+- A pairing page reads that pairing's ratings, up to 21 comments and their replies (at most 50 each). Posting or deleting also counts the comments before it, to lead back to its page. No page scans all ratings or posts.
 - Rating pages add dynamic requests above the overview's 5 per student per day. 4000 students reading 10 pages is 40,000 of about 100,000. The timetable keeps working from static files if the limit is hit.
 - CPU: check the catalog parse against the 10 ms limit on a preview deploy.
 
