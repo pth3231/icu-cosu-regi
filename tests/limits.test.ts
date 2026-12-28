@@ -33,6 +33,10 @@ const ROWS: Record<string, [number, number]> = {
   "rate a class with 10 ratings": [17, 5],
   "change that rating": [20, 2],
   "delete that rating": [12, 1],
+  // 1 for each comment before it, to lead back to the right page. The post and its indexes are 6 written.
+  "comment on a class with 50 comments": [60, 7],
+  "reply to a comment": [62, 7],
+  "delete a comment": [58, 1],
   "open the professor page": [2, 0],
   "ask for the professor role": [4, 1],
   "admin: list 6 requests": [19, 0],
@@ -51,6 +55,9 @@ const ROWS: Record<string, [number, number]> = {
   "open /ratings/course/GEX001?term=2026A": [11, 0], // 1 for each of the 10 ratings
   "open /ratings/professor?name=SAMPLE%2C+Aiko&term=2026A": [101, 0], // 1 for each of the 100 ratings
   "open /ratings/pairing?code=GEX001&name=SAMPLE%2C+Aiko&term=2026A": [11, 0],
+  "open /ratings/course/TALK1": [6, 0],
+  "open /ratings/professor?name=TALK%2C+Taro": [106, 0], // 2 for each of the 51 courses with comments
+  "open /ratings/pairing?code=TALK1&name=TALK%2C+Taro": [64, 0], // 21 of the 50 comments and 10 replies
   "open /privacy": [0, 0],
   "open /admin/requests": [17, 0],
   "open /admin/times": [2, 0],
