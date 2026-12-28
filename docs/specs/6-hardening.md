@@ -80,7 +80,7 @@ Results measured 2026-12-29 on the code of `develop` after #273, on a local copy
 | Largest contentful paint, slow phone profile | under 2.5 s | Met: 2.2 s on a first visit, 1.3 s on a second |
 | Memory after 200 term, plan and search changes | back within 10% of a warmed-up page after garbage collection | Met: 4 to 5% (7% with the script used for #230). See below |
 | Lighthouse accessibility | 100 on every page | Met: 100 on every page a guest, student, professor and admin can open, phone and laptop. Open dialogs and refused forms were not scored |
-| Confirmed security findings still open | 0 high or medium; low ones have an issue | Met: 0 high or medium. All attacks and one new round were run on the code of `develop` after #273, and what they found is fixed in #275. What is left is low and waits for the owner in #277 |
+| Confirmed security findings still open | 0 high or medium; low ones have an issue | Met: 0 high or medium. All attacks and one new round were run again after the fixes in #275. What is left is low and waits for the owner in #277 |
 
 **Memory.** The page counts as warmed up once every kind of change has been made once: 36 changes, for 3 terms, 2 plans and 4 searches. With only 24, first use of the rest is counted as growth and the result is 11%. The number of event listeners stays at 86.
 
