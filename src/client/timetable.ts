@@ -101,10 +101,15 @@ function fail(message: string) {
   box.hidden = false;
 }
 
-/** One request per file for the whole visit. The files are static assets, so the browser cache keeps them too. */
+/**
+ * One request per file for the visit, unless a plan holds a course the kept list lacks: the list
+ * may then be older than the plan, so it is read again before anything is removed as unknown.
+ */
 async function loadCatalog(term: string): Promise<Catalog> {
   const cached = state.catalogs.get(term);
-  if (cached) return cached;
+  if (cached && termPlanned(term).every((id) => cached.courses.some((c) => c.id === id)))
+    return cached;
+  // Static assets are revalidated on every request, so this reads the list published now.
   const res = await fetch(`/catalog/${term}.json`);
   if (!res.ok) throw new Error("catalog");
   const v = validateCatalog(await res.json());
@@ -1521,12 +1526,17 @@ async function start() {
       refreshTerms();
       const gone = state.term && state.catalogTerms.length && !state.terms.includes(state.term);
       // Removed or hidden elsewhere: move on rather than keep adding to it.
-      if (gone) void pickTerm(state.terms.at(-1) as string);
-      else if (state.catalogs.has(state.term) || !state.catalogTerms.includes(state.term)) {
-        trackChanges(state.term);
-        pruneUnknown(state.term);
+      if (gone) return void pickTerm(state.terms.at(-1) as string);
+      const term = state.term;
+      const show = () => {
+        if (term !== state.term) return; // a later click won
+        trackChanges(term);
+        pruneUnknown(term);
         refreshAll();
-      }
+      };
+      if (!state.catalogTerms.includes(term)) show();
+      // A list that cannot be read again removes nothing.
+      else if (state.catalogs.has(term)) loadCatalog(term).then(show, refreshAll);
     },
     ask,
     onWaiting: () => {
