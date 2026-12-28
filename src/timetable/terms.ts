@@ -1,4 +1,4 @@
-import { type Day, parseSlot } from "./schedule.ts";
+import type { Day } from "./schedule.ts";
 
 const SEASON = { S: "Spring", A: "Autumn", W: "Winter" } as const;
 const ORDER = { S: 0, A: 1, W: 2 } as const;
@@ -55,27 +55,19 @@ export function termAge(term: string, today: string): "kept" | "obsolete" | "fut
   return year > now + KEEP_YEARS ? "future" : "kept";
 }
 
-/** A slot as ICUMap writes it, such as "3/M" or "*4/W" (a star marks a super period). */
-export function formatSlot(text: string): string {
-  return parseSlot(text) ? text.trim() : text;
-}
-
 /** All slots of a course, joined the way ICUMap prints them: "3/M,5/TU,3/W". */
 export function formatSlots(slots: string[], practice: string[] = []) {
   if (!slots.length) return "No set time";
   // A run of practice slots shares one pair of parentheses.
   return slots
     .map((s, i) => {
-      if (!practice.includes(s)) return formatSlot(s);
+      if (!practice.includes(s)) return s;
       const open = practice.includes(slots[i - 1] ?? "") ? "" : "(";
       const close = practice.includes(slots[i + 1] ?? "") ? "" : ")";
-      return `${open}${formatSlot(s)}${close}`;
+      return `${open}${s}${close}`;
     })
     .join(",");
 }
-
-/** One grid cell in ICUMap's style: period, a slash and the day letters, such as "2/F". */
-export const slotCode = (day: Day, period: number) => `${period}/${day}`;
 
 const ORDINAL = ["th", "st", "nd", "rd"];
 /** "Mon 3rd period", for a grid cell. */

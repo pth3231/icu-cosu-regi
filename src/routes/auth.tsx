@@ -110,6 +110,7 @@ auth.get("/callback", async (c) => {
     : null;
   const claims = body?.id_token ? decodeIdTokenPayload(body.id_token) : null;
   if (!claims) {
+    console.error(`token exchange failed: ${tokenRes.status}`); // the status only: the body may hold secrets
     return refuse("Sign-in failed", "Google could not complete the sign-in.", 502);
   }
 

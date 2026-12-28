@@ -228,9 +228,12 @@ describe("GET /auth/callback", () => {
   it("answers 502 when Google's token endpoint fails, without leaking details", async () => {
     const { url, oauth } = await startLogin();
     mockToken("", 500);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const res = await call(`/auth/callback?code=abc&state=${url.searchParams.get("state")}`, {
       headers: { cookie: oauth },
     });
+    expect(log.mock.calls).toEqual([["token exchange failed: 500"]]); // the status, nothing else
+    log.mockRestore();
     expect(res.status).toBe(502);
     expect(await res.text()).not.toContain("client-secret-1");
   });
