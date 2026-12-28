@@ -1,10 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { resetTimes, saveTimes } from "../src/db/period-times";
+import { savePlan } from "../src/db/plans";
 import type { Bindings } from "../src/env";
 import app from "../src/index";
-import { OFFICIAL, readTimes, type Times } from "../src/timetable/schedule";
+import { OFFICIAL, type Times, timesFrom } from "../src/timetable/schedule";
+import { jstDate } from "../src/timetable/terms";
+import { timetablePage } from "../src/views/timetable";
 import { noAssets } from "./helpers/assets";
-import { createTestDb } from "./helpers/db";
+import { createTestDb, noLimit } from "./helpers/db";
 
 const ORIGIN = "http://localhost:8787";
 let env: Bindings;
@@ -17,6 +20,7 @@ beforeAll(async () => {
     DB: t.db,
     ASSETS: noAssets,
     SESSION_SECRET: "test-secret-test-secret-test-secret",
+    WRITES: noLimit,
     ENVIRONMENT: "dev",
   } as Bindings;
 });
@@ -30,30 +34,68 @@ async function cookieFor(role: string) {
     body: new URLSearchParams({ email: `${role}@icu.ac.jp`, role }).toString(),
   });
   return (
-    (res.headers.getSetCookie().find((c) => c.startsWith("session=")) ?? "").split(";")[0] ?? ""
+    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
+    ""
   );
 }
 
-describe("GET /timetable", () => {
-  it("works without signing in and says plans stay on this device", async () => {
-    const res = await call("/timetable");
-    expect(res.status).toBe(200);
-    const html = await res.text();
+describe("the timetable page", () => {
+  const html = String(timetablePage());
+
+  it("is a static file: the Worker does not serve it", async () => {
+    expect((await call("/timetable")).status).toBe(404);
     expect(html.startsWith("<!DOCTYPE html>")).toBe(true);
     expect(html).toContain('id="timetable"');
-    expect(html).toContain('data-signed-in="false"');
-    expect(html).toContain("/timetable.js");
-    expect(html).toMatch(/Sign in to keep this plan on all your devices/);
+    expect(html).toMatch(/<script src="\/assets\/timetable-[A-Z0-9]{8}\.js" defer/);
   });
 
-  it("is the same page for a student, a professor and an admin", async () => {
-    for (const role of ["student", "professor", "admin"]) {
-      const res = await call("/timetable", { headers: { cookie: await cookieFor(role) } });
-      expect(res.status, role).toBe(200);
-      const html = await res.text();
-      expect(html, role).toContain('data-signed-in="true"');
-      expect(html, role).not.toMatch(/Sign in to keep this plan/);
-    }
+  // A region that appears together with its text is often not read out.
+  it("holds the server warning in a region that is never hidden (#263)", () => {
+    expect(html).toMatch(
+      /<div class="tt-away" role="status"><p id="tt-away" class="tt-notice" hidden/,
+    );
+  });
+
+  it("asks for the list of terms before its script has loaded", () => {
+    expect(html).toContain(
+      '<link rel="preload" href="/catalog/index.json" as="fetch" crossorigin="anonymous"',
+    );
+  });
+
+  it("says nothing about its visitor", () => {
+    expect(html).not.toMatch(/data-(user|signed-in|today|times)/);
+  });
+
+  it("marks its own link as the current page", () => {
+    expect(html).toContain('aria-current="page"');
+  });
+
+  const linksFor = (visitor: string) => {
+    const own = new RegExp(`<template id="nav-${visitor}">(.*?)</template>`, "s").exec(html)?.[1];
+    return (own?.match(/<nav [^>]*aria-label="Main".*?<\/nav>/gs) ?? []).map((nav) =>
+      [...nav.matchAll(/(?:href|action)="([^"]*)"/g)].map((m) => m[1]),
+    );
+  };
+
+  it.each([
+    ["guest", ["/timetable", "/auth/login?from=timetable"], ["/", "/timetable"]],
+    [
+      "student",
+      ["/", "/timetable", "/records", "/professor", "/account"],
+      ["/", "/timetable", "/records"],
+    ],
+    ["professor", ["/", "/timetable", "/records", "/account"], ["/", "/timetable", "/records"]],
+    [
+      "admin",
+      ["/", "/timetable", "/records", "/admin/requests", "/account"],
+      ["/", "/timetable", "/records"],
+    ],
+  ])("holds the header and tab bar of a %s", (visitor, header, tabs) => {
+    const [top, bottom] = linksFor(visitor);
+    const leave = visitor === "guest" ? [] : ["/auth/switch", "/auth/logout"];
+    expect(top).toEqual([...header, ...leave]);
+    expect(bottom?.slice(0, tabs.length)).toEqual(tabs);
+    expect(bottom?.at(-1)).toBe(visitor === "guest" ? "/auth/login?from=timetable" : "/account");
   });
 
   it("is in the main navigation for everyone, signed in or not", async () => {
@@ -64,31 +106,61 @@ describe("GET /timetable", () => {
       expect(html, role).toContain('href="/timetable"');
     }
   });
+});
 
-  it("marks its own link as the current page", async () => {
-    expect(await (await call("/timetable")).text()).toContain('aria-current="page"');
+describe("GET /api/me", () => {
+  const ask = async (cookie = "") => {
+    const res = await call("/api/me", { headers: { cookie } });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    return res.json() as Promise<{
+      user: { id: number; role: string } | null;
+      plans: { name: string }[];
+      times: Parameters<typeof timesFrom>[0];
+    }>;
+  };
+
+  it("tells a guest that nobody is signed in", async () => {
+    expect(await ask()).toEqual({
+      user: null,
+      plans: [],
+      times: [],
+      today: jstDate(Date.now()),
+    });
   });
 
-  const timesOn = (html: string) =>
-    /data-times="([^"]*)"/.exec(html)?.[1]?.replaceAll("&quot;", '"');
+  it("gives each account its own id, role and plans, and no more", async () => {
+    for (const role of ["student", "professor", "admin"]) {
+      const cookie = await cookieFor(role);
+      const { user } = await ask(cookie);
+      expect(user, role).toEqual({ id: expect.any(Number), role });
+      await savePlan(env.DB, user?.id ?? 0, "2026A", 1, `Plan of ${role}`, [], null);
+      expect((await ask(cookie)).plans.map((p) => p.name)).toEqual([`Plan of ${role}`]);
+    }
+    expect((await ask()).plans).toEqual([]);
+  });
+
+  it("answers as for a guest once the session was ended on another device", async () => {
+    const cookie = await cookieFor("student");
+    await call("/auth/logout", { method: "POST", headers: { origin: ORIGIN, cookie } });
+    expect(await ask(cookie)).toMatchObject({ user: null, plans: [] });
+  });
 
   it("carries the official times, then the ones an admin saved", async () => {
-    const page = async () => readTimes(timesOn(await (await call("/timetable")).text()));
-    expect(await page()).toEqual(OFFICIAL);
+    const times = async () => timesFrom((await ask()).times);
+    expect(await times()).toEqual(OFFICIAL);
     const late: Times = { ...OFFICIAL, normal: { ...OFFICIAL.normal, 8: [1190, 1265] } };
     await saveTimes(env.DB, late);
-    expect(await page()).toEqual(late);
+    expect(await times()).toEqual(late);
     await resetTimes(env.DB);
   });
 
-  it("still opens when the times cannot be read: they are empty and the cause is logged", async () => {
+  // The page then uses this browser's copy. Guessed times would look like the real ones.
+  it("is an error when the times cannot be read, with the cause in the log", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     await env.DB.prepare("ALTER TABLE period_times RENAME TO away").run();
     try {
-      const res = await call("/timetable");
-      expect(res.status).toBe(200);
-      expect(timesOn(await res.text())).toBe("");
-      expect(log).toHaveBeenCalledTimes(1);
+      expect((await call("/api/me")).status).toBe(500);
       expect(log.mock.calls.flat().join("\n")).toContain("no such table: period_times");
     } finally {
       await env.DB.prepare("ALTER TABLE away RENAME TO period_times").run();

@@ -1,7 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
 import type { Course } from "../src/timetable/catalog";
 import { formatCredits } from "../src/timetable/plan";
 import { currentTerm, jstDate, termLabel, termOrder } from "../src/timetable/terms";
+import { expect, type Page, test } from "./test";
 
 const run = Math.random().toString(36).slice(2, 8);
 
@@ -14,6 +14,8 @@ async function devLogin(page: Page, email: string) {
 
 /** No sideways scroll, and every control (a check box with its label) is at least 44px tall. */
 async function expectGoodLayout(page: Page) {
+  // A heading can be found before the stylesheet has arrived, and unstyled controls are small.
+  await page.waitForLoadState();
   const found = await page.evaluate(() => ({
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     small: [...document.querySelectorAll("main :is(a, button, input, select, summary)")]
@@ -88,6 +90,8 @@ test("a refused save leads to the field and keeps what was typed", async ({ page
   await first.getByLabel("Credits").fill("many");
   await first.getByLabel("Credits").press("Enter");
 
+  // A screen reader starts at what went wrong.
+  await expect(page.getByRole("alert")).toBeFocused();
   await page
     .getByRole("alert")
     .getByRole("link", { name: /Course 1, credits/ })
@@ -100,6 +104,31 @@ test("a refused save leads to the field and keeps what was typed", async ({ page
   await page.keyboard.type("12");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("status")).toHaveText("Transfer and other credits saved.");
+});
+
+test("a form sent after the session ended keeps what was typed and saves after signing in", async ({
+  page,
+  context,
+}, info) => {
+  const mail = `ended-${run}-${info.project.name}@icu.ac.jp`;
+  await devLogin(page, mail);
+  await page.goto("/records/2020A");
+  const first = page.getByRole("group", { name: "Course 1" });
+  await first.getByLabel("Code").fill("GEX001");
+  await first.getByLabel("Title").fill("Typed by hand");
+  await first.getByLabel("Credits").fill("3");
+  await context.clearCookies({ name: "__Host-session" }); // as when it was ended elsewhere
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(page.getByRole("alert")).toContainText("You were signed out");
+  await expect(page.getByRole("alert")).toBeFocused();
+  await expect(page.getByRole("alert").getByRole("link")).toHaveAttribute("target", "_blank");
+  await expect(first.getByLabel("Title")).toHaveValue("Typed by hand");
+  await expectGoodLayout(page);
+
+  await devLogin(await context.newPage(), mail);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("status")).toHaveText("2020 Autumn saved.");
 });
 
 test("going Back never mixes old fields into a term that changed", async ({ page }, info) => {

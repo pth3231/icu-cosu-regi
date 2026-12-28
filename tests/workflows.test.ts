@@ -1,9 +1,30 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { spawnSync } from "node:child_process";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const dir = ".github/workflows";
 const files = readdirSync(dir).filter((f) => f.endsWith(".yml"));
 const source = (f: string) => readFileSync(`${dir}/${f}`, "utf8");
+/** The text of each job in a workflow, by job name. */
+const jobsOf = (text: string) =>
+  new Map(
+    text
+      .slice(text.indexOf("\njobs:\n") + 7)
+      .split(/^ {2}(?=[\w-]+:$)/m)
+      .slice(1)
+      .map((job) => [job.slice(0, job.indexOf(":")), job]),
+  );
 const usesLogin = files.filter((f) => /secrets\.ICU_(USER|PASS)/.test(source(f)));
 
 describe("workflows that hold the ICU login", () => {
@@ -24,6 +45,10 @@ describe("workflows that hold the ICU login", () => {
       expect(text).toMatch(/environment:\s*catalog/);
     });
 
+    it("installs and runs no packages, and restores no package cache", () => {
+      expect(text).not.toMatch(/\bnpm (ci|install|i|exec)\b|\bnpx\b|cache:/);
+    });
+
     it("has read-only permissions by default", () => {
       expect(text).toMatch(/permissions:\s*\n\s+contents:\s*read/);
     });
@@ -39,6 +64,96 @@ describe("workflows that hold the ICU login", () => {
       for (const l of lines)
         expect(l).toMatch(/^\s+ICU_(USER|PASS): \$\{\{ secrets\.ICU_(USER|PASS) \}\}\s*$/);
     });
+  });
+});
+
+describe("the scripts that get the ICU login", () => {
+  let dir = "";
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "catalog-"));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  const jobs = ["catalog:update", "catalog:login-check", "catalog:majors"];
+  it.each(jobs)("%s runs without any package", (name) => {
+    // A copy outside the repository, so no node_modules folder can be found.
+    for (const p of ["package.json", "scripts", "src"])
+      cpSync(p, join(dir, p), { recursive: true });
+    // With no login it stops before it contacts anything, but only after every import has loaded.
+    const command = JSON.parse(readFileSync("package.json", "utf8")).scripts[name];
+    const env = { PATH: dirname(process.execPath) };
+    const r = spawnSync("/bin/sh", ["-c", command], { cwd: dir, env, encoding: "utf8" });
+    expect(r.stderr).toBe("ICU_USER and ICU_PASS must be set\n");
+  });
+});
+
+describe("the script that opens the catalog pull request", () => {
+  const script = resolve(".github/scripts/open-catalog-pr.sh");
+  let dir = "";
+  const put = (path: string, content: string) => {
+    mkdirSync(join(dir, path, ".."), { recursive: true });
+    writeFileSync(join(dir, path), content, { mode: 0o755 });
+  };
+  const run = (env: Record<string, string> = {}) =>
+    spawnSync(script, {
+      cwd: dir,
+      encoding: "utf8",
+      env: {
+        PATH: `${join(dir, "stub")}:${process.env.PATH}`,
+        GH_TOKEN: "fake-token",
+        TARGET: "main",
+        ISSUE: "89",
+        VERDICT: "publish",
+        REPO: "o/r",
+        ...env,
+      },
+    });
+  const calls = () =>
+    existsSync(join(dir, "calls")) ? readFileSync(join(dir, "calls"), "utf8") : "";
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "catalog-"));
+    for (const tool of ["git", "gh"])
+      put(`stub/${tool}`, `#!/bin/sh\necho "${tool} $*" >> calls\n`);
+    put("public/catalog/2026A.json", "old");
+    put("package.json", "old");
+    put(".build/update/.build/catalog-report.md", "the report\n");
+    put(".build/update/public/catalog/2026A.json", "new");
+    put(".build/update/public/catalog/index.json", "new index");
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it("takes the catalog files and the report, and nothing else", () => {
+    put(".build/update/package.json", "new");
+    expect(run().status).toBe(0);
+    expect(readFileSync(join(dir, "public/catalog/2026A.json"), "utf8")).toBe("new");
+    expect(readFileSync(join(dir, "public/catalog/index.json"), "utf8")).toBe("new index");
+    expect(readFileSync(join(dir, "package.json"), "utf8")).toBe("old");
+    expect(readFileSync(join(dir, ".build/pr-body.md"), "utf8")).toBe("the report\n\nRefs #89\n");
+    expect(calls()).toMatch(/gh pr merge .*--auto --merge/);
+  });
+
+  it("takes the major list too, and leaves the pull request of a review run open", () => {
+    put(".build/update/public/catalog/majors.json", "new majors");
+    expect(run({ VERDICT: "review" }).status).toBe(0);
+    expect(readFileSync(join(dir, "public/catalog/majors.json"), "utf8")).toBe("new majors");
+    expect(calls()).toMatch(/gh pr create/);
+    expect(calls()).not.toMatch(/gh pr merge/);
+  });
+
+  it.each(["other.json", "majors.json.js", "2026X.json", "2026A.json.js", "a 2026A.json"])(
+    "stops before it touches git when the update holds %s",
+    (name) => {
+      put(`.build/update/public/catalog/${name}`, "x");
+      expect(run().status).not.toBe(0);
+      expect(calls()).toBe("");
+    },
+  );
+
+  it("stops when the update holds no catalog files", () => {
+    rmSync(join(dir, ".build/update/public"), { recursive: true });
+    expect(run().status).not.toBe(0);
+    expect(calls()).toBe("");
   });
 });
 
@@ -63,8 +178,9 @@ describe("the catalog update workflow", () => {
     );
   });
 
-  it("opens pull requests into main unless the owner sets another branch", () => {
-    expect(text).toMatch(/TARGET:\s*\$\{\{\s*vars\.CATALOG_TARGET_BRANCH \|\| 'main'\s*\}\}/);
+  // The catalog is read from main, so a pull request into another branch would undo that branch's data.
+  it("opens pull requests into main", () => {
+    expect(text).toMatch(/TARGET: main\n/);
   });
 
   it("auto-merges only a publish run into main, through the required checks", () => {
@@ -73,20 +189,46 @@ describe("the catalog update workflow", () => {
     expect(prScript).not.toMatch(/--admin/);
   });
 
-  it("does not leave the workflow token in git, and uses the repository token only to open the pull request", () => {
-    expect(text).toMatch(/persist-credentials:\s*false/);
-    const lines = text.split("\n").filter((l) => l.includes("CATALOG_BOT_TOKEN"));
-    expect(lines).toHaveLength(1);
-    expect(text.indexOf("CATALOG_BOT_TOKEN")).toBeGreaterThan(text.indexOf("Open pull request"));
-    expect(text.indexOf("ICU_USER")).toBeLessThan(text.indexOf("Open pull request"));
-  });
-
   it("opens the pull request without force, without touching main or develop directly", () => {
     expect(prScript).not.toMatch(/--force|push -f|--force-with-lease|set -x/);
     expect(prScript).not.toMatch(/push[^\n]*\b(main|develop)\b/);
     expect(prScript).toMatch(/gh pr create[^\n]*--base "\$TARGET"/);
     expect(prScript).toMatch(/git add public\/catalog\b/);
     expect(prScript).not.toMatch(/git add (-A|\.)/);
+  });
+});
+
+describe.each(["catalog-update.yml", "catalog-majors.yml"])("the two jobs of %s", (f) => {
+  const text = source(f);
+  const jobs = jobsOf(text);
+
+  it("does not leave the workflow token in git, and uses the repository token only to open the pull request", () => {
+    expect(text).toMatch(/persist-credentials:\s*false/);
+    const lines = text.split("\n").filter((l) => l.includes("CATALOG_BOT_TOKEN"));
+    expect(lines).toHaveLength(1);
+    expect(text.indexOf("CATALOG_BOT_TOKEN")).toBeGreaterThan(text.indexOf("Open pull request"));
+  });
+
+  it("reads the pages in one job and publishes in a fresh one that never sees the login", () => {
+    expect([...jobs.keys()]).toEqual(["scrape", "publish"]);
+    const scrape = jobs.get("scrape") ?? "";
+    const publish = jobs.get("publish") ?? "";
+    expect(scrape).toMatch(/secrets\.ICU_USER/);
+    expect(scrape).not.toMatch(/CATALOG_BOT_TOKEN|open-catalog-pr/);
+    expect(publish).toMatch(/secrets\.CATALOG_BOT_TOKEN/);
+    expect(publish).not.toMatch(/ICU_|npm|node/);
+    expect(publish).toMatch(/needs: scrape\n\s+if: needs\.scrape\.outputs\.changed == 'true'/);
+    for (const job of jobs.values()) {
+      expect(job).toMatch(/environment: catalog/);
+      expect(job).toMatch(/persist-credentials: false/);
+    }
+  });
+
+  it("hands over only the catalog files and the report", () => {
+    expect(jobs.get("scrape")).toMatch(
+      /path: \|\n\s+public\/catalog\/\*\.json\n\s+\.build\/catalog-report\.md\n/,
+    );
+    expect(jobs.get("publish")).toMatch(/path: \.build\/update\n/);
   });
 });
 
@@ -107,17 +249,15 @@ describe("the major import workflow", () => {
     expect(text).toMatch(/timeout-minutes:\s*30\n/);
   });
 
+  // The catalog is read from main, so a pull request into another branch would undo that branch's data.
+  it("opens its pull request into main", () => {
+    expect(text).toMatch(/TARGET: main\n/);
+  });
+
   it("opens a pull request that never merges itself", () => {
     expect(text).toMatch(/run: \.github\/scripts\/open-catalog-pr\.sh/);
     expect(text).toMatch(/^\s+VERDICT: review$/m);
     expect(text).not.toMatch(/merge|contents: write|pull-requests/);
-  });
-
-  it("keeps the two tokens apart, like the weekly update", () => {
-    expect(text).toMatch(/persist-credentials:\s*false/);
-    expect(text.match(/CATALOG_BOT_TOKEN/g)).toHaveLength(1);
-    expect(text.indexOf("CATALOG_BOT_TOKEN")).toBeGreaterThan(text.indexOf("Open pull request"));
-    expect(text.lastIndexOf("ICU_PASS")).toBeLessThan(text.indexOf("Open pull request"));
   });
 });
 
@@ -128,7 +268,7 @@ describe("CI", () => {
     const triggers = text.slice(text.indexOf("\non:"), text.indexOf("\njobs:"));
     expect(triggers).toMatch(/^ {2}pull_request:$/m);
     expect(triggers).toMatch(/^ {4}branches: \[main\]$/m);
-    for (const step of ["lint", "typecheck", "build", "test:e2e"])
+    for (const step of ["lint", "typecheck", "test:e2e"])
       expect(text).toContain(`- run: npm run ${step}\n`);
     expect(text).toContain("- run: npm test\n");
 

@@ -1,18 +1,16 @@
 // The update, without any network or files: pages in, verdict, report and files to write out.
-import type { Catalog } from "../../src/timetable/catalog";
-import { ChangeListError, crossCheck, parseChangeList, renderCrossCheck } from "./changes";
-import { diffCatalogs } from "./diff";
-import { checkRun } from "./gates";
-import { ParseError, parseCatalogs } from "./parse";
-import { renderReport } from "./report";
+import type { Catalog } from "../../src/timetable/catalog.ts";
+import { currentTerm } from "../../src/timetable/terms.ts";
+import { ChangeListError, crossCheck, parseChangeList, renderCrossCheck } from "./changes.ts";
+import { diffCatalogs } from "./diff.ts";
+import { checkRun, foundPersonalData, type Verdict } from "./gates.ts";
+import { ParseError, parseCatalogs } from "./parse.ts";
+import { renderReport } from "./report.ts";
 
 export type YearPage = { year: number; html: string; optional: boolean };
 
 /** ICU's academic year starts in April, so January to March belong to the year before. `date` is YYYY-MM-DD. */
-export function academicYear(date: string): number {
-  const year = Number(date.slice(0, 4));
-  return Number(date.slice(5, 7)) >= 4 ? year : year - 1;
-}
+export const academicYear = (date: string) => Number(currentTerm(date).slice(0, 4));
 
 export const INDEX_PATH = "public/catalog/index.json";
 
@@ -34,7 +32,14 @@ export function buildUpdate(input: {
   const skipped: number[] = [];
   for (const p of pages) {
     try {
-      next.push(...parseCatalogs(p.html, date));
+      const found = parseCatalogs(p.html, date);
+      const other = found.filter((c) => c.term.slice(0, 4) !== String(p.year));
+      if (other.length)
+        throw new ParseError(
+          "invalid-catalog",
+          other.map((c) => `${c.term} is on the page of ${p.year}`),
+        );
+      next.push(...found);
     } catch (e) {
       // Only a year that is not published yet may be skipped, and only when the page has no course grid at all.
       if (p.optional && e instanceof ParseError && (e.code === "no-grid" || e.code === "no-rows"))
@@ -47,10 +52,10 @@ export function buildUpdate(input: {
     throw new ParseError("invalid-catalog", ["a term appears on two pages"]);
   next.sort((a, b) => a.term.localeCompare(b.term));
 
-  const { verdict, results } = checkRun(prev, next);
+  const { verdict, results } = checkRun(prev, next, date);
   let report = renderReport({ date, verdict, results, prev, next });
   if (skipped.length) report += `\nNot published yet, skipped: ${skipped.join(", ")}\n`;
-  if (changeListHtml !== undefined) {
+  if (changeListHtml !== undefined && !foundPersonalData(results)) {
     try {
       report += `\n${renderCrossCheck(crossCheck(parseChangeList(changeListHtml), prev, next))}`;
     } catch (e) {
@@ -80,3 +85,7 @@ export function buildUpdate(input: {
   }
   return { verdict, results, report, files, skipped };
 }
+
+/** A failed job emails the owner. A run for review with nothing to write would otherwise be silent. */
+export const failsRun = (r: { verdict: Verdict; files: unknown[] }) =>
+  r.verdict === "reject" || (r.verdict === "review" && r.files.length === 0);

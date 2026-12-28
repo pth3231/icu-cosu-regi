@@ -2,9 +2,11 @@
 // page header (which shows who is signed in). Anything it does not recognise fails the run: it never
 // skips a row and never guesses. Errors carry a code, never page text.
 
-import { type Catalog, type Course, validateCatalog } from "../../src/timetable/catalog";
-import { parseSlot } from "../../src/timetable/schedule";
-import { labels } from "./html";
+import { type Catalog, type Course, validateCatalog } from "../../src/timetable/catalog.ts";
+import { parseSlot } from "../../src/timetable/schedule.ts";
+import { type Letter, SEASON } from "../../src/timetable/terms.ts";
+import { EMAIL } from "./gates.ts";
+import { labels } from "./html.ts";
 
 export type ParseErrorCode =
   | "no-grid"
@@ -24,13 +26,14 @@ export type ParseErrorCode =
   | "invalid-majors";
 
 export class ParseError extends Error {
-  constructor(
-    readonly code: ParseErrorCode,
-    /** Field-level problems (course ids, field names and counts only). */
-    readonly details: string[] = [],
-  ) {
+  readonly code: ParseErrorCode;
+  /** Field-level problems from the validator (course ids and field names only). */
+  readonly details: string[];
+  constructor(code: ParseErrorCode, details: string[] = []) {
     super(`Could not read the course list (${code}).`);
     this.name = "ParseError";
+    this.code = code;
+    this.details = details;
   }
 }
 
@@ -131,7 +134,8 @@ function readRow(row: string): Offering {
       ...readSlots(get("schedule")),
       room: get("room"),
       mode: get("online_flg"),
-      note: get("comment"),
+      // Comments are free text. An address there must not reach the repository, nor stop the whole run.
+      note: get("comment").replace(new RegExp(EMAIL, "g"), "(address on ICUMap)"),
     },
   };
 }
@@ -158,8 +162,7 @@ export function parseCatalogs(html: string, updated: string): Catalog[] {
   const catalogs = [...terms]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([term, courses]): Catalog => {
-      const season = { S: "Spring", A: "Autumn", W: "Winter" }[term.slice(4) as "S" | "A" | "W"];
-      return { term, season, updated, courses };
+      return { term, season: SEASON[term.slice(4) as Letter], updated, courses };
     });
   const problems = catalogs.flatMap((c) => {
     const v = validateCatalog(c);

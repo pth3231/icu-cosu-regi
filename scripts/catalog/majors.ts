@@ -1,13 +1,13 @@
 // The major import, without any network or files: the search form and a search in, report and files out.
 // The search form has not been seen for majors, so anything unexpected fails the run. Errors carry a code
 // and counts, never page text.
-import type { Catalog } from "../../src/timetable/catalog";
-import { type Majors, validateMajors } from "../../src/timetable/majors";
-import { LIMITS, PERSONAL, type Verdict } from "./gates";
-import { controlNames, labels, readSelects } from "./html";
-import { gridRows, ParseError } from "./parse";
-import { code, HEADLINE } from "./report";
-import { academicYear, INDEX_PATH, renderIndex } from "./run";
+import type { Catalog } from "../../src/timetable/catalog.ts";
+import { type Majors, validateMajors } from "../../src/timetable/majors.ts";
+import { LIMITS, PERSONAL, type Verdict } from "./gates.ts";
+import { code, controlNames, labels, readSelects } from "./html.ts";
+import { gridRows, ParseError } from "./parse.ts";
+import { HEADLINE } from "./report.ts";
+import { academicYear, INDEX_PATH, renderIndex } from "./run.ts";
 
 const MAX_SHARE = 0.9;
 const looksPersonal = (s: string) => PERSONAL.some(([, re]) => re.test(s));
@@ -104,6 +104,11 @@ export async function buildMajors(input: {
   check(data);
 
   const same = JSON.stringify({ ...data, updated: prev?.updated }) === JSON.stringify(prev);
+  const was = (id: string) =>
+    Object.values(prev?.courses ?? {}).filter((ids) => ids.includes(id)).length;
+  const lost = (id: string) => count(id) === 0 && was(id) > 0;
+  const gone = prev?.majors.filter((m) => !codesOf.has(m.id)) ?? [];
+  const listed = [...majors, ...gone].sort((a, b) => Number(lost(b.id)) - Number(lost(a.id)));
   const verdict: Verdict = same ? "unchanged" : "review";
   const terms = [...catalogs].sort((a, b) => a.term.localeCompare(b.term));
   return {
@@ -113,7 +118,9 @@ export async function buildMajors(input: {
       "",
       `Academic years read: ${years.join(", ")}. ${majors.length} majors, ${coded.length} courses with a major (was ${before ?? 0}).`,
       "",
-      ...majors.map((m) => `- ${code(m.name)}: ${count(m.id)} courses`),
+      ...listed.map(
+        (m) => `- ${code(m.name)}: ${count(m.id)} courses${prev ? ` (was ${was(m.id)})` : ""}`,
+      ),
     ].join("\n")}\n`,
     files: same
       ? []

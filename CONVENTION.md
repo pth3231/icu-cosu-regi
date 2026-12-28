@@ -29,7 +29,7 @@ Rules for everyone who changes this repo, human or agent. Workflow, issues and P
 - **Least privilege.** Tokens and bindings get only the access they need. Secrets live in the platform's secret store, never in the repo.
 - **Make illegal states impossible.** Prefer database constraints (unique, foreign key, check) over application checks for rules like one rating per student per course-and-professor pairing.
 - **Budget the free tier.** Every feature states how many dynamic requests and D1 writes it costs. Prefer static or client-side work. See [docs/ideas/2-free-stack.md](docs/ideas/2-free-stack.md).
-- **Accessible and fast UI.** Keyboard operable, readable contrast, semantic HTML, small assets, no heavy client libraries.
+- **Accessible and fast UI.** Keyboard operable, readable contrast, semantic HTML, small assets, no heavy client libraries. Colour, type, spacing, components and icons follow [DESIGN.md](DESIGN.md).
 - **Record decisions.** A decision that is hard to reverse (schema, auth, data flow) gets a short note in `docs/decisions/`: context, decision, consequences.
 
 ## Best practices
@@ -62,11 +62,13 @@ The full suite (`npm run test:e2e`) takes minutes, so it runs once, at the very 
 5. Skip it locally when the change cannot affect the app in a browser, such as docs. CI still runs it.
 6. CI runs the full suite on every push to a pull request. Open the pull request when the work is finished, and push fixes together, not one by one.
 
+One run at a time on a machine: a lock in `playwright.config.ts` refuses a second one, from any checkout or agent. Wait for the first to finish; do not delete the lock or work around it.
+
 Fewer runs never means skipping the last one. Do not report app work as done until the full suite has passed on the final code.
 
 **Git**
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org): `type(scope): imperative summary`, where type is `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `perf` or `ci`. Breaking changes are marked `!`.
-- Small, reviewable PRs. Squash-merge into `develop` so history stays linear and readable.
+- Small, reviewable PRs. Merge with a merge commit, never squash or rebase. See CONTRIBUTION.md, "Merging".
 - Branch names: `type/issue-number-short-slug`, for example `feat/12-timetable-collision-check`.
 
 **Security**

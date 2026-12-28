@@ -1,11 +1,18 @@
 // The text of the pull request: verdict first, then the gate results, then what changed.
 // Everything that came from the page goes in code spans, so a title cannot ping anyone or inject markup.
-import type { Catalog, Course } from "../../src/timetable/catalog";
-import { type Diff, diffCatalogs } from "./diff";
-import type { GateResult, Verdict } from "./gates";
+import type { Catalog, Course } from "../../src/timetable/catalog.ts";
+import { type Diff, diffCatalogs } from "./diff.ts";
+import { foundPersonalData, type GateResult, type Verdict } from "./gates.ts";
+import { code } from "./html.ts";
 
 const LIST_MAX = 40;
 const VALUE_MAX = 80;
+const BODY_MAX = 60_000; // GitHub refuses a pull request body over 65,536 characters
+
+export const capReport = (text: string) =>
+  text.length <= BODY_MAX
+    ? text
+    : `${text.slice(0, text.lastIndexOf("\n", BODY_MAX) + 1)}\nThe report is cut here. The run summary has all of it.\n`;
 export const HEADLINE: Record<Verdict, string> = {
   publish: "publish",
   review: "needs review (never auto-merged)",
@@ -13,7 +20,6 @@ export const HEADLINE: Record<Verdict, string> = {
   unchanged: "no change",
 };
 
-export const code = (s: string) => `\`${s.replace(/`/g, "'").replace(/\s+/g, " ")}\``;
 const short = (v: unknown) => {
   // A field that one side of the diff does not have is undefined, which JSON.stringify cannot print.
   const s = v === undefined ? "(none)" : typeof v === "string" ? v : JSON.stringify(v);
@@ -68,6 +74,10 @@ export function renderReport(r: RunReport): string {
     "|---|---|---|---|",
   ];
   for (const g of r.results) out.push(`| ${g.gate} | ${g.term} | ${g.level} | ${code(g.detail)} |`);
+  if (foundPersonalData(r.results)) {
+    out.push("", "The changes are not listed, because they may hold personal data.");
+    return `${out.join("\n")}\n`;
+  }
   const before = new Map(r.prev.map((c) => [c.term, c]));
   for (const c of r.next) out.push(...termSection(before.get(c.term), c));
   return `${out.join("\n")}\n`;

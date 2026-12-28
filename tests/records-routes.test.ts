@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { savePlan } from "../src/db/plans";
-import { listRecords, saveTerm } from "../src/db/records";
+import { listRecords, saveTerm as saveTermOn } from "../src/db/records";
 import type { Bindings } from "../src/env";
 import app from "../src/index";
 import type { Entry } from "../src/records/rules";
 import { currentTerm, jstDate } from "../src/timetable/terms";
 import { fixtureAssets } from "./helpers/assets";
-import { createTestDb } from "./helpers/db";
+import { createTestDb, noLimit } from "./helpers/db";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -32,7 +32,8 @@ const get = (path: string, cookie = ann.cookie) => call(path, { headers: { cooki
 async function signInAs(email: string, role = "student") {
   const res = await post("/dev/login", "", { email, role });
   const cookie =
-    (res.headers.getSetCookie().find((c) => c.startsWith("session=")) ?? "").split(";")[0] ?? "";
+    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
+    "";
   const row = await db.prepare("SELECT id FROM users WHERE email = ?").bind(email).first("id");
   return { cookie, id: Number(row) };
 }
@@ -63,6 +64,10 @@ const baseOf = async (term: string, userId = ann.id) =>
 const saved = async (userId = ann.id) =>
   (await listRecords(db, userId)).map(({ term, entries }) => ({ term, entries }));
 
+/** Stores a term over whatever is there. */
+const saveTerm = async (term: string, entries: Entry[]) =>
+  saveTermOn(db, ann.id, term, entries, await baseOf(term));
+
 const plan = (term: string, slot: number, courseIds: string[], name = "", userId = ann.id) =>
   savePlan(db, userId, term, slot, name, courseIds, null);
 
@@ -76,6 +81,7 @@ beforeAll(async () => {
     DB: db,
     ASSETS: fixtureAssets("tests/fixtures/catalog"),
     SESSION_SECRET: "test-secret-test-secret-test-secret",
+    WRITES: noLimit,
     ENVIRONMENT: "dev",
   } as Bindings;
 });
@@ -100,6 +106,42 @@ describe("who may use records", () => {
     expect((await post("/records/2020S", ann.cookie, { ...head(), ...row(0) })).status).toBe(401);
   });
 
+  it("keeps what was typed when the session ended on another device, and saves it after signing in", async () => {
+    await saveTerm("2020S", [entry({ title: "Old" })]);
+    const typed = {
+      ...head({ base: await baseOf("2020S") }),
+      ...row(0, { title: "Typed <by> hand", credits: "1/3", result: "not_passed" }),
+    };
+    const phone = await signInAs("ann@icu.ac.jp");
+    await post("/auth/logout", phone.cookie, {});
+
+    const res = await post("/records/2020S", ann.cookie, typed);
+    expect(res.status).toBe(401);
+    const html = await res.text();
+    expect(html).toContain('value="Typed &lt;by&gt; hand"');
+    expect(html).toContain('value="1/3"');
+    expect(html).toContain('<option value="not_passed" selected="">');
+    expect(html).toContain(`name="user" value="${ann.id}"`);
+    expect(html).toContain(`name="base" value="${typed.base}"`);
+    expect(html).toMatch(/<a href="\/auth\/login" target="_blank"/);
+    expect(html).not.toContain('action="/auth/logout"'); // the page is a signed-out one
+    expect((await saved())[0]?.entries[0]?.title).toBe("Old");
+
+    // The same with no session cookie left at all.
+    expect(await (await post("/records/2020S", "", typed)).text()).toContain("Typed &lt;by&gt;");
+
+    const again = await signInAs("ann@icu.ac.jp");
+    expect((await post("/records/2020S", again.cookie, typed)).status).toBe(303);
+    expect((await saved())[0]?.entries[0]?.title).toBe("Typed <by> hand");
+  });
+
+  it("answers a signed-out post that is not our form, or is too large, without a form", async () => {
+    expect((await post("/records/2020S", "", { junk: "x" })).status).toBe(401);
+    expect((await post("/records/nope", "", { ...head(), ...row(0) })).status).toBe(404);
+    const big = { ...head(), ...row(0, { title: "x".repeat(70_000) }) };
+    expect((await post("/records/2020S", "", big)).status).toBe(413);
+  });
+
   it("refuses a post from another site", async () => {
     const res = await post(
       "/records/2020S",
@@ -115,12 +157,16 @@ describe("who may use records", () => {
     const bob = await signInAs("bob@icu.ac.jp");
     const res = await post("/records/2020S", bob.cookie, { ...head(), ...row(0) });
     expect(res.status).toBe(403);
+    // The rows stay on the page, still marked as Ann's, for when she signs in to her account again.
+    const html = await res.text();
+    expect(html).toContain('value="Sample course"');
+    expect(html).toContain(`name="user" value="${ann.id}"`);
     expect(await saved(ann.id)).toEqual([]);
     expect(await saved(bob.id)).toEqual([]);
   });
 
   it("shows and changes only the account's own records, whatever its role", async () => {
-    await saveTerm(db, ann.id, "2020S", [entry({ title: "Private to Ann" })]);
+    await saveTerm("2020S", [entry({ title: "Private to Ann" })]);
     const bob = await signInAs("bob@icu.ac.jp", "admin");
     for (const path of ["/records", "/records/2020S"]) {
       expect(await (await get(path, bob.cookie)).text()).not.toContain("Private to Ann");
@@ -163,9 +209,9 @@ describe("GET /records", () => {
   it("shows the total, what is not counted, repeated codes and the terms, newest first", async () => {
     const thesis = entry({ code: "THS401", title: "Thesis" });
     const part = entry({ code: "ELA030", title: "English", credits: 9, creditsCounted: false });
-    await saveTerm(db, ann.id, "other", [entry({ code: "TRANSFER-1", credits: 1 / 3 })]);
-    await saveTerm(db, ann.id, "2020S", [thesis, part]);
-    await saveTerm(db, ann.id, "2020A", [
+    await saveTerm("other", [entry({ code: "TRANSFER-1", credits: 1 / 3 })]);
+    await saveTerm("2020S", [thesis, part]);
+    await saveTerm("2020A", [
       thesis,
       entry({ code: "MAT101", title: "Failed one", result: "not_passed" }),
     ]);
@@ -184,7 +230,7 @@ describe("GET /records", () => {
   });
 
   it("confirms a save or a delete, and ignores a term that is not one", async () => {
-    await saveTerm(db, ann.id, "2020S", [entry()]);
+    await saveTerm("2020S", [entry()]);
     expect(await (await get("/records?saved=2020S")).text()).toContain("2020 Spring saved.");
     expect(await (await get("/records?saved=2020A")).text()).toContain("2020 Autumn deleted.");
     for (const term of ["nope", future, "<b>x</b>", ""]) {
@@ -238,7 +284,7 @@ describe("GET /records/:term", () => {
   });
 
   it("fills in the stored courses and adds blank rows up to 30", async () => {
-    await saveTerm(db, ann.id, "2020S", [entry({ credits: 10 / 3, result: "not_passed" })]);
+    await saveTerm("2020S", [entry({ credits: 10 / 3, result: "not_passed" })]);
     const html = await (await get("/records/2020S")).text();
     expect(legends(html)).toBe(6);
     expect(html).toContain('value="GEX001"');
@@ -248,22 +294,22 @@ describe("GET /records/:term", () => {
     expect(html).toContain("Delete this term");
 
     const many = Array.from({ length: 28 }, (_, n) => entry({ code: `C${n}` }));
-    await saveTerm(db, ann.id, "2020A", many);
+    await saveTerm("2020A", many);
     expect(legends(await (await get("/records/2020A")).text())).toBe(30);
   });
 
   it("offers more rows only while the term has room", async () => {
     expect(await (await get("/records/2020S")).text()).toContain("Need more rows?");
     const full = Array.from({ length: 30 }, (_, n) => entry({ code: `GEX${100 + n}` }));
-    await saveTerm(db, ann.id, "2020S", full);
+    await saveTerm("2020S", full);
     expect(await (await get("/records/2020S")).text()).not.toContain("Need more rows?");
   });
 
   it("explains courses over several terms when one is not counted", async () => {
     const hint = "only in its last term";
-    await saveTerm(db, ann.id, "2020S", [entry()]);
+    await saveTerm("2020S", [entry()]);
     expect(await (await get("/records/2020S")).text()).not.toContain(hint);
-    await saveTerm(db, ann.id, "2020S", [entry({ creditsCounted: false })]);
+    await saveTerm("2020S", [entry({ creditsCounted: false })]);
     expect(await (await get("/records/2020S")).text()).toContain(hint);
   });
 
@@ -288,7 +334,7 @@ describe("terms to record", () => {
     await plan("2021A", 1, ["1"]);
     await plan(now, 2, ["1"]);
     await plan(future, 1, ["1"]);
-    await saveTerm(db, ann.id, "2021A", [entry()]);
+    await saveTerm("2021A", [entry()]);
     const html = await (await get("/records")).text();
     expect(waiting(html)).toEqual([
       `/records/${now}?from=2`,
@@ -355,7 +401,7 @@ describe("terms to record", () => {
 
   it("ignores the plan of a recorded term", async () => {
     await plan("2026A", 1, ["30001"]);
-    await saveTerm(db, ann.id, "2026A", [entry({ code: "KEPT1" })]);
+    await saveTerm("2026A", [entry({ code: "KEPT1" })]);
     const html = await (await get("/records/2026A?from=1")).text();
     expect(legends(html)).toBe(6);
     expect(html).toContain('value="KEPT1"');
@@ -443,7 +489,7 @@ describe("POST /records/:term", () => {
   });
 
   it("replaces the term when the page is up to date", async () => {
-    await saveTerm(db, ann.id, "2020S", [entry()]);
+    await saveTerm("2020S", [entry()]);
     const base = await baseOf("2020S");
     const fields = { ...head({ base }), ...row(0, { code: "GEX009" }) };
     expect((await post("/records/2020S", ann.cookie, fields)).status).toBe(303);
@@ -463,7 +509,7 @@ describe("POST /records/:term", () => {
       { ...head({ intent: "delete" }), ...row(0, { credits: "abc" }) },
       { ...head(), ...row(0, { remove: "on" }) },
     ]) {
-      await saveTerm(db, ann.id, "2020S", [entry()]);
+      await saveTerm("2020S", [entry()]);
       const base = await baseOf("2020S");
       const res = await post("/records/2020S", ann.cookie, { ...last, base });
       expect(res.status).toBe(303);
@@ -499,7 +545,7 @@ describe("POST /records/:term", () => {
   });
 
   it("answers 409 to an old page, keeps what was typed and replaces on the next save", async () => {
-    await saveTerm(db, ann.id, "2020S", [entry({ title: "From another tab" })]);
+    await saveTerm("2020S", [entry({ title: "From another tab" })]);
     const base = await baseOf("2020S");
     for (const old of ["", "2020-01-01T00:00:00.000Z"]) {
       const fields = { ...head({ base: old }), ...row(0, { title: "Typed here" }) };
@@ -518,10 +564,26 @@ describe("POST /records/:term", () => {
   });
 
   it("does not delete a term that changed since the page was made", async () => {
-    await saveTerm(db, ann.id, "2020S", [entry()]);
+    await saveTerm("2020S", [entry()]);
     const res = await post("/records/2020S", ann.cookie, head({ intent: "delete", base: "old" }));
     expect(res.status).toBe(409);
     expect(await saved()).toHaveLength(1);
+  });
+
+  it("answers 429 over the write limit, keeps what was typed, and saves it a minute later", async () => {
+    await saveTerm("2020S", [entry()]);
+    const base = await baseOf("2020S");
+    const fields = { ...head({ base }), ...row(0, { title: "Typed here" }) };
+    env = { ...env, WRITES: { limit: async () => ({ success: false }) } };
+    const res = await post("/records/2020S", ann.cookie, fields);
+    env = { ...env, WRITES: noLimit };
+    expect(res.status).toBe(429);
+    const html = await res.text();
+    expect(html).toContain("Nothing was saved. Too many changes at once: wait a minute");
+    expect(html).toContain('value="Typed here"');
+    expect(html).toContain(`name="base" value="${base}"`);
+    expect(await saved()).toEqual([{ term: "2020S", entries: [entry()] }]);
+    expect((await post("/records/2020S", ann.cookie, fields)).status).toBe(303);
   });
 
   it("answers 413 to a body over 64 KB", async () => {
@@ -556,7 +618,7 @@ describe("POST /records/:term", () => {
 
   it("answers 422 to a 41st term, and still lets the other 40 change", async () => {
     const terms = Array.from({ length: 40 }, (_, n) => `${2000 + Math.floor(n / 2)}${"SA"[n % 2]}`);
-    for (const term of terms) await saveTerm(db, ann.id, term, [entry()]);
+    for (const term of terms) await saveTerm(term, [entry()]);
     const res = await post("/records/2000W", ann.cookie, { ...head(), ...row(0) });
     expect(res.status).toBe(422);
     const html = await res.text();
@@ -566,6 +628,51 @@ describe("POST /records/:term", () => {
     const base = await baseOf("2000S");
     const edit = { ...head({ base }), ...row(0, { title: "Edited" }) };
     expect((await post("/records/2000S", ann.cookie, edit)).status).toBe(303);
+  });
+
+  it("lets one of two saves at once through and shows the other what is stored now", async () => {
+    let base = "";
+    for (let round = 0; round < 5; round++) {
+      const fields = (title: string) => ({ ...head({ base }), ...row(0, { title }) });
+      const answers = await Promise.all(
+        ["Phone", "Laptop"].map((name) =>
+          post("/records/2020S", ann.cookie, fields(`${name} ${round}`)),
+        ),
+      );
+      expect(answers.map((r) => r.status).sort()).toEqual([303, 409]);
+      base = await baseOf("2020S");
+      const lost = await answers.find((r) => r.status === 409)?.text();
+      expect(lost).toContain(`name="base" value="${base}"`);
+      const [term] = await saved();
+      expect(lost).not.toContain(`value="${term?.entries[0]?.title}"`);
+    }
+  });
+
+  it("keeps the 40-term limit when several new terms are saved at once", async () => {
+    for (let n = 0; n < 39; n++)
+      await saveTerm(`${2000 + Math.floor(n / 2)}${"SA"[n % 2]}`, [entry()]);
+    const answers = await Promise.all(
+      ["2000W", "2001W", "2002W"].map((term) =>
+        post(`/records/${term}`, ann.cookie, { ...head(), ...row(0) }),
+      ),
+    );
+    expect(answers.map((r) => r.status).sort()).toEqual([303, 422, 422]);
+    expect(await saved()).toHaveLength(40);
+  });
+
+  it("writes nothing when nothing changed", async () => {
+    await saveTerm("2020S", [entry({ credits: 1 / 3 }), entry({ code: "GEX002" })]);
+    const base = await baseOf("2020S");
+    const again = {
+      ...head({ base }),
+      ...row(0, { code: "GEX002" }),
+      ...row(1, { credits: "1/3" }),
+    };
+    expect((await post("/records/2020S", ann.cookie, again)).status).toBe(303);
+    expect(await baseOf("2020S")).toBe(base);
+    const edit = { ...again, "result.0": "not_passed" };
+    expect((await post("/records/2020S", ann.cookie, edit)).status).toBe(303);
+    expect((await baseOf("2020S")) > base).toBe(true);
   });
 
   it("shows titles with HTML as text", async () => {
@@ -585,7 +692,7 @@ describe("POST /records/:term", () => {
 describe("a database failure", () => {
   it("shows the error page, changes nothing and logs no course", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    await db.prepare("ALTER TABLE records RENAME TO records_away").run();
+    await db.prepare("ALTER TABLE record_terms RENAME TO records_away").run();
     try {
       const reads = [await get("/records"), await get("/records/2020S")];
       const write = await post("/records/2020S", ann.cookie, { ...head(), ...row(0) });
@@ -596,7 +703,7 @@ describe("a database failure", () => {
       }
       expect(log.mock.calls.flat().join("\n")).not.toMatch(/GEX001|Sample course/);
     } finally {
-      await db.prepare("ALTER TABLE records_away RENAME TO records").run();
+      await db.prepare("ALTER TABLE records_away RENAME TO record_terms").run();
       log.mockRestore();
     }
     expect(await saved()).toEqual([]);

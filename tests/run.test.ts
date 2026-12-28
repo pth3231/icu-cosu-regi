@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ParseError, parseCatalogs } from "../scripts/catalog/parse";
-import { academicYear, buildUpdate } from "../scripts/catalog/run";
+import { capReport } from "../scripts/catalog/report";
+import { academicYear, buildUpdate, failsRun } from "../scripts/catalog/run";
 import type { Catalog, Course } from "../src/timetable/catalog";
 import { validateCatalog } from "../src/timetable/catalog";
 
 const html = readFileSync("tests/fixtures/courses-sample.html", "utf8");
+const html2027 = html.replaceAll('_lbl_ay">2026<', '_lbl_ay">2027<');
 const DATE = "2026-12-20";
 const base = () => parseCatalogs(html, "2026-11-01");
 const page = (over: Partial<{ year: number; html: string; optional: boolean }> = {}) => ({
@@ -104,13 +106,13 @@ describe("buildUpdate", () => {
     const past: Catalog[] = base();
     const next: Catalog[] = buildUpdate({
       prev: [],
-      pages: [page({ year: 2027 })],
+      pages: [page({ year: 2027, html: html2027 })],
       date: "2027-04-06",
     }).files.flatMap((f) => (f.path.endsWith("index.json") ? [] : [JSON.parse(f.content)]));
     expect(courses.length).toBeGreaterThan(0);
     const r = buildUpdate({
       prev: [...past, ...next],
-      pages: [page({ year: 2027 })],
+      pages: [page({ year: 2027, html: html2027 })],
       date: "2027-04-06",
     });
     expect(r.verdict).toBe("unchanged");
@@ -125,6 +127,24 @@ describe("buildUpdate", () => {
     expect(r.verdict).toBe("reject");
     expect(r.files).toEqual([]);
     expect(r.report.split("\n")[0]).toMatch(/rejected/);
+    expect(r.report).toContain("### Removed");
+  });
+
+  it.each([
+    ["an address in the instructors", '_lbl_instructor">STAFF<', "a.person@example.org"],
+    ["a student id in the room", '_lbl_room"><', "c000000x"],
+    ["a student id in the course code", '_lbl_course_no">ELA010<', "c000000x"],
+  ])("leaves %s out of the report of the rejected run", (_n, label, value) => {
+    const bad = html.replace(label, `${label.slice(0, label.indexOf(">") + 1)}${value}<`);
+    const changeListHtml = readFileSync("tests/fixtures/changes-sample.html", "utf8");
+    for (const prev of [[], base()]) {
+      const r = buildUpdate({ prev, pages: [page({ html: bad })], date: DATE, changeListHtml });
+      expect(r.verdict).toBe("reject");
+      expect(r.files).toEqual([]);
+      expect(r.report).toContain("(course 10101)");
+      expect(r.report).not.toContain(value);
+      expect(r.report).not.toContain("## ");
+    }
   });
 
   it("rejects when a known term of the run's years is missing from the page", () => {
@@ -132,7 +152,7 @@ describe("buildUpdate", () => {
       ...base(),
       { term: "2027A", season: "Autumn", updated: "2027-10-01", courses: base()[0]?.courses ?? [] },
     ];
-    expect(buildUpdate({ prev, pages: [page()], date: DATE }).verdict).toBe("reject");
+    expect(buildUpdate({ prev, pages: [page()], date: "2027-12-20" }).verdict).toBe("reject");
   });
 
   it("skips an optional year that has no results yet, but says so", () => {
@@ -168,7 +188,35 @@ describe("buildUpdate", () => {
 
   it("refuses the same term on two pages", () => {
     expect(() =>
-      buildUpdate({ prev: [], pages: [page(), page({ year: 2027, optional: true })], date: DATE }),
+      buildUpdate({ prev: [], pages: [page(), page({ optional: true })], date: DATE }),
     ).toThrow(ParseError);
+  });
+
+  it.each([false, true])("refuses a course of another year (optional page: %s)", (optional) => {
+    const mixed = html.replace('_lbl_ay">2026<', '_lbl_ay">9999<');
+    expect(() =>
+      buildUpdate({ prev: [], pages: [page({ html: mixed, optional })], date: DATE }),
+    ).toThrow(ParseError);
+  });
+});
+
+describe("a run the owner must hear about", () => {
+  const some = [{ path: "p", content: "c" }];
+
+  it("fails when it was rejected, or needs review and has nothing to open a pull request with", () => {
+    expect(failsRun({ verdict: "reject", files: [] })).toBe(true);
+    expect(failsRun({ verdict: "review", files: [] })).toBe(true);
+    expect(failsRun({ verdict: "review", files: some })).toBe(false);
+    expect(failsRun({ verdict: "publish", files: some })).toBe(false);
+    expect(failsRun({ verdict: "unchanged", files: [] })).toBe(false);
+  });
+});
+
+describe("the pull request text", () => {
+  it("stays under GitHub's limit, cut between lines", () => {
+    expect(capReport("short\n")).toBe("short\n");
+    const long = capReport(`${"x".repeat(99)}\n`.repeat(700));
+    expect(long.length).toBeLessThan(61_000);
+    expect(long).toContain("x\n\nThe report is cut here");
   });
 });

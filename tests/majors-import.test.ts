@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readSelects } from "../scripts/catalog/html";
-import { readMajors, readPrev, search } from "../scripts/catalog/job";
+import { readMajors, readPrev, SEARCH, search, searchForm } from "../scripts/catalog/job";
 import { buildMajors, findMajors } from "../scripts/catalog/majors";
 import { ParseError, parseCatalogs } from "../scripts/catalog/parse";
 import { type Majors, validateMajors } from "../src/timetable/majors";
@@ -62,6 +62,23 @@ const written = async (r: ReturnType<typeof run>) => {
   const { files } = await r.done;
   return JSON.parse(files.find((f) => f.path.endsWith("majors.json"))?.content ?? "null") as Majors;
 };
+
+describe("searchForm", () => {
+  const get = (page: { url: string; status: number }) => ({
+    get: async () => ({ html: "<form></form>", ...page }),
+  });
+
+  it("returns the search page", async () => {
+    await expect(searchForm(get({ url: SEARCH, status: 200 }))).resolves.toBe("<form></form>");
+  });
+
+  it.each([
+    ["an error page", { url: SEARCH, status: 503 }],
+    ["another site", { url: "https://login.example.com/", status: 200 }],
+  ])("refuses %s", async (_, page) => {
+    await expect(searchForm(get(page))).rejects.toThrow(ParseError);
+  });
+});
 
 describe("readSelects", () => {
   it("reads names, values and decoded labels", () => {
@@ -141,8 +158,23 @@ describe("buildMajors", () => {
   it("reports major names and counts, never a course", async () => {
     const { report } = await run().done;
     expect(report.split("\n")[0]).toMatch(/^# Major list update 2026-12-20: needs review/);
-    expect(report).toContain("- `Sample Biology`: 2 courses");
+    expect(report).toContain("- `Sample Biology`: 2 courses\n");
     for (const secret of [...ALL, "Sample course", "SAMPLE,"]) expect(report).not.toContain(secret);
+  });
+
+  it("shows the last count beside each major, and first the majors that lost every course", async () => {
+    const last = await written(run());
+    const prev = { ...last, majors: [...last.majors, { id: "9", name: "Sample Gone" }] };
+    prev.courses = { ...last.courses, BIO101: ["12", "ge_A-1", "9"] };
+    const biology = ["BIO101", "BIO201", "LNG101"];
+    const answers = { 2026: { ...YEAR, 12: biology, 13: [] }, 2027: { "": [] } };
+    const { report } = await run({ answers, prev }).done;
+    expect(report.split("\n").filter((l) => l.startsWith("- "))).toEqual([
+      "- `Sample History & Society`: 0 courses (was 2)",
+      "- `Sample Gone`: 0 courses (was 1)",
+      "- `Sample Biology`: 3 courses (was 2)",
+      "- `Sample Category`: 2 courses (was 2)",
+    ]);
   });
 
   it("writes nothing when only the date would change", async () => {

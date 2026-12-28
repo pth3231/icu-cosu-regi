@@ -20,7 +20,9 @@ import {
   type ServerPlan,
   type Store,
   setActive,
+  setEnrolled,
   slotsOf,
+  unsavedOnly,
   useServer,
 } from "../src/timetable/store";
 
@@ -621,5 +623,29 @@ describe("an untouched new plan against a saved one", () => {
     );
     expect(r.conflicts).toEqual([]);
     expect(getPlan(r.store, "2026A", 1).name).toBe("n1");
+  });
+});
+
+describe("what a browser keeps of an account that is no longer signed in", () => {
+  it("drops what the account already holds", () => {
+    expect(unsavedOnly(withDraft(1, { courseIds: ["1"], savedAt: "2026-12-10" }))).toBeNull();
+    expect(unsavedOnly(emptyStore())).toBeNull();
+  });
+
+  it("keeps every unsaved plan as it is, a deletion included", () => {
+    let s: Store = withDraft(1, { courseIds: ["1"], savedAt: "2026-12-10" });
+    s = edit(s, T, 2, { courseIds: ["2"] });
+    s = edit(s, T, 3, { name: "x", courseIds: ["3"] });
+    s = removePlan(s, T, 3);
+    const left = unsavedOnly(s) as Store;
+    expect(left.plans[planKey(T, 1)]).toBeUndefined();
+    for (const slot of [2, 3])
+      expect(left.plans[planKey(T, slot)]).toEqual(s.plans[planKey(T, slot)]);
+    expect(pending(left)).toEqual(pending(s));
+  });
+
+  it("keeps the term list, which the account does not have", () => {
+    const s = setEnrolled(withDraft(1, { courseIds: ["1"], savedAt: "2026-12-10" }), "2025A");
+    expect(unsavedOnly(s)).toMatchObject({ plans: {}, terms: { enrolled: "2025A" } });
   });
 });

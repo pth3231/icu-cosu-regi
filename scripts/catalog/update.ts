@@ -1,20 +1,11 @@
 // Runs the catalog update: sign in, read the course offerings, check, report, and write the files.
 // With --dry-run (or a rejected run) it writes no catalog files. It never prints course data or the login.
-import {
-  fail,
-  finish,
-  japanDate,
-  openSession,
-  readMajors,
-  readPrev,
-  reason,
-  search,
-  wait,
-} from "./job";
-import { academicYear, buildUpdate, type YearPage } from "./run";
+import { jstDate } from "../../src/timetable/terms.ts";
+import { fail, finish, openSession, readMajors, readPrev, reason, search, wait } from "./job.ts";
+import { academicYear, buildUpdate, failsRun, type YearPage } from "./run.ts";
 
 const CHANGES = "https://campus.icu.ac.jp/icumap/ehb/COChangeHistory.aspx";
-const date = japanDate();
+const date = jstDate(Date.now());
 const year = academicYear(date);
 const pages: YearPage[] = [];
 let changeListHtml = "";
@@ -48,4 +39,4 @@ try {
 finish(result);
 for (const g of result.results.filter((r) => r.level !== "pass"))
   console.log(`- ${g.gate} ${g.term}: ${g.level} (${g.detail})`);
-if (result.verdict === "reject") process.exit(1);
+if (failsRun(result)) process.exit(1);

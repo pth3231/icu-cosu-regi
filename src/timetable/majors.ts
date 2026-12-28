@@ -1,4 +1,4 @@
-import { isObject } from "./catalog";
+import { isObject } from "./catalog.ts";
 
 export type Majors = {
   updated: string;

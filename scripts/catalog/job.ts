@@ -8,12 +8,13 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
-import { type Catalog, validateCatalog } from "../../src/timetable/catalog";
-import { type Majors, validateMajors } from "../../src/timetable/majors";
-import type { Verdict } from "./gates";
-import { readForms } from "./html";
-import { ParseError } from "./parse";
-import { type Session, SignInError, signIn } from "./signin";
+import { type Catalog, validateCatalog } from "../../src/timetable/catalog.ts";
+import { type Majors, validateMajors } from "../../src/timetable/majors.ts";
+import type { Verdict } from "./gates.ts";
+import { readForms } from "./html.ts";
+import { ParseError } from "./parse.ts";
+import { capReport } from "./report.ts";
+import { type Session, SignInError, signIn } from "./signin.ts";
 
 export const SEARCH = "https://campus.icu.ac.jp/icumap/ehb/SearchCO.aspx";
 const DIR = "public/catalog";
@@ -23,9 +24,6 @@ export function fail(message: string): never {
   console.error(message);
   process.exit(1);
 }
-
-/** Today in Japan, as YYYY-MM-DD. */
-export const japanDate = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 
 export function openSession(): Promise<Session> {
   const user = process.env.ICU_USER;
@@ -63,6 +61,14 @@ export async function search(
   return res.html;
 }
 
+/** The search page's HTML. An error page or another site is not read as a form. */
+export async function searchForm(session: Pick<Session, "get">): Promise<string> {
+  const page = await session.get(SEARCH);
+  if (page.status !== 200 || new URL(page.url).origin !== new URL(SEARCH).origin)
+    throw new ParseError("not-search-page");
+  return page.html;
+}
+
 /** Why a run stopped, without page text. */
 export function reason(e: unknown, other: string): string {
   if (e instanceof SignInError) return `Sign-in failed (${e.code}).`;
@@ -97,7 +103,7 @@ export function finish(r: {
 }) {
   const dryRun = process.argv.includes("--dry-run") || process.env.DRY_RUN === "true";
   mkdirSync(".build", { recursive: true });
-  writeFileSync(".build/catalog-report.md", r.report);
+  writeFileSync(".build/catalog-report.md", capReport(r.report));
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, r.report);
   console.log(
     `verdict: ${r.verdict}; files to write: ${r.files.length}${dryRun ? " (dry run, none written)" : ""}`,

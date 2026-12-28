@@ -1,30 +1,30 @@
 // Runs the major import, by hand only: sign in, search once per major, check, report, and write the files.
 // With --dry-run it writes no catalog files. It never prints course data or the login.
+import { jstDate } from "../../src/timetable/terms.ts";
 import {
   fail,
   finish,
-  japanDate,
   openSession,
   readMajors,
   readPrev,
   reason,
-  SEARCH,
   search,
+  searchForm,
   wait,
-} from "./job";
-import { buildMajors } from "./majors";
+} from "./job.ts";
+import { buildMajors } from "./majors.ts";
 
 let result: Awaited<ReturnType<typeof buildMajors>>;
 try {
+  const session = await openSession();
   const prev = readMajors();
   const catalogs = readPrev();
-  const session = await openSession();
-  const form = (await session.get(SEARCH)).html;
+  const form = await searchForm(session);
   result = await buildMajors({
     form,
     prev,
     catalogs,
-    date: japanDate(),
+    date: jstDate(Date.now()),
     search: async (year, fields) => {
       await wait(3000); // be gentle with ICUMap
       return search(session, year, fields);

@@ -4,7 +4,7 @@ import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { OFFICIAL, type Times, timeRows, timesFrom } from "../src/timetable/schedule";
 import { noAssets } from "./helpers/assets";
-import { createTestDb } from "./helpers/db";
+import { createTestDb, noLimit } from "./helpers/db";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -24,7 +24,8 @@ async function signInAs(role: string) {
   const body = new URLSearchParams({ email: `${role}@icu.ac.jp`, role }).toString();
   const res = await post("/dev/login", "", body);
   return (
-    (res.headers.getSetCookie().find((c) => c.startsWith("session=")) ?? "").split(";")[0] ?? ""
+    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
+    ""
   );
 }
 
@@ -55,6 +56,7 @@ beforeAll(async () => {
   env = {
     DB: db,
     SESSION_SECRET: "test-secret-test-secret-test-secret",
+    WRITES: noLimit,
     GOOGLE_CLIENT_ID: "client-1",
     GOOGLE_CLIENT_SECRET: "client-secret-1",
     ICU_EMAIL_DOMAIN: "icu.ac.jp",
@@ -125,6 +127,20 @@ describe("who may use /admin/times", () => {
     expect((await post("/admin/times", "", encode())).status).toBe(401);
     expect((await post("/admin/times/reset", "", "confirm=yes")).status).toBe(401);
     expect(await stored()).toEqual(moved);
+  });
+
+  it("keeps the typed times when the session ended on another device", async () => {
+    const cookie = await signInAs("admin");
+    await post("/auth/logout", await signInAs("admin"), "");
+    const res = await post("/admin/times", cookie, movedForm());
+    expect(res.status).toBe(401);
+    const html = await res.text();
+    expect(html).toContain('name="n3_start" value="11:40"');
+    expect(html).toMatch(/<a href="\/auth\/login" target="_blank"/);
+    expect(html).not.toContain("times are in use"); // nothing about the site is told to a visitor
+    expect(await count()).toBe(0);
+    expect((await post("/admin/times", "", "junk=1")).status).toBe(401);
+    expect((await post("/admin/times", "", "x".repeat(2049))).status).toBe(413);
   });
 
   it.each(["student", "professor"])("refuses a %s", async (role) => {

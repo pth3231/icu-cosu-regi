@@ -3,7 +3,7 @@ import { promoteIfAdmin } from "../src/db/users";
 import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { noAssets } from "./helpers/assets";
-import { createTestDb } from "./helpers/db";
+import { createTestDb, noLimit } from "./helpers/db";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -20,7 +20,8 @@ const call = (path: string, init: RequestInit = {}) => app.request(`${ORIGIN}${p
 async function signInAs(email: string, role: string) {
   const res = await call("/dev/login", formInit("", { email, role }));
   return (
-    (res.headers.getSetCookie().find((c) => c.startsWith("session=")) ?? "").split(";")[0] ?? ""
+    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
+    ""
   );
 }
 const idOf = async (email: string) =>
@@ -42,6 +43,7 @@ beforeAll(async () => {
   env = {
     DB: db,
     SESSION_SECRET: "test-secret-test-secret-test-secret",
+    WRITES: noLimit,
     GOOGLE_CLIENT_ID: "client-1",
     GOOGLE_CLIENT_SECRET: "client-secret-1",
     ICU_EMAIL_DOMAIN: "icu.ac.jp",
@@ -57,7 +59,7 @@ beforeEach(async () => {
 
 async function pendingRequest(email = "prof@icu.ac.jp", note = "my page") {
   const cookie = await signInAs(email, "student");
-  await call("/professor/request", formInit(cookie, { note }));
+  await call("/professor/request", formInit(cookie, { user: String(await idOf(email)), note }));
   return idOf(email);
 }
 
@@ -68,6 +70,7 @@ describe("promoteIfAdmin", () => {
       id: (await idOf("ann@icu.ac.jp")) ?? 0,
       email: "ann@icu.ac.jp",
       googleSub: "s1",
+      sessionKey: "",
       role: "student" as const,
     };
   };
@@ -102,6 +105,28 @@ describe("admin pages", () => {
     expect((await requestRow("prof@icu.ac.jp"))?.status).toBe("pending");
   });
 
+  it("gives a refused student or professor a page with a way back (#263)", async () => {
+    for (const role of ["student", "professor"]) {
+      const cookie = await signInAs(`${role}-y@icu.ac.jp`, role);
+      for (const path of ["/admin/requests", "/admin/times"]) {
+        const res = await call(path, { headers: { cookie } });
+        expect(res.status).toBe(403);
+        expect(res.headers.get("content-type")).toContain("text/html");
+        expect(await res.text()).toMatch(
+          /<h1[^>]*>Admins only<\/h1>.*<a href="\/timetable"[^>]*>Back to the timetable<\/a>/s,
+        );
+      }
+    }
+  });
+
+  it("names the account on each Approve and Reject button (#263)", async () => {
+    await pendingRequest("prof@icu.ac.jp");
+    const admin = await signInAs("admin@icu.ac.jp", "admin");
+    const html = await (await call("/admin/requests", { headers: { cookie: admin } })).text();
+    expect(html).toContain('aria-label="Approve prof@icu.ac.jp"');
+    expect(html).toContain('aria-label="Reject prof@icu.ac.jp"');
+  });
+
   it("lists pending requests with the email and note", async () => {
     await pendingRequest("prof@icu.ac.jp", "my page");
     const admin = await signInAs("admin@icu.ac.jp", "admin");
@@ -130,7 +155,9 @@ describe("admin pages", () => {
     const admin = await signInAs("admin@icu.ac.jp", "admin");
     await call(`/admin/requests/${id}/approve`, formInit(admin));
     // The old cookie still says student, but the write route reads the database.
-    expect((await call("/professor/request", formInit(oldCookie))).status).toBe(403);
+    expect(
+      (await call("/professor/request", formInit(oldCookie, { user: String(id) }))).status,
+    ).toBe(403);
   });
 
   it("rejecting keeps the role and records the decision", async () => {

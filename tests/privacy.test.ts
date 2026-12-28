@@ -28,7 +28,19 @@ describe("/privacy", () => {
       "The courses you record as taken: term, code, title, credits, and passed or not passed. No grades.",
     );
     expect(html).toContain("Your saved timetables.");
-    expect(html).toContain("Later: your course ratings.");
+    expect(html).toContain("Your course ratings: the course, the professor and your scores.");
+    expect(html).not.toContain("Later:");
+  });
+
+  it("says how long a sign-in lasts and what stays in the browser", async () => {
+    const html = (await (await app.request("/privacy", {}, env)).text()).replace(/\s+/g, " ");
+    expect(html).toContain("7 days");
+    expect(html).toContain("30 days");
+    expect(html).toContain("on every device");
+    expect(html).toContain("In your browser");
+    // Only the browser where the button was pressed knows about the sign-out.
+    expect(html).toContain("After you press Sign out in this browser");
+    expect(html).toMatch(/other devices .* up to 30 days/);
   });
 
   it("is not contradicted by the home page", async () => {
@@ -37,8 +49,8 @@ describe("/privacy", () => {
     expect(html).toContain("what you save here");
   });
 
-  it("is linked from the home page", async () => {
+  it("is linked beside the sign-in button on the home page", async () => {
     const html = await (await app.request("/", {}, env)).text();
-    expect(html).toContain('href="/privacy"');
+    expect(html).toMatch(/href="\/auth\/login"(?:(?!<\/div>).)*href="\/privacy"/s);
   });
 });

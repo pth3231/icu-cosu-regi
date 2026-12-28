@@ -20,8 +20,16 @@ Branches are deleted automatically after their PR merges (repository setting "Au
 2. Branch from `develop`.
 3. Write a failing test, make it pass, then clean up.
 4. Tick every acceptance criterion in the linked issue. Only then open a PR into `develop` using the PR template. If a criterion cannot be met, change the issue first and say why.
-5. Open a PR into `develop` using the PR template. Squash-merge once checks pass and the review is done.
+5. Open a PR into `develop` using the PR template. Merge with a merge commit once checks pass and the review is done (see [Merging](#merging)).
 6. To release, open a PR from `develop` into `main`. Its description lists every included issue as `Closes #N`, one per line. Merge with a merge commit.
+
+### Merging
+
+- Every pull request is merged with a merge commit, into `develop` and into `main`. No squash merge and no rebase merge.
+- To bring a branch up to date, merge its base into it. Never rebase or force-push a branch that has been pushed.
+- Every commit stays in the history, so each one has a Conventional Commit message and the issue number. Merge commits made by Git keep their default message.
+- For stacked branches, merge the lowest one first, then merge `develop` into the next before its turn.
+- Tick an acceptance criterion only when you have evidence for it, and name the evidence in the pull request. Never tick boxes in bulk or by script.
 
 ### Trackers
 
@@ -67,14 +75,16 @@ Needs Node 24 or newer. Local runs use a local D1 database kept in `.wrangler/` 
 4. After editing `.dev.vars`, restart `npm run dev`.
 5. Use two browser profiles (or a private window) to be two people at once.
 
-**Run the automated checks** (CI runs all five, so run them before opening a PR)
+**Run the automated checks** (CI runs lint, typecheck and both test commands, which build first. Run them before opening a PR)
 
 | Command | What it checks |
 |---|---|
 | `npm run lint` | Style and common mistakes (Biome). Any warning fails. Fix with `npm run lint:fix` |
 | `npm run typecheck` | Types |
-| `npm test` | Tests, on a real local D1 |
-| `npm run build` | CSS and browser bundle |
+| `npm test` | Tests, on a real local D1. Builds first, because pages name the built files |
+| `npm run build` | CSS, browser bundle and the timetable page |
+| `npm run measure` | Prints page sizes, database rows and requests per action. The limits are in `tests/limits.test.ts` |
+| `npm run measure:hour` | Plays registration hour with 4,000 made-up students on port 8830 and compares it with the free limits. Takes about 20 minutes. `STUDENTS=40` gives a quick try. Change no file meanwhile: the server would restart |
 | `npm run test:e2e` | Main flows in a real browser, on a laptop and a phone viewport. Run it last, and once |
 
 The browser tests use a private local database on port 8790, so they never touch `.dev.vars` or real data. First time: `npx playwright install chromium`. When to run them is in [CONVENTION.md](CONVENTION.md), section Testing. To run less than the full suite:
@@ -102,7 +112,7 @@ Create issues from the templates in `.github/ISSUE_TEMPLATE/`. Blank issues are 
 
 Use the template in `.github/pull_request_template.md`.
 
-- **Title:** a Conventional Commit, for example `feat(timetable): reject overlapping classes`. It becomes the squash commit message.
+- **Title:** a Conventional Commit, for example `feat(timetable): reject overlapping classes`. Commit messages follow the same form.
 - **Body:** summary (why), linked issue, what changed, how it was tested, screenshots for UI changes, and the checklist.
 - Keep it small enough to review in one sitting. Split larger work.
 - No credits, promotional text or tool names, in line with the agent rules in CONVENTION.md.

@@ -1,15 +1,15 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { requireUser, requireUserPage } from "../auth/session";
+import { guard, mayWrite, requireUserPage } from "../auth/session";
 import { listPlans, type SavedPlan } from "../db/plans";
-import { deleteTerm, listRecords, saveTerm, type TermRecord } from "../db/records";
+import { byCode, deleteTerm, listRecords, saveTerm, type TermRecord } from "../db/records";
 import type { Env } from "../env";
 import {
   checkRows,
   MAX_ROWS,
   MAX_TERMS,
+  type Post,
   parsePost,
   type Row,
   type RowError,
@@ -22,8 +22,9 @@ import { formatCredits } from "../timetable/plan";
 import { displayName } from "../timetable/store";
 import { currentTerm, jstDate, termLabel, termOrder } from "../timetable/terms";
 import { Layout } from "../views/layout";
+import { MessagePage } from "../views/message";
+import { SignInAgain } from "../views/sign-in-again";
 
-const MAX_BODY = 64 * 1024;
 const BLANK_ROWS = 5;
 const TERM = /^(20\d\d|2100)[SAW]$/;
 const FORM = /^application\/x-www-form-urlencoded\b/i;
@@ -36,16 +37,15 @@ const creditText = (n: number) => `${formatCredits(n)} ${n === 1 ? "credit" : "c
 
 export const records = new Hono<Env>();
 
-/** A short page for a request that cannot be answered. */
 const refuse = (c: Context<Env>, status: ContentfulStatusCode, title: string, text: string) =>
   c.html(
-    <Layout title={title} user={c.get("user")} tab="records">
-      <h1 class="text-2xl font-bold tracking-tight">{title}</h1>
-      <p class="mt-2 text-ink-soft">{text}</p>
-      <a href="/records" class="btn btn-primary mt-5">
-        Back to records
-      </a>
-    </Layout>,
+    <MessagePage
+      title={title}
+      text={text}
+      user={c.get("user") ?? c.get("session")}
+      tab="records"
+      link={{ href: "/records", text: "Back to records" }}
+    />,
     status,
   );
 
@@ -93,9 +93,7 @@ const TermToRecord = ({ term, plans }: { term: string; plans: SavedPlan[] }) => 
     <h3 class="font-semibold">
       {label(term)}{" "}
       {term === thisTerm() && (
-        <span class="ml-2 rounded-full bg-sunken px-2 py-0.5 text-sm font-medium">
-          Current term
-        </span>
+        <span class="ml-2 rounded-full bg-sunken px-2 py-1 text-xs font-medium">Current term</span>
       )}
     </h3>
     <div class="mt-2 flex flex-wrap gap-2">
@@ -143,13 +141,13 @@ records.get("/", requireUserPage, async (c) => {
         <div class="flex min-w-0 flex-col gap-4">
           {recorded.length === 0 && waiting.length === 0 && (
             <section class="panel">
-              <h2 class="text-lg font-semibold">No records yet</h2>
+              <h2 class="text-lg font-bold">No records yet</h2>
               <p class="mt-1 text-ink-soft">Add a term to start your credit total.</p>
             </section>
           )}
           {recorded.length > 0 && (
             <section>
-              <p class="text-2xl font-bold">{creditText(total.earned)} passed</p>
+              <p class="text-lg font-bold">{creditText(total.earned)} passed</p>
               {total.notCounted > 0 && (
                 <p class="text-ink-soft">
                   {formatCredits(total.notCounted)} more marked not counted
@@ -162,21 +160,21 @@ records.get("/", requireUserPage, async (c) => {
           )}
           {waiting.length > 0 && (
             <section class="panel">
-              <h2 class="text-lg font-semibold">To record</h2>
+              <h2 class="text-lg font-bold">To record</h2>
               <p class="mt-1 text-ink-soft">Only plans saved to your account appear here.</p>
               {waiting.map((term) => (
                 <TermToRecord term={term} plans={plans} />
               ))}
             </section>
           )}
-          {recorded.length > 0 && <h2 class="text-lg font-semibold">Recorded</h2>}
+          {recorded.length > 0 && <h2 class="text-lg font-bold">Recorded</h2>}
           {shown.map((t) => (
             <RecordedTerm {...t} />
           ))}
         </div>
         <div class="flex flex-col gap-3">
           <form action="/records/open" class="panel flex flex-col gap-4">
-            <h2 class="text-lg font-semibold">Add a term</h2>
+            <h2 class="text-lg font-bold">Add a term</h2>
             <label class="font-medium">
               Academic year
               <input
@@ -312,7 +310,14 @@ const termForm = (
   term: string,
   stored: TermRecord | undefined,
   /** What was typed, when the save was refused, and why. */
-  refused?: { status: 409 | 422; rows: Row[]; errors?: RowError[]; message?: string },
+  refused?: {
+    status: 401 | 403 | 409 | 422 | 429;
+    rows: Row[];
+    errors?: RowError[];
+    message?: string;
+    /** The account the page was made for, when nobody or somebody else is signed in now. */
+    owner?: string;
+  },
   filled: Filled = { rows: [] },
 ) => {
   const rows: Row[] = refused?.rows ?? [
@@ -334,8 +339,9 @@ const termForm = (
         All records
       </a>
       <h1 class="text-2xl font-bold tracking-tight">{label(term)}</h1>
-      {refused && (
-        <div role="alert" class="tt-error">
+      {refused?.owner !== undefined && <SignInAgain otherAccount={refused.status === 403} />}
+      {refused && refused.owner === undefined && (
+        <div role="alert" class="tt-error" tabindex={-1} autofocus>
           <p>{refused.message ?? "Nothing was saved. Correct these fields:"}</p>
           {errors.length > 0 && (
             <ul>
@@ -363,7 +369,7 @@ const termForm = (
       </div>
       {/* No autocomplete: on Back the browser would put old fields into the rows and `base` of today. */}
       <form method="post" action={`/records/${term}`} autocomplete="off" class="panel mt-4">
-        <input type="hidden" name="user" value={String(c.get("user").id)} />
+        <input type="hidden" name="user" value={refused?.owner ?? String(c.get("user").id)} />
         <input type="hidden" name="base" value={stored?.updatedAt ?? ""} />
         <div class="record-head" aria-hidden="true">
           <span>Code</span>
@@ -428,50 +434,65 @@ records.get("/:term", requireUserPage, async (c) => {
   return termForm(c, term, stored, undefined, filled);
 });
 
-records.post(
-  "/:term",
-  requireUser,
-  bodyLimit({
-    maxSize: MAX_BODY,
-    onError: (c) => refuse(c, 413, "Too much text", "Nothing was saved. Shorten the titles."),
-  }),
-  async (c) => {
-    const user = c.get("user");
-    const term = c.req.param("term");
-    if (!canRecord(term)) return c.notFound();
-    const isForm = FORM.test(c.req.header("content-type") ?? "");
-    const post = isForm ? parsePost(await c.req.parseBody()) : null;
-    if (!post) return refuse(c, 400, "Nothing was saved", "Open the term again and retry.");
-    // The page says whose it is: after another account signs in, an open page must not write to it.
-    if (post.user !== String(user.id)) {
-      return refuse(c, 403, "Nothing was saved", "That page belongs to another account.");
-    }
+const readPost = async (c: Context<Env>) =>
+  FORM.test(c.req.header("content-type") ?? "") ? parsePost(await c.req.parseBody()) : null;
 
-    const recorded = await listRecords(c.env.DB, user.id);
-    const stored = recorded.find((t) => t.term === term);
-    // shortcut: read then write, so two saves in the same instant can both pass; upgrade to a conditional write.
-    if (post.base !== (stored?.updatedAt ?? "")) {
-      const message = "Changed in another tab or device. Saving again replaces it.";
-      return termForm(c, term, stored, { status: 409, rows: post.rows, message });
-    }
+/** The form again as it was posted: to be sent later, or once its account is signed in. */
+const keepTyped = (c: Context<Env>, term: string, status: 401 | 403 | 429, post: Post) => {
+  const stored = post.base ? { term, updatedAt: post.base, entries: [] } : undefined;
+  const why =
+    status === 429
+      ? { message: "Nothing was saved. Too many changes at once: wait a minute, then save again." }
+      : { owner: post.user };
+  return termForm(c, term, stored, { status, rows: post.rows, ...why });
+};
 
-    const checked =
-      post.intent === "save" ? checkRows(post.rows) : { ok: true as const, entries: [] };
-    if (!checked.ok) {
-      return termForm(c, term, stored, { status: 422, rows: post.rows, errors: checked.errors });
-    }
-    if (post.intent === "save" && !stored && checked.entries.length === 0) {
-      const message = "Nothing was saved. Enter at least one course.";
-      return termForm(c, term, stored, { status: 422, rows: post.rows, message });
-    }
-    if (checked.entries.length === 0) {
-      await deleteTerm(c.env.DB, user.id, term);
-    } else if (!stored && recorded.length >= MAX_TERMS) {
-      const message = `Nothing was saved. You can record up to ${MAX_TERMS} terms.`;
-      return termForm(c, term, stored, { status: 422, rows: post.rows, message });
-    } else {
-      await saveTerm(c.env.DB, user.id, term, checked.entries);
-    }
-    return c.redirect(`/records?saved=${term}`, 303);
-  },
-);
+const requireUserKeepTyped = guard(async (c) => {
+  const term = c.req.param("term") ?? "";
+  if (!canRecord(term)) return c.notFound();
+  const post = await readPost(c);
+  if (!post) return refuse(c, 401, "Nothing was saved", "Sign in, open the term again and retry.");
+  return keepTyped(c, term, 401, post);
+});
+
+records.post("/:term", requireUserKeepTyped, async (c) => {
+  const user = c.get("user");
+  const term = c.req.param("term");
+  if (!canRecord(term)) return c.notFound();
+  const post = await readPost(c);
+  if (!post) return refuse(c, 400, "Nothing was saved", "Open the term again and retry.");
+  // The page says whose it is: after another account signs in, an open page must not write to it.
+  if (post.user !== String(user.id)) return keepTyped(c, term, 403, post);
+  if (!(await mayWrite(c))) return keepTyped(c, term, 429, post);
+
+  const find = async () => (await listRecords(c.env.DB, user.id)).find((t) => t.term === term);
+  const changed = (now: TermRecord | undefined) => {
+    const message = "Changed in another tab or device. Saving again replaces it.";
+    return termForm(c, term, now, { status: 409, rows: post.rows, message });
+  };
+  const stored = await find();
+  if (post.base !== (stored?.updatedAt ?? "")) return changed(stored);
+
+  const checked =
+    post.intent === "save" ? checkRows(post.rows) : { ok: true as const, entries: [] };
+  if (!checked.ok) {
+    return termForm(c, term, stored, { status: 422, rows: post.rows, errors: checked.errors });
+  }
+  if (post.intent === "save" && !stored && checked.entries.length === 0) {
+    const message = "Nothing was saved. Enter at least one course.";
+    return termForm(c, term, stored, { status: 422, rows: post.rows, message });
+  }
+  const entries = byCode(checked.entries);
+  const unchanged = stored && JSON.stringify(entries) === JSON.stringify(stored.entries);
+  const done =
+    entries.length === 0
+      ? !stored || (await deleteTerm(c.env.DB, user.id, term, post.base))
+      : unchanged || (await saveTerm(c.env.DB, user.id, term, entries, post.base));
+  if (!done) {
+    const now = await find();
+    if (post.base || now) return changed(now);
+    const message = `Nothing was saved. You can record up to ${MAX_TERMS} terms.`;
+    return termForm(c, term, now, { status: 422, rows: post.rows, message });
+  }
+  return c.redirect(`/records?saved=${term}`, 303);
+});

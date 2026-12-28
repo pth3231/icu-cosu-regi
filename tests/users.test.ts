@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { findOrCreateUser } from "../src/db/users";
+import { findOrCreateUser, replaceSessionKey } from "../src/db/users";
 import { createTestDb } from "./helpers/db";
 
 let db: D1Database;
@@ -49,6 +49,47 @@ describe("findOrCreateUser", () => {
     await findOrCreateUser(db, { email: "ann@icu.ac.jp", googleSub: "sub-1" });
     const res = await findOrCreateUser(db, { email: "ANN@icu.ac.jp", googleSub: "sub-2" });
     expect(res).toEqual({ error: "email_taken" });
+  });
+});
+
+describe("session key", () => {
+  const keyIn = async () =>
+    (await db.prepare("SELECT session_key AS k FROM users").first<{ k: string }>())?.k;
+  const input = { email: "ann@icu.ac.jp", googleSub: "sub-1" };
+  const signIn = async () => {
+    const res = await findOrCreateUser(db, input);
+    if (!("user" in res)) throw new Error("sign-in failed");
+    return res.user;
+  };
+
+  it("is random for each account and stays the same on the next sign-in", async () => {
+    const first = await signIn();
+    expect(first.sessionKey.length).toBeGreaterThan(30);
+    expect(await keyIn()).toBe(first.sessionKey);
+    expect((await signIn()).sessionKey).toBe(first.sessionKey);
+    await db.prepare("DELETE FROM users").run();
+    expect((await signIn()).sessionKey).not.toBe(first.sessionKey);
+  });
+
+  it("is made at sign-in for a row that has none, once even when two sign-ins race", async () => {
+    // What the code live during the release inserts.
+    await db
+      .prepare("INSERT INTO users (email, google_sub) VALUES ('ann@icu.ac.jp', 'sub-1')")
+      .run();
+    expect(await keyIn()).toBe("");
+    const [a, b] = await Promise.all([signIn(), signIn()]);
+    expect(a.sessionKey).not.toBe("");
+    expect(b.sessionKey).toBe(a.sessionKey);
+    expect(await keyIn()).toBe(a.sessionKey);
+  });
+
+  it("is replaced only by a session that holds the current one", async () => {
+    const { id, sessionKey } = await signIn();
+    await replaceSessionKey(db, id, "old");
+    expect(await keyIn()).toBe(sessionKey);
+    await replaceSessionKey(db, id, sessionKey);
+    expect(await keyIn()).not.toBe(sessionKey);
+    expect(await keyIn()).not.toBe("");
   });
 });
 
