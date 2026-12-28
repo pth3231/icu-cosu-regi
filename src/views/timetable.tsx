@@ -93,7 +93,11 @@ export const timetablePage = () => (
                 </button>
               </fieldset>
               {/* Shown when there are majors: src/client/majors.ts fills it. As wide as its longest text. */}
-              <div id="tt-majors" class="tt-chips tt-note min-h-11 min-w-44 items-center" hidden />
+              <div id="tt-majors" class="tt-chips tt-note min-h-11 min-w-44 items-center" hidden>
+                <span id="tt-majors-off" hidden>
+                  The major filter is unavailable.
+                </span>
+              </div>
               <p id="tt-count" class="tt-count" role="status">
                 Loading…
               </p>

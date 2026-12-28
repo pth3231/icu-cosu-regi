@@ -42,7 +42,7 @@ export function renderList() {
   }
   const slot = state.slot ? cellRange(state.slot) : null;
   const found = searchCourses(
-    state.ofMajors(catalog.courses),
+    ofMajors(catalog.courses),
     {
       text: state.text,
       lang: state.lang,
@@ -67,8 +67,11 @@ export function renderList() {
         : what;
 }
 
-/** Shows the list from its top, after a filter changed. */
-export function refilter() {
+let ofMajors = (all: Course[]) => all;
+
+/** Shows the list from its top, after a filter changed. The major filter (majors.ts) hands in its own. */
+export function refilter(keep = ofMajors) {
+  ofMajors = keep;
   state.shown = PAGE;
   renderList();
 }

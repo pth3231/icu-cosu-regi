@@ -2,7 +2,7 @@
 import type { Day } from "../timetable/schedule";
 import { jstDate, KEEP_YEARS, openingTerm, sortTerms } from "../timetable/terms";
 import * as seen from "./changes";
-import { $, closeDialog, fail, onBackdrop, onClick, onEsc, root, say } from "./dom";
+import { $, closeDialog, fail, onClick, onDismiss, root, say } from "./dom";
 import { wireDrag } from "./drag";
 import { setView } from "./export";
 import { dragging, previewCard, renderNotice, renderPlan, rescueFocus } from "./grid";
@@ -119,8 +119,7 @@ function wire() {
     closeChanges();
     renderNotice(planCourses());
   });
-  onBackdrop(changesDlg, closeChanges);
-  onEsc(changesDlg, closeChanges);
+  onDismiss(changesDlg, closeChanges);
   const dlg = $<HTMLDialogElement>("tt-detail");
   onClick("tt-detail-close", () => closeDialog(dlg));
   onClick("tt-detail-remove", () => {
@@ -130,9 +129,7 @@ function wire() {
     if (planIds().includes(c.id)) removeCourse(c);
     else addCourse(c);
   });
-  onBackdrop(dlg, () => closeDialog(dlg));
-  const terms = termsDialog();
-  for (const d of [dlg, terms]) onEsc(d, () => closeDialog(d));
+  onDismiss(dlg, () => closeDialog(dlg));
   onClick("tt-edit-terms", openTerms);
   onClick("tt-add-go", addFromTerms);
   onClick("tt-remove", removeFromTerms);
@@ -150,7 +147,7 @@ function wire() {
   );
   onClick("tt-enroll-clear", clearEnrolled);
   onClick("tt-terms-close", closeTerms);
-  onBackdrop(terms, closeTerms);
+  onDismiss(termsDialog(), closeTerms);
   const cards = $("tt-list");
   const hovered = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>("li[data-id]");
   cards.addEventListener("mouseover", (e) => previewCard(hovered(e)));
@@ -221,17 +218,11 @@ async function start(): Promise<void> {
   if (user) root.dataset.user = String(user);
   wire(); // not sooner: a change before the stored plans are read would overwrite them
   if (index.body.majors) {
-    const row = $("tt-majors");
-    row.hidden = false; // before the list is drawn, so that the list does not move
+    $("tt-majors").hidden = false; // before the list is drawn, so that the list does not move
     import(root.dataset.majors as string)
-      .then((script: typeof import("./majors")) =>
-        script.open((keep) => {
-          state.ofMajors = keep;
-          refilter();
-        }),
-      )
+      .then((script: typeof import("./majors")) => script.open(refilter))
       .catch(() => {
-        row.textContent = "The major filter is unavailable.";
+        $("tt-majors-off").hidden = false;
       });
   }
   seen.open(root.dataset.user);

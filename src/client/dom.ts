@@ -5,8 +5,8 @@ export const $ = <T extends HTMLElement>(id: string) => document.getElementById(
 
 export const root = $("timetable");
 
-export const onClick = (id: string, fn: (e: MouseEvent) => void, opts?: AddEventListenerOptions) =>
-  $(id).addEventListener("click", fn, opts);
+export const onClick = (id: string, fn: (e: MouseEvent) => void) =>
+  $(id).addEventListener("click", fn);
 
 export const courses = (n: number) => `${n} ${n === 1 ? "course" : "courses"}`;
 
@@ -32,7 +32,6 @@ export function say(message: string, quiet = false) {
   const t = $("tt-toast");
   if (message && plans.takenByOther()) message = "Nothing changed. Sign in again to edit.";
   clearTimeout(toastTimer);
-  clearTimeout(toastHide);
   if (message) {
     t.classList.remove("tt-out");
     t.classList.toggle("sr-only", quiet);
@@ -40,16 +39,14 @@ export function say(message: string, quiet = false) {
     toastTimer = window.setTimeout(() => say(""), 5000);
   } else if (t.textContent) {
     t.classList.add("tt-out"); // fade out, then empty
-    toastHide = window.setTimeout(() => {
+    toastTimer = window.setTimeout(() => {
       t.textContent = "";
       t.classList.remove("tt-out");
     }, 200);
   }
 }
 
-let toastTimer = 0;
-
-let toastHide = 0;
+let toastTimer = 0; // until the message fades, then until it is empty
 
 const afterClose = new Map<HTMLDialogElement, (() => void)[]>();
 
@@ -58,12 +55,6 @@ function runAfterClose(d: HTMLDialogElement) {
   afterClose.delete(d);
   for (const fn of fns) fn();
 }
-
-/** Runs `close` on a tap beside the dialog. */
-export const onBackdrop = (d: HTMLDialogElement, close: () => void) =>
-  d.addEventListener("click", (e) => {
-    if (e.target === d) close();
-  });
 
 /**
  * Fades a dialog out before closing it. Reduced motion closes at once. `after` runs once the dialog
@@ -85,7 +76,7 @@ export function closeDialog(d: HTMLDialogElement, after?: () => void) {
     runAfterClose(d);
   };
   d.addEventListener("animationend", done, { once: true });
-  window.setTimeout(() => d.classList.contains("tt-closing") && done(), 400);
+  window.setTimeout(done, 400);
 }
 
 /** Esc fades a dialog out too. */
@@ -93,6 +84,14 @@ export function onEsc(d: HTMLDialogElement, close: () => void) {
   d.addEventListener("cancel", (e) => {
     e.preventDefault();
     close();
+  });
+}
+
+/** Runs `close` on Esc and on a tap beside the dialog. */
+export function onDismiss(d: HTMLDialogElement, close: () => void) {
+  onEsc(d, close);
+  d.addEventListener("click", (e) => {
+    if (e.target === d) close();
   });
 }
 

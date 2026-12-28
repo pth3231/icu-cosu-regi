@@ -1,11 +1,14 @@
 // The major filter of the course list. Its own script: the page loads it only when there are majors.
-import type { Course } from "../timetable/catalog";
 import { ofMajors } from "../timetable/filter";
 import { validateMajors } from "../timetable/majors";
 import { $, button, el } from "./dom";
+import type { refilter as Refilter } from "./list";
 
-/** Adds the filter to the page. Throws when the file is missing or broken, and then adds nothing. */
-export async function open(onPick: (keep: (all: Course[]) => Course[]) => void) {
+/**
+ * Adds the filter to the page. Throws when the file is missing or broken, and then adds nothing.
+ * The page hands over its `refilter`: this script has its own copy of the modules, with their own state.
+ */
+export async function open(refilter: typeof Refilter) {
   const res = await fetch("/catalog/majors.json");
   const file = validateMajors(res.ok && (await res.json()));
   if (!file.ok) throw new Error(file.errors[0]);
@@ -36,7 +39,7 @@ export async function open(onPick: (keep: (all: Course[]) => Course[]) => void) 
     const picked = boxes.filter((b) => b.checked).map((b) => b.value);
     opener.textContent = picked.length ? `Major (${picked.length})` : "Major";
     clear.hidden = !picked.length;
-    onPick((all) => ofMajors(all, picked, courses));
+    refilter((all) => ofMajors(all, picked, courses));
   };
   panel.addEventListener("change", pick);
   clear.addEventListener("click", () => {
