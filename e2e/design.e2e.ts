@@ -25,9 +25,9 @@ test("draws the phone's new plan button instead of typing a sign", async ({ page
   expect(box?.height).toBeGreaterThanOrEqual(43.5);
 });
 
-test("gives the footer link a 44px target", async ({ page }) => {
+test("gives the signed-out privacy link a 44px target", async ({ page }) => {
   await page.goto("/");
-  const link = page.getByRole("contentinfo").getByRole("link", { name: "Privacy" });
+  const link = page.getByRole("link", { name: "Privacy" });
   const box = await link.boundingBox();
   expect(box?.width).toBeGreaterThanOrEqual(43.5);
   expect(box?.height).toBeGreaterThanOrEqual(43.5);
