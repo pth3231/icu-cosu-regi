@@ -72,9 +72,17 @@ describe("the timetable page", () => {
 
   it.each([
     ["guest", ["/timetable", "/auth/login?from=timetable"], ["/", "/timetable"]],
-    ["student", ["/", "/timetable", "/records", "/professor"], ["/", "/timetable", "/records"]],
-    ["professor", ["/", "/timetable", "/records"], ["/", "/timetable", "/records"]],
-    ["admin", ["/", "/timetable", "/records", "/admin/requests"], ["/", "/timetable", "/records"]],
+    [
+      "student",
+      ["/", "/timetable", "/records", "/professor", "/account"],
+      ["/", "/timetable", "/records"],
+    ],
+    ["professor", ["/", "/timetable", "/records", "/account"], ["/", "/timetable", "/records"]],
+    [
+      "admin",
+      ["/", "/timetable", "/records", "/admin/requests", "/account"],
+      ["/", "/timetable", "/records"],
+    ],
   ])("holds the header and tab bar of a %s", (visitor, header, tabs) => {
     const [top, bottom] = linksFor(visitor);
     const leave = visitor === "guest" ? [] : ["/auth/switch", "/auth/logout"];
