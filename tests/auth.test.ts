@@ -270,7 +270,7 @@ describe("where a sign-in ends", () => {
       `/auth/callback?error=access_denied&state=${url.searchParams.get("state")}`,
       { headers: { cookie: oauth } },
     );
-    expect(await res.text()).toContain('href="/auth/login?from=timetable">');
+    expect(await res.text()).toContain('href="/auth/login?from=timetable"');
   });
 });
 

@@ -16,19 +16,19 @@ import {
   timesFrom,
 } from "../timetable/schedule";
 import { Layout } from "../views/layout";
+import { MessagePage } from "../views/message";
 import { SignInAgain } from "../views/sign-in-again";
 
 const adminOnly = createMiddleware<Env>(async (c, next) => {
   const user = c.get("user");
   if (user.role === "admin") return next();
   return c.html(
-    <Layout title="Admins only" user={user}>
-      <h1 class="text-2xl font-bold tracking-tight">Admins only</h1>
-      <p class="mt-2 text-ink-soft">Your account cannot open this page.</p>
-      <a href="/timetable" class="btn btn-primary mt-6">
-        Back to the timetable
-      </a>
-    </Layout>,
+    <MessagePage
+      title="Admins only"
+      text="Your account cannot open this page."
+      user={user}
+      link={{ href: "/timetable", text: "Back to the timetable" }}
+    />,
     403,
   );
 });

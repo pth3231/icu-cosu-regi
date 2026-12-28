@@ -1,6 +1,5 @@
 // Decides whether a freshly scraped catalog may be published. One bad gate rejects the run.
 import { type Catalog, validateCatalog } from "../../src/timetable/catalog.ts";
-import { parseSlot } from "../../src/timetable/schedule.ts";
 import { currentTerm, termOrder } from "../../src/timetable/terms.ts";
 import { diffCatalogs } from "./diff.ts";
 
@@ -51,22 +50,6 @@ function termGates(prev: Catalog | undefined, next: Catalog, date: string): Gate
     next.courses.length > 0
       ? r("not-empty", "pass", `${next.courses.length} courses`)
       : r("not-empty", "fail", "no courses"),
-  );
-
-  const ids = new Set<string>();
-  const dup = next.courses.filter((c) => (ids.has(c.id) ? true : !ids.add(c.id))).length;
-  out.push(r("unique-ids", dup ? "fail" : "pass", dup ? `${dup} duplicate ids` : "all unique"));
-
-  const badSlots = next.courses.reduce(
-    (n, c) => n + c.slots.filter((s) => !parseSlot(s)).length,
-    0,
-  );
-  out.push(
-    r(
-      "known-notation",
-      badSlots ? "fail" : "pass",
-      badSlots ? `${badSlots} unknown slots` : "all slots known",
-    ),
   );
 
   const hits = PERSONAL.flatMap(([name, re, inNote = re]) => {

@@ -4,7 +4,7 @@ import { decodeIdTokenPayload, validateClaims } from "../auth/claims";
 import { cookieSecret, HOST_COOKIE, signOut, startSession } from "../auth/session";
 import { findOrCreateUser, promoteIfAdmin } from "../db/users";
 import type { Env } from "../env";
-import { Layout } from "../views/layout";
+import { MessagePage } from "../views/message";
 
 const OAUTH_COOKIE = "oauth"; // sent as __Host-oauth
 const OAUTH_SECONDS = 600; // how long a started sign-in can be finished
@@ -22,16 +22,14 @@ const TIMETABLE = "/timetable"; // its script sends the plans that wait in this 
 type Next = "/" | typeof TIMETABLE;
 
 const notice = (title: string, message: string, next: Next = "/") => (
-  <Layout title={title}>
-    <h1 class="text-2xl font-bold tracking-tight">{title}</h1>
-    <p class="mt-2 max-w-prose text-ink-soft">{message}</p>
-    <a
-      class="btn btn-primary mt-5"
-      href={next === "/" ? "/auth/login" : "/auth/login?from=timetable"}
-    >
-      Try again
-    </a>
-  </Layout>
+  <MessagePage
+    title={title}
+    text={message}
+    link={{
+      href: next === "/" ? "/auth/login" : "/auth/login?from=timetable",
+      text: "Try again",
+    }}
+  />
 );
 
 export const auth = new Hono<Env>();

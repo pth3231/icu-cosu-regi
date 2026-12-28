@@ -25,9 +25,6 @@ export function fail(message: string): never {
   process.exit(1);
 }
 
-/** Today in Japan, as YYYY-MM-DD. */
-export const japanDate = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
-
 export function openSession(): Promise<Session> {
   const user = process.env.ICU_USER;
   const password = process.env.ICU_PASS;

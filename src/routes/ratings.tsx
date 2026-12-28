@@ -25,6 +25,7 @@ import type { Course } from "../timetable/catalog";
 import { loadCatalog } from "../timetable/load";
 import { currentTerm, jstDate } from "../timetable/terms";
 import { Layout } from "../views/layout";
+import { HOME, MessagePage } from "../views/message";
 
 const MAX_BODY = 16 * 1024;
 const CODE = /^[A-Z0-9]{1,10}$/;
@@ -45,24 +46,13 @@ const pairingUrl = (pairing: Pairing) => `/ratings/pairing?${new URLSearchParams
 /** Keeps the chosen term in a link, when there is one. */
 const inTerm = (term?: string): Record<string, string> => (term ? { term } : {});
 
-/** A short page for a request that cannot be answered. */
 const refuse = (
   c: Context<Env>,
   status: ContentfulStatusCode,
   title: string,
   text: string,
-  back = { href: "/", text: "Back to home" },
-) =>
-  c.html(
-    <Layout title={title} user={c.get("user")}>
-      <h1 class="text-2xl font-bold tracking-tight">{title}</h1>
-      <p class="mt-2 text-ink-soft">{text}</p>
-      <a href={back.href} class="btn btn-primary mt-5">
-        {back.text}
-      </a>
-    </Layout>,
-    status,
-  );
+  back = HOME,
+) => c.html(<MessagePage title={title} text={text} user={c.get("user")} link={back} />, status);
 
 const badRequest = (c: Context<Env>) =>
   refuse(c, 400, "That did not work", "Open the page again and retry.");
