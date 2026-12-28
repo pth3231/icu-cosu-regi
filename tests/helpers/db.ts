@@ -18,6 +18,9 @@ export async function migrate(db: D1Database, from = 1, to = Number.POSITIVE_INF
   }
 }
 
+/** The write limit of wrangler.jsonc, never reached. */
+export const noLimit: RateLimit = { limit: async () => ({ success: true }) };
+
 // A real local D1 (workerd) with every migration applied, or those up to `last`. Call dispose() when done.
 export async function createTestDb(last?: number) {
   const proxy = await getPlatformProxy<{ DB: D1Database }>({ persist: false });

@@ -134,3 +134,97 @@ describe("an open page after someone else took over the browser", () => {
     expect(plans.status(REF).text).toBe("Saved");
   });
 });
+
+describe("saving while the server cannot answer", () => {
+  const HOUR = 60 * 60_000;
+  const ok = (url: string, init: RequestInit) => {
+    if (init.method !== "PUT") return Response.json({ plans: [] });
+    const { name, courseIds } = JSON.parse(String(init.body));
+    return Response.json({
+      ...REF,
+      name,
+      courseIds,
+      updatedAt: `2026-10-01T00:00:0${url.length % 10}Z`,
+    });
+  };
+  let sent: string[];
+  let status: number; // of every answer; 200 answers for real
+
+  beforeEach(async () => {
+    sent = [];
+    status = 200;
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
+      sent.push(init.method ?? "GET");
+      return status === 200 ? ok(url, init) : new Response("", { status });
+    });
+  });
+
+  it.each([500, 429])("asks less and less often after a %i, with nothing to save", async (code) => {
+    status = code;
+    await plans.pull();
+    await vi.advanceTimersByTimeAsync(HOUR);
+    expect(sent.length).toBeGreaterThan(4);
+    expect(sent.length).toBeLessThan(13);
+  });
+
+  it.each([500, 429])("sends an unsaved plan less and less often after a %i", async (code) => {
+    await plans.pull();
+    sent = [];
+    status = code;
+    add("1");
+    await vi.advanceTimersByTimeAsync(HOUR);
+    expect(sent.length).toBeGreaterThan(4);
+    expect(sent.length).toBeLessThan(13);
+
+    status = 200; // no change by the student from here on
+    await vi.advanceTimersByTimeAsync(HOUR / 4);
+    expect(plans.status(REF).text).toBe("Saved");
+  });
+
+  it("still sends a change at once, and starts over with short waits after a success", async () => {
+    await plans.pull();
+    status = 500;
+    add("1");
+    await vi.advanceTimersByTimeAsync(HOUR);
+    status = 200;
+    add("2");
+    await settle();
+    expect(plans.status(REF).text).toBe("Saved");
+
+    status = 500;
+    add("3");
+    await settle();
+    status = 200;
+    await vi.advanceTimersByTimeAsync(50_000);
+    expect(plans.status(REF).text).toBe("Saved");
+  });
+
+  it("does not have every page ask at the same moment", async () => {
+    const waits = new Set<number>();
+    for (const luck of [0, 0.5, 0.99]) {
+      vi.spyOn(Math, "random").mockReturnValue(luck);
+      const timer = vi.spyOn(window, "setTimeout");
+      status = 500;
+      await plans.pull();
+      waits.add(Number(timer.mock.calls.at(-1)?.[1]));
+      vi.restoreAllMocks();
+    }
+    expect(waits.size).toBe(3);
+  });
+
+  it("stays quiet while nobody looks at the page, and tries once it is shown again", async () => {
+    await plans.pull();
+    status = 500;
+    add("1");
+    page.hidden = true;
+    await comeBack(); // hiding the page sends what is waiting
+    sent = [];
+    await vi.advanceTimersByTimeAsync(HOUR);
+    expect(sent).toEqual([]);
+    status = 200;
+    page.hidden = false;
+    await comeBack();
+    expect(sent).toEqual(["PUT"]);
+    expect(plans.status(REF).text).toBe("Saved");
+  });
+});
