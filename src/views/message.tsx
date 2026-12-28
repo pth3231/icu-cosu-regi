@@ -1,8 +1,10 @@
-import type { ComponentProps } from "hono/jsx";
-import { Layout } from "./layout";
+import { Layout, type Tab, type Viewer } from "./layout";
 
-type Props = Pick<ComponentProps<typeof Layout>, "title" | "user" | "tab"> & {
+type Props = {
+  title: string;
   text: string;
+  user?: Viewer;
+  tab?: Tab;
   link?: { href: string; text: string };
 };
 

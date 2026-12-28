@@ -13,8 +13,8 @@ import {
   UserIcon,
 } from "./icons";
 
-type Viewer = { role: Role } | null;
-type Tab = "home" | "timetable" | "records" | "role" | "account";
+export type Viewer = { role: Role } | null;
+export type Tab = "home" | "timetable" | "records" | "role" | "account";
 
 const navLink = (active: boolean) => `nav-link${active ? " nav-link-on" : ""}`;
 
