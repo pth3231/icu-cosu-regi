@@ -1,3 +1,10 @@
+import type { Course } from "../timetable/catalog";
+import { canAdd } from "../timetable/plan";
+import { $, root } from "./dom";
+import { renderPlan, setDragging } from "./grid";
+import { addCourse, clashTimer, removeCourse } from "./plan-ui";
+import { courseById, planCourses, times } from "./state";
+
 // Pointer-based drag for mouse, pen and touch. A mouse drags after a few pixels, a finger after a
 // long press (so scrolling still works). Taps and clicks are left alone: this only adds a path.
 
@@ -5,7 +12,7 @@ const MOUSE_DISTANCE = 6;
 const HOLD_MS = 400;
 const HOLD_SLOP = 8;
 
-export type DragOptions = {
+type DragOptions = {
   /** The element a pointerdown inside `root` starts dragging, or null to ignore it. */
   pick(target: HTMLElement): HTMLElement | null;
   /** Called once the drag really starts. Return false to refuse it. */
@@ -17,7 +24,7 @@ export type DragOptions = {
   end(item: HTMLElement): void;
 };
 
-export function makeDraggable(root: HTMLElement, o: DragOptions) {
+function makeDraggable(root: HTMLElement, o: DragOptions) {
   root.addEventListener("pointerdown", (down) => {
     if (down.button !== 0 || !down.isPrimary) return;
     const picked = o.pick(down.target as HTMLElement);
@@ -109,4 +116,53 @@ export function makeDraggable(root: HTMLElement, o: DragOptions) {
 // The dragged copy and the original never count as "under the pointer".
 function underPoint(x: number, y: number): Element | null {
   return document.elementsFromPoint(x, y).find((el) => !el.closest(".tt-ghost-drag")) ?? null;
+}
+
+// Drag is an extra path. Tapping Add, Remove and the detail sheet always work.
+export function wireDrag() {
+  let kind: "add" | "remove" | null = null;
+  let course: Course | undefined;
+  const inside = (under: Element | null, id: string) => !!under?.closest(`#${id}`);
+  makeDraggable(root, {
+    pick(target) {
+      // A card can be grabbed anywhere, its Add/Remove button included: a drag swallows the click.
+      return target.closest<HTMLElement>("li.tt-card, .tt-block");
+    },
+    start(item) {
+      if (item.matches(".tt-block")) {
+        kind = "remove";
+        course = courseById(item.dataset.block);
+        $("tt-trash").hidden = false;
+      } else {
+        kind = "add";
+        course = courseById(item.dataset.id);
+        if ($("tt-plan").offsetParent === null) return false; // the grid is not on screen (phone)
+        const verdict = course ? canAdd(planCourses(), course, times) : null;
+        // Only a time clash has a place on the grid to show; a duplicate or a full plan is told on drop.
+        if (course && verdict && (verdict.ok || verdict.reason === "clash")) {
+          renderPlan({ course, ok: verdict.ok });
+        }
+      }
+      setDragging(!!course);
+      return course ? undefined : false;
+    },
+    over(_item, under) {
+      $("tt-gridwrap").classList.toggle("tt-over", kind === "add" && inside(under, "tt-gridwrap"));
+      $("tt-trash").classList.toggle("tt-over", kind === "remove" && inside(under, "tt-trash"));
+    },
+    drop(_item, under) {
+      if (!course) return;
+      if (kind === "add" && inside(under, "tt-gridwrap")) addCourse(course);
+      if (kind === "remove" && inside(under, "tt-trash")) removeCourse(course);
+    },
+    end() {
+      setDragging(false);
+      $("tt-trash").hidden = true;
+      $("tt-trash").classList.remove("tt-over");
+      $("tt-gridwrap").classList.remove("tt-over");
+      if (kind === "add" && !clashTimer) renderPlan(); // a refused drop keeps its pop-up
+      kind = null;
+      course = undefined;
+    },
+  });
 }

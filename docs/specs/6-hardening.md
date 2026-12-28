@@ -137,6 +137,19 @@ In order of measured gain:
 6. **Split `src/client/timetable.ts`** (1,270 lines) into list, grid, plans, terms and drag modules. Behavior stays the same and the current tests must pass unchanged.
 7. **Drawing and memory.** Measure first. Reuse cards instead of rebuilding the list on each key press, and look for listeners and catalogs that are never released.
 
+   Result (#230): the script is the modules listed in [2-timetable.md](2-timetable.md), "As built". A course that stays in the results keeps its card. Only the course lists of the last two terms shown are held, and answered conflicts leave no listeners behind. An older term is read again from the browser's copy, which the browser then checks with one static file request. The script is 20,746 bytes compressed, 4 under its limit.
+
+   JavaScript heap in Chromium (laptop size, local server, after garbage collection), 3 terms with 2 plans each, changes being equal parts term, plan and search:
+
+   | | Before | After |
+   |---|---|---|
+   | Page just opened | 1.90 MB | 1.92 MB |
+   | Start: each kind of change made a few times | 3.08 MB | 2.92 MB |
+   | After 200 changes | 3.25 MB (+6%) | 3.13 MB (+7%) |
+   | After 1,600 changes | 3.45 MB (+12%) | 3.32 MB (+14%) |
+
+   Event listeners stay at 86 and no detached elements are left, before and after. The heap levels off after about 800 changes: what still grows is compiled code and the browser's own records. Against the page just opened it is over 10% either way, because code is compiled as features are first used.
+
 ## Phase 4: UI and UX
 
 A critique of every page on phone and laptop, for a student, a professor and the admin, covering first use, errors, empty states, slow or lost connections, keyboard and screen reader. Findings are ranked by how much they slow a student down. The top ones are fixed; the rest get issues.
