@@ -100,14 +100,17 @@ function fail(message: string) {
   box.hidden = false;
 }
 
+const coursesOf = (term = state.term) => state.catalogs.get(term)?.courses ?? [];
+const courseById = (id: string | undefined, term = state.term) =>
+  coursesOf(term).find((c) => c.id === id);
+
 /**
  * One request per file for the visit, unless a plan holds a course the kept list lacks: the list
  * may then be older than the plan, so it is read again before anything is removed as unknown.
  */
 async function loadCatalog(term: string): Promise<Catalog> {
   const cached = state.catalogs.get(term);
-  if (cached && termPlanned(term).every((id) => cached.courses.some((c) => c.id === id)))
-    return cached;
+  if (cached && termPlanned(term).every((id) => courseById(id, term))) return cached;
   // Static assets are revalidated on every request, so this reads the list published now.
   const res = await fetch(`/catalog/${term}.json`);
   if (!res.ok) throw new Error("catalog");
@@ -164,8 +167,7 @@ const draft = () => getPlan(plans.current(), state.term, slotNo());
 const planIds = () => draft().courseIds;
 
 const planCourses = (ids = planIds()): Course[] => {
-  const catalog = state.catalogs.get(state.term);
-  return ids.flatMap((id) => catalog?.courses.find((c) => c.id === id) ?? []);
+  return ids.flatMap((id) => courseById(id) ?? []);
 };
 
 function paintButton(li: HTMLElement, c: Course) {
@@ -289,7 +291,7 @@ function courseColours(plan: Course[]) {
 /** Names the first pair of the plan that overlaps, and says how many courses changed since they were last dismissed. */
 function renderNotice(plan: Course[]) {
   const [pair] = planClashes(plan, times);
-  const changed = seen.changes(state.term, state.catalogs.get(state.term)?.courses ?? []);
+  const changed = seen.changes(state.term, coursesOf());
   const box = $("tt-notice");
   const key = JSON.stringify([state.term, pair?.map((c) => c.id), changed.map((c) => c.id)]);
   if ((box.dataset.key ?? "") === key) return; // unchanged: not announced again, and focus stays
@@ -570,9 +572,8 @@ function place(
 }
 
 function syncButtons() {
-  const catalog = state.catalogs.get(state.term);
   for (const li of $("tt-list").querySelectorAll<HTMLElement>("li[data-id]")) {
-    const c = catalog?.courses.find((x) => x.id === li.dataset.id);
+    const c = courseById(li.dataset.id);
     if (c) paintButton(li, c);
   }
 }
@@ -648,9 +649,6 @@ function previewCard(li: HTMLElement | null) {
   previewId = id;
   renderPlan();
 }
-
-const courseById = (id: string | undefined) =>
-  state.catalogs.get(state.term)?.courses.find((c) => c.id === id);
 
 function openDetail(c: Course) {
   const dlg = $<HTMLDialogElement>("tt-detail");
@@ -802,14 +800,12 @@ function ask(c: Conflict): Promise<"mine" | "saved"> {
   });
 }
 
-/** A newer catalog may have dropped courses a saved plan still lists. */
+/** Only with the term's list loaded. A newer catalog may have dropped courses a saved plan still lists. */
 function pruneUnknown(term: string) {
-  const catalog = state.catalogs.get(term);
-  if (!catalog) return; // no list loaded: every saved id is kept
   let removed = 0;
   for (const n of [1, 2, 3]) {
     const ids = getPlan(plans.current(), term, n).courseIds;
-    const keep = ids.filter((id) => catalog.courses.some((c) => c.id === id));
+    const keep = ids.filter((id) => courseById(id, term));
     if (keep.length === ids.length) continue;
     removed += ids.length - keep.length;
     plans.change((s) => edit(s, term, n, { courseIds: keep }));
@@ -868,8 +864,7 @@ function changeItem(ch: Change): HTMLLIElement {
 
 // The Course changes dialog: what changed in the open term's plans since the notice was dismissed.
 function openChanges() {
-  const catalog = state.catalogs.get(state.term)?.courses ?? [];
-  $("tt-changes-list").replaceChildren(...seen.changes(state.term, catalog).map(changeItem));
+  $("tt-changes-list").replaceChildren(...seen.changes(state.term, coursesOf()).map(changeItem));
   $<HTMLDialogElement>("tt-changes").showModal();
 }
 
@@ -942,23 +937,21 @@ async function pickTerm(term: string) {
     refreshAll();
     return;
   }
-  try {
-    await loadCatalog(term);
-    await loadCatalog(term); // a plan may have changed while the list loaded
-    if (pick !== picks) return; // a later click won
+  // Read twice: a plan may have changed while the list loaded.
+  const fresh = await loadCatalog(term)
+    .then(() => loadCatalog(term))
+    .catch(() => null);
+  if (pick !== picks) return; // a later click won
+  // A list read before is still good to show. Nothing is removed against it.
+  if (state.catalogs.has(term)) {
     listed = term;
     $("tt-error").hidden = true;
-    trackChanges(term); // before pruneUnknown: a course it removes is still reported
-    pruneUnknown(term);
-    refreshAll();
-  } catch {
-    if (pick !== picks) return;
-    // A list read before is still good to show. Nothing is removed against it.
-    if (state.catalogs.has(term)) {
-      listed = term;
-      $("tt-error").hidden = true;
-      return refreshAll();
+    if (fresh) {
+      trackChanges(term); // before pruneUnknown: a course it removes is still reported
+      pruneUnknown(term);
     }
+    refreshAll();
+  } else {
     // Show the last list again rather than a blank page. With none yet, keep the chosen term.
     if (listed && state.terms.includes(listed)) {
       Object.assign(state, before, { term: listed });
@@ -1316,7 +1309,7 @@ function renderSheet() {
   const term = state.term;
   const slot = slotNo();
   const plan = planCourses();
-  const rows = sheetRows(planIds(), state.catalogs.get(term)?.courses ?? []);
+  const rows = sheetRows(planIds(), coursesOf(term));
   $("tt-sheet-title").textContent =
     `${termLabel(term)} · ${displayName(slot, getPlan(plans.current(), term, slot).name)}`;
   $("tt-sheet-rows").replaceChildren(
@@ -1437,7 +1430,7 @@ function wire() {
     });
   $("tt-changes-close").addEventListener("click", closeChanges);
   $("tt-changes-dismiss").addEventListener("click", () => {
-    seen.dismissChanges(state.term, state.catalogs.get(state.term)?.courses ?? []);
+    seen.dismissChanges(state.term, coursesOf());
     closeChanges();
     renderNotice(planCourses());
   });
@@ -1530,7 +1523,7 @@ async function start() {
       };
       // A list that cannot be read again removes nothing.
       if (state.catalogs.has(term)) loadCatalog(term).then(show, refreshAll);
-      else if (!state.catalogTerms.includes(term)) show();
+      else if (!state.catalogTerms.includes(term)) refreshAll(); // no list: nothing to check
     },
     ask,
     onWaiting: () => {
