@@ -4,7 +4,8 @@ import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } f
 import { type Catalog, validateCatalog } from "../../src/timetable/catalog.ts";
 import { readForms } from "./html.ts";
 import { ParseError } from "./parse.ts";
-import { academicYear, buildUpdate } from "./run.ts";
+import { capReport } from "./report.ts";
+import { academicYear, buildUpdate, failsRun } from "./run.ts";
 import { SignInError, signIn } from "./signin.ts";
 
 const SEARCH = "https://campus.icu.ac.jp/icumap/ehb/SearchCO.aspx";
@@ -80,7 +81,7 @@ try {
 }
 
 mkdirSync(".build", { recursive: true });
-writeFileSync(".build/catalog-report.md", result.report);
+writeFileSync(".build/catalog-report.md", capReport(result.report));
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, result.report);
 console.log(
   `verdict: ${result.verdict}; files to write: ${result.files.length}${dryRun ? " (dry run, none written)" : ""}`,
@@ -92,4 +93,4 @@ const changed = !dryRun && result.files.length > 0;
 if (changed) for (const f of result.files) writeFileSync(f.path, f.content);
 if (process.env.GITHUB_OUTPUT)
   appendFileSync(process.env.GITHUB_OUTPUT, `verdict=${result.verdict}\nchanged=${changed}\n`);
-if (result.verdict === "reject") process.exit(1);
+if (failsRun(result)) process.exit(1);
