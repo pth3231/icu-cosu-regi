@@ -2353,6 +2353,38 @@ test.describe("timetable page: inspect from the list, fade-out (#124)", () => {
     await expect(page.locator(`[data-block="${a.id}"]`)).toHaveCount(0);
   });
 
+  for (const [title, plan2] of [
+    ["also holds the course", (a: Course, _free: Course) => a],
+    ["does not hold the course", (_a: Course, free: Course) => free],
+  ] as const) {
+    test(`a course is removed from its own plan when the plan is switched meanwhile and the other plan ${title}`, async ({
+      page,
+    }) => {
+      await page.goto("/timetable");
+      const { a, free } = await pickPair(page);
+      const other = plan2(a, free as Course);
+      const plan = (c: Course) => ({ name: "", courseIds: [c.id], savedAt: null, dirty: false });
+      const store = { v: 1, plans: { "2026A/1": plan(a), "2026A/2": plan(other) } };
+      await page.evaluate(
+        (s) => localStorage.setItem("icu:timetable:v1", s),
+        JSON.stringify(store),
+      );
+      await page.reload();
+      await expect(page.locator(`[data-block="${a.id}"]`).first()).toBeAttached();
+      await page.evaluate((id) => {
+        document.querySelector<HTMLElement>(`[data-block="${id}"]`)?.click();
+        document.getElementById("tt-detail-remove")?.click();
+        document.querySelector<HTMLElement>('#tt-plans [data-slot="2"]')?.click();
+      }, a.id);
+      await expect(page.locator("#tt-toast")).toHaveText(`Removed ${a.code}.`);
+      const left = await page.evaluate(() => {
+        const { plans } = JSON.parse(localStorage.getItem("icu:timetable:v1") ?? "{}");
+        return [plans["2026A/1"].courseIds, plans["2026A/2"].courseIds];
+      });
+      expect(left).toEqual([[], [other.id]]);
+    });
+  }
+
   test("a dialog fades out before it closes", async ({ page }, info) => {
     await signIn(page, "student");
     await openPlanPage(page);

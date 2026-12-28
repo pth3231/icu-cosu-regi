@@ -162,10 +162,12 @@ describe("caching of static files", () => {
 });
 
 describe("logs", () => {
-  it("leave out query strings, in production and in previews", () => {
+  // The host's entry for each request holds its headers, and with them the IP address.
+  it("leave out query strings and request entries, in production and in previews", () => {
     const config = readFileSync("wrangler.jsonc", "utf8");
     const blocks = config.match(/"observability"/g);
     expect(blocks).toHaveLength(2);
     expect(config.match(/"redact_query_string": true/g)).toHaveLength(2);
+    expect(config.match(/"invocation_logs": false/g)).toHaveLength(2);
   });
 });
