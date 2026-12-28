@@ -68,12 +68,12 @@
     min-height: 44px;
     align-items: center;
     justify-content: center;
-    gap: 0.4rem;
+    gap: 0.5rem;
     /* The 4px transparent border keeps a 44px tap target around a 36px pill. */
     border: 4px solid transparent;
     background-clip: padding-box;
     border-radius: 999px;
-    padding: 0 1.05rem;
+    padding: 0 1rem;
     font-size: 0.8125rem;
     font-weight: 600;
     letter-spacing: 0.01em;
@@ -117,7 +117,7 @@
     border-top: 1px solid var(--color-line);
     border-radius: 1.25rem 1.25rem 0 0;
     background: var(--color-surface);
-    padding: 0.35rem 0.6rem calc(0.35rem + env(safe-area-inset-bottom));
+    padding: 0.25rem 0.5rem calc(0.25rem + env(safe-area-inset-bottom));
     box-shadow: 0 -12px 28px -16px rgb(43 29 18 / 0.35);
   }
   .tab {
@@ -127,7 +127,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.15rem;
+    gap: 0.25rem;
     font-size: 0.6875rem;
     font-weight: 600;
     color: var(--color-ink-soft);
@@ -155,10 +155,8 @@
   .nav-tray {
     display: flex;
     align-items: center;
-    gap: 0.1rem;
     border-radius: 999px;
     background: color-mix(in srgb, var(--color-sunken) 60%, transparent);
-    padding: 0.1rem;
     box-shadow: inset 0 0 0 1px var(--color-line);
   }
   .nav-link {
@@ -168,7 +166,7 @@
     border: 4px solid transparent;
     background-clip: padding-box;
     border-radius: 999px;
-    padding: 0 0.95rem;
+    padding: 0 1rem;
     font-size: 0.875rem;
     font-weight: 500;
     color: var(--color-ink-soft);
@@ -197,7 +195,7 @@
     border: 1px solid var(--color-line);
     border-radius: 1rem;
     background: var(--color-surface);
-    padding: 0.5rem 0.9rem;
+    padding: 0.5rem 1rem;
   }
   .field::placeholder {
     color: var(--color-ink-soft);
@@ -219,7 +217,7 @@
     text-align: left;
   }
   .record-table th {
-    padding-block: 0.4rem;
+    padding-block: 0.5rem;
     font-size: 0.8125rem;
     color: var(--color-ink-soft);
   }
@@ -264,7 +262,7 @@
     min-height: 44px;
     align-items: center;
     align-self: end;
-    gap: 0.6rem;
+    gap: 0.5rem;
   }
   @media (max-width: 767px) {
     .record-table thead {
@@ -281,7 +279,7 @@
     .record-table tbody tr {
       display: block;
       border-top: 1px solid var(--color-line);
-      padding-block: 0.6rem;
+      padding-block: 0.5rem;
     }
     .record-table td {
       border-top: 0;
@@ -293,7 +291,7 @@
     .record-row {
       display: grid;
       grid-template-columns: 9rem minmax(0, 1fr) 6rem 4.5rem 9rem 4.5rem;
-      gap: 0.6rem;
+      gap: 0.5rem;
     }
     .record-head {
       align-items: end;
@@ -303,7 +301,7 @@
     }
     .record-row {
       position: relative;
-      padding-block: 0.3rem;
+      padding-block: 0.25rem;
     }
     .record-row + .record-row {
       border-top: 0;
@@ -328,7 +326,7 @@
     height: 100%;
     min-height: 0;
     flex-direction: column;
-    gap: 0.7rem;
+    gap: 0.5rem;
   }
   .tt-switch {
     display: grid;
@@ -342,7 +340,7 @@
   .tt-switch button {
     min-height: 44px;
     border-radius: 0.75rem;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     font-weight: 600;
     color: var(--color-ink-soft);
   }
@@ -359,10 +357,10 @@
   .tt-terms {
     display: flex;
     flex: none;
-    min-height: 3.05rem; /* as with its buttons, so the page does not jump when they load */
-    gap: 0.6rem;
+    min-height: 3.25rem; /* as with its buttons, so the page does not jump when they load */
+    gap: 0.5rem;
     overflow-x: auto;
-    padding: 0.15rem;
+    padding: 0.25rem;
     scrollbar-width: none;
   }
   /* Many terms: show where the row can go. Touch screens show it only while scrolling. */
@@ -405,7 +403,7 @@
     background-clip: padding-box;
     border-radius: 999px;
     background-color: var(--color-surface);
-    padding: 0 0.95rem;
+    padding: 0 1rem;
     font-size: 0.75rem;
     font-weight: 600;
     color: var(--color-ink-soft);
@@ -458,12 +456,11 @@
   }
   @media (max-width: 480px) {
     #tt-plans {
-      gap: 0.15rem;
+      gap: 0;
       padding-inline: 0;
     }
     #tt-plans > button {
-      padding: 0 0.2rem;
-      font-size: 0.875rem;
+      padding: 0 0.5rem;
     }
     #tt-plans > .tt-more-btn {
       min-width: 44px;
@@ -487,17 +484,17 @@
     flex: none;
     flex-wrap: wrap;
     align-items: center;
-    column-gap: 0.3rem;
+    column-gap: 0.25rem;
     font-size: 0.8125rem;
     font-weight: 600;
     color: var(--color-danger);
   }
   .tt-notice:empty {
-    margin-top: -0.7rem; /* takes back the frame's gap */
+    margin-top: -0.5rem; /* takes back the frame's gap */
   }
   /* The wrapper stays in the page so its warning is announced; hidden, it gives back the gap. */
   .tt-away:has(> [hidden]) {
-    margin-top: -0.7rem;
+    margin-top: -0.5rem;
   }
   .tt-notice-course {
     min-width: 44px;
@@ -525,18 +522,18 @@
     display: flex;
     min-height: 0;
     flex-direction: column;
-    gap: 0.55rem;
+    gap: 0.5rem;
   }
   .tt-search {
     display: flex;
     flex: none;
     flex-direction: column;
-    gap: 0.8rem;
-    padding: 0.15rem;
+    gap: 0.75rem;
+    padding: 0.25rem;
   }
   .tt-chips {
     display: flex;
-    gap: 0.6rem;
+    gap: 0.5rem;
     overflow-x: auto;
   }
   .tt-scroll {
@@ -544,14 +541,14 @@
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 0.15rem 0.5rem 1.25rem 0.15rem;
+    padding: 0.25rem 0.5rem 1.25rem 0.25rem;
     scrollbar-width: thin;
     scrollbar-color: var(--color-line) transparent;
   }
   .tt-list {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
+    gap: 0.5rem;
   }
   .tt-card,
   .tt-block {
@@ -567,7 +564,7 @@
     align-items: center;
     border-radius: 1.25rem;
     background: var(--color-surface);
-    padding: 0.9rem 0.95rem 0.9rem 1.1rem;
+    padding: 1.25rem;
     box-shadow:
       inset 0 0 0 1px var(--color-line),
       0 1px 2px rgb(60 38 12 / 0.04);
@@ -590,7 +587,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.5rem;
     font-size: 0.75rem;
   }
   .tt-code {
@@ -620,7 +617,7 @@
     text-underline-offset: 3px;
   }
   .tt-title {
-    margin-top: 0.3rem;
+    margin-top: 0.25rem;
     font-size: 0.875rem;
     font-weight: 600;
     line-height: 1.35;
@@ -631,7 +628,7 @@
   }
   .tt-slots {
     overflow-wrap: anywhere;
-    margin-top: 0.4rem;
+    margin-top: 0.5rem;
     font-size: 0.8125rem;
     font-weight: 500;
   }
@@ -661,7 +658,6 @@
     flex: none;
     min-width: 0;
     flex-direction: column;
-    gap: 0.1rem;
   }
   .tt-termrow {
     display: grid;
@@ -700,23 +696,23 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 0.3rem 0.7rem;
+    gap: 0.25rem 0.75rem;
     padding: 0 0.25rem;
   }
   .tt-summary {
     display: inline-flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.5rem;
     font-size: 0.875rem;
     font-weight: 600;
   }
   .tt-credits {
     display: inline-flex;
     align-items: baseline;
-    gap: 0.3rem;
+    gap: 0.25rem;
     border-radius: 999px;
     background: var(--color-ink);
-    padding: 0.2rem 0.8rem 0.2rem 0.7rem;
+    padding: 0.25rem 0.75rem;
     font-size: 0.75rem;
     color: var(--color-surface);
   }
@@ -729,7 +725,7 @@
   .tt-save {
     border-radius: 999px;
     background: var(--color-sunken);
-    padding: 0.15rem 0.75rem;
+    padding: 0.25rem 0.75rem;
     font-size: 0.75rem;
     font-weight: 600;
     color: var(--color-ink-soft);
@@ -747,16 +743,15 @@
   }
   @media (max-width: 480px) {
     .tt-bar {
-      gap: 0.2rem 0.45rem;
+      gap: 0.25rem 0.5rem;
     }
     .tt-save {
-      padding: 0.1rem 0.55rem;
+      padding: 0.25rem 0.5rem;
       font-size: 0.6875rem;
     }
     #tt-save-now,
     #tt-sign-in {
-      padding: 0 0.7rem;
-      font-size: 0.75rem;
+      padding: 0 0.75rem;
     }
   }
   .tt-note {
@@ -822,7 +817,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.4rem 0.6rem;
+    gap: 0.5rem;
   }
   .tt-regsheet-bar h2 {
     flex: 1 1 8.5rem;
@@ -838,7 +833,7 @@
   }
   .tt-regtable th,
   .tt-regtable td {
-    padding: 0.5rem 0.6rem;
+    padding: 0.5rem;
     border-bottom: 1px solid var(--color-line);
     text-align: left;
     vertical-align: top;
@@ -851,7 +846,7 @@
     white-space: normal;
   }
   .tt-regsheet-total {
-    margin-top: 0.8rem;
+    margin-top: 0.75rem;
     text-align: right;
   }
   /* Screen only: paper is this narrow too, and there the table fits. */
@@ -875,7 +870,7 @@
       position: relative;
       display: block;
       border: 0;
-      padding: 0.1rem 0 0.1rem 5.5rem;
+      padding: 0 0 0 5.5rem;
     }
     .tt-regtable td:empty {
       display: none;
@@ -1060,13 +1055,11 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.1rem;
     overflow: hidden;
     /* A transparent border insets the colour from the cell, so the grid lines stay visible. */
     border: 4px solid transparent;
     background-clip: padding-box;
     border-radius: 1rem;
-    padding: 0.1rem 0;
     font-size: 0.6875rem;
     font-weight: 700;
     line-height: 1.1;
@@ -1109,7 +1102,7 @@
     transform: translate(-50%, calc(-100% - 6px));
     border-radius: 0.6rem;
     background: var(--color-danger);
-    padding: 0.3rem 0.6rem;
+    padding: 0.25rem 0.5rem;
     font-size: 0.75rem;
     font-weight: 700;
     color: var(--color-surface);
@@ -1183,7 +1176,7 @@
   .tt-block-tag {
     border-radius: 999px;
     background: var(--color-ink);
-    padding: 0 0.35rem;
+    padding: 0 0.25rem;
     font-size: 0.58rem;
     color: var(--color-surface);
   }
@@ -1280,7 +1273,7 @@
     transform: translateX(-50%);
     border-radius: 1rem;
     background: var(--color-ink);
-    padding: 0.7rem 1.1rem;
+    padding: 0.75rem 1rem;
     font-size: 0.875rem;
     font-weight: 600;
     color: var(--color-surface);
@@ -1300,7 +1293,7 @@
   }
   .tt-skip {
     flex: none;
-    padding: 0.75rem 0.15rem;
+    padding: 0.75rem 0.25rem;
     text-decoration: underline;
   }
   .tt-skip:not(:focus) {

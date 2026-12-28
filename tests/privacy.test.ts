@@ -28,7 +28,8 @@ describe("/privacy", () => {
       "The courses you record as taken: term, code, title, credits, and passed or not passed. No grades.",
     );
     expect(html).toContain("Your saved timetables.");
-    expect(html).toContain("Later: your course ratings.");
+    expect(html).toContain("Your course ratings: the course, the professor and your scores.");
+    expect(html).not.toContain("Later:");
   });
 
   it("says how long a sign-in lasts and what stays in the browser", async () => {

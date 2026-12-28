@@ -33,7 +33,7 @@ home.get("/", (c) => {
       {user ? (
         <div class="grid gap-6 md:grid-cols-[1.4fr_1fr]">
           <section class="panel self-start">
-            <h1 class="text-2xl font-bold tracking-tight md:text-3xl">Your timetable</h1>
+            <h1 class="text-2xl font-bold tracking-tight">Your timetable</h1>
             <p class="mt-2 max-w-prose text-ink-soft">
               Search courses and build a weekly plan. Your plans are saved to your account.
             </p>

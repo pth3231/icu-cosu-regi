@@ -158,7 +158,7 @@ const TimesPage = ({
   <Layout title="Period times" user={user} tab="role">
     <h1 class="text-2xl font-bold tracking-tight">Period times</h1>
     {done && (
-      <p role="status" class="mt-2 font-medium text-ok">
+      <p role="status" class="mt-4 rounded-2xl bg-sunken px-4 py-3 font-medium">
         {done}
       </p>
     )}
@@ -173,8 +173,8 @@ const TimesPage = ({
       Professor requests
     </a>
     {errors.length > 0 && (
-      <div role="alert" class="panel mt-4" tabindex={-1} autofocus>
-        <h2 class="text-lg font-bold text-danger">Nothing was saved. Fix these times:</h2>
+      <div role="alert" class="tt-error" tabindex={-1} autofocus>
+        <h2 class="text-lg font-bold">Nothing was saved. Fix these times:</h2>
         <ul>
           {errors.map((e) => (
             <li>
@@ -228,8 +228,14 @@ const TimesPage = ({
     <form method="post" action="/admin/times/reset" class="panel mt-8 max-w-xl">
       <h2 class="text-lg font-bold">Reset</h2>
       <label class="flex min-h-11 items-center gap-3">
-        <input type="checkbox" name="confirm" value="yes" required class="size-5 flex-none" />I want
-        the official times back
+        <input
+          type="checkbox"
+          name="confirm"
+          value="yes"
+          required
+          class="size-5 flex-none accent-ink"
+        />
+        I want the official times back
       </label>
       <button type="submit" class="btn btn-quiet mt-2">
         Reset times
