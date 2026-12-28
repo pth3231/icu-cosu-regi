@@ -4,7 +4,7 @@ import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { OFFICIAL, readTimes, type Times } from "../src/timetable/schedule";
 import { noAssets } from "./helpers/assets";
-import { createTestDb } from "./helpers/db";
+import { createTestDb, noLimit } from "./helpers/db";
 
 const ORIGIN = "http://localhost:8787";
 let env: Bindings;
@@ -17,6 +17,7 @@ beforeAll(async () => {
     DB: t.db,
     ASSETS: noAssets,
     SESSION_SECRET: "test-secret-test-secret-test-secret",
+    WRITES: noLimit,
     ENVIRONMENT: "dev",
   } as Bindings;
 });

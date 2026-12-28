@@ -29,11 +29,10 @@ import {
   slotsOf,
 } from "../timetable/store";
 import {
-  currentTerm,
   formatPeriod,
   formatSlots,
-  jstDate,
   KEEP_YEARS,
+  openingTerm,
   sortTerms,
   termAge,
   termLabel,
@@ -125,6 +124,12 @@ const el = (tag: string, cls = "", text = "") => {
   return e;
 };
 
+function button(cls: string, text = "") {
+  const b = el("button", cls, text) as HTMLButtonElement;
+  b.type = "button";
+  return b;
+}
+
 function card(c: Course): HTMLLIElement {
   const li = el("li", "tt-card") as HTMLLIElement;
   li.dataset.id = c.id;
@@ -136,16 +141,14 @@ function card(c: Course): HTMLLIElement {
   if (c.lang) head.appendChild(el("span", "tt-meta", { E: "EN", J: "JP", O: "Other" }[c.lang]));
   li.appendChild(head);
   const title = el("p", "tt-title");
-  const open = el("button", "tt-title-btn", c.title) as HTMLButtonElement;
-  open.type = "button";
+  const open = button("tt-title-btn", c.title);
   open.setAttribute("aria-label", `Details ${c.code} ${c.title}`);
   title.appendChild(open);
   li.appendChild(title);
   const sub = [c.titleJa, c.instructors.join(", ")].filter(Boolean).join(" · ");
   if (sub) li.appendChild(el("p", "tt-sub", sub));
   li.appendChild(el("p", "tt-slots", formatSlots(c.slots, c.practice)));
-  const b = el("button", "btn tt-add") as HTMLButtonElement;
-  b.type = "button";
+  const b = button("btn tt-add");
   b.dataset.add = c.id;
   li.appendChild(b);
   paintButton(li, c);
@@ -293,8 +296,7 @@ function renderNotice(plan: Course[]) {
   box.dataset.key = key;
   if (!pair && !changed.length) return box.replaceChildren();
   const open = (c: Course) => {
-    const btn = el("button", "tt-notice-course", c.code) as HTMLButtonElement;
-    btn.type = "button";
+    const btn = button("tt-notice-course", c.code);
     btn.dataset.course = c.id;
     return btn;
   };
@@ -309,8 +311,7 @@ function renderNotice(plan: Course[]) {
       ...(signedIn ? [el("span", "", " Changes are not saved until then.")] : []),
     );
   if (changed.length) {
-    const btn = el("button", "btn btn-quiet", "See changes") as HTMLButtonElement;
-    btn.type = "button";
+    const btn = button("btn btn-quiet", "See changes");
     btn.dataset.changes = "";
     parts.push(
       el("span", "", `${changed.length} ${changed.length === 1 ? "course" : "courses"} changed`),
@@ -422,8 +423,7 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
       if (row.label !== "Lunch") {
         const period = Number(row.label);
         if (!takenAt(blocks, { day: d, period })) {
-          const b = el("button", "tt-cell-btn") as HTMLButtonElement;
-          b.type = "button";
+          const b = button("tt-cell-btn");
           b.dataset.day = d;
           b.dataset.period = String(period);
           b.setAttribute(
@@ -435,8 +435,7 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
         }
         // A super class has its own times, so it gets its own strip in the cell.
         if (parseSlot(`*${period}/${d}`) && !takenAt(blocks, { day: d, period, super: true })) {
-          const b = el("button", "tt-super-btn", "Super") as HTMLButtonElement;
-          b.type = "button";
+          const b = button("tt-super-btn", "Super");
           b.dataset.day = d;
           b.dataset.period = String(period);
           b.dataset.super = "true";
@@ -465,9 +464,8 @@ function renderPlan(ghost?: { course: Course; ok: boolean }) {
   const side = lanes(blocks);
   for (const [i, b] of blocks.entries()) {
     const course = plan.find((c) => c.id === b.id) as Course;
-    const btn = el("button", `tt-block tt-c${colours.get(b.id)}`) as HTMLButtonElement;
+    const btn = button(`tt-block tt-c${colours.get(b.id)}`);
     if (lastGrid.key === key && !lastGrid.ids.has(b.id)) btn.classList.add("tt-new");
-    btn.type = "button";
     btn.dataset.block = b.id;
     place(btn, b, shape, side[i]);
     if ((side[i]?.of ?? 1) > 1) btn.classList.add("tt-shared");
@@ -697,20 +695,14 @@ function renderPlanBar() {
   $("tt-plans").replaceChildren(
     $("tt-plans").querySelector("legend") as HTMLElement,
     ...slotsOf(plans.current(), state.term).map((n) => {
-      const b = el(
-        "button",
-        "",
-        displayName(n, getPlan(plans.current(), state.term, n).name),
-      ) as HTMLButtonElement;
-      b.type = "button";
+      const b = button("", displayName(n, getPlan(plans.current(), state.term, n).name));
       b.dataset.slot = String(n);
       b.setAttribute("aria-pressed", String(n === ref.slot));
       return b;
     }),
     (() => {
       const full = slotsOf(plans.current(), state.term).length === 3;
-      const b = el("button", "tt-more-btn") as HTMLButtonElement;
-      b.type = "button";
+      const b = button("tt-more-btn");
       b.id = "tt-new-plan";
       b.disabled = full;
       if (full) {
@@ -885,8 +877,7 @@ function renderTerms() {
   const box = $("tt-terms");
   box.replaceChildren(
     ...state.terms.map((t) => {
-      const b = el("button", "", t) as HTMLButtonElement;
-      b.type = "button";
+      const b = button("", t);
       b.dataset.term = t;
       b.setAttribute("aria-label", `${t}, ${termLabel(t)}`); // starts with the visible text
       b.setAttribute("aria-pressed", String(t === state.term));
@@ -915,12 +906,9 @@ function markFades(row: HTMLElement) {
   row.classList.toggle("more-end", row.scrollLeft + row.clientWidth < row.scrollWidth - padEnd - 1);
 }
 
-/** The server's date: the retention limit does not depend on the device's clock. */
-const serverDay = () => $("timetable").dataset.today ?? jstDate(Date.now());
-
 /** The chips: the student's terms, without any past the retention limit. */
 const visibleTerms = (s: Store) =>
-  shownTerms(s, state.catalogTerms).filter((t) => termAge(t, serverDay()) !== "obsolete");
+  shownTerms(s, state.catalogTerms).filter((t) => termAge(t, plans.today()) !== "obsolete");
 
 function refreshTerms() {
   const next = visibleTerms(plans.current());
@@ -1060,7 +1048,7 @@ function addFromTerms() {
   const year = yearOf($<HTMLInputElement>("tt-add-year"));
   if (year === null) return termMsg("Enter a year from 2000 to 2100.");
   const term = `${year}${$<HTMLElement & { value: string }>("tt-add-season").value}`;
-  const age = termAge(term, serverDay());
+  const age = termAge(term, plans.today());
   if (age === "obsolete")
     return termMsg(`The ${term} schedule is obsolete: it is over ${KEEP_YEARS} years old.`);
   if (age === "future") return termMsg(`${term} is more than ${KEEP_YEARS} years ahead.`);
@@ -1101,7 +1089,7 @@ function enrollFromTerms() {
   const year = yearOf($<HTMLInputElement>("tt-enroll-year"));
   if (year === null) return termMsg("Enter a year from 2000 to 2100.");
   const term = `${year}${$<HTMLElement & { value: string }>("tt-enroll-season").value}`;
-  if (termAge(term, serverDay()) === "future")
+  if (termAge(term, plans.today()) === "future")
     return termMsg(`${term} is more than ${KEEP_YEARS} years ahead.`);
   plans.change((s) => setEnrolled(s, term));
   // Earlier terms may have dropped out of the list: move to the enrolled term if so.
@@ -1568,15 +1556,8 @@ async function start() {
     $("tt-count").textContent = "No course list has been published yet.";
     return;
   }
-  const today = serverDay();
-  const now = currentTerm(today);
   const remembered = plans.current().active?.term ?? "";
-  const first = state.terms.includes(remembered)
-    ? remembered
-    : state.terms.includes(now)
-      ? now
-      : (state.terms.at(-1) ?? "");
-  await pickTerm(first);
+  await pickTerm(openingTerm(state.terms, remembered, plans.today()));
   await plans.pull();
 }
 
