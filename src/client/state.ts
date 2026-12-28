@@ -24,6 +24,7 @@ export const state = {
   catalogs: new Map<string, Catalog>(),
   text: "",
   lang: "" as "" | "E" | "J",
+  ofMajors: (all: Course[]) => all, // replaced by majors.ts, when there are majors
   shown: PAGE,
   slot: null as { day: Day; period: number; super?: boolean } | null,
 };

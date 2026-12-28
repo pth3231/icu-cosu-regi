@@ -4,7 +4,7 @@ import { searchCourses } from "../timetable/filter";
 import { formatCredits } from "../timetable/plan";
 import { formatSlots, termLabel } from "../timetable/terms";
 import { $, button, courses, el } from "./dom";
-import { cellRange, planCourses, planIds, state, times } from "./state";
+import { cellRange, PAGE, planCourses, planIds, state, times } from "./state";
 
 /** The cards in the list, so that a course that stays keeps its card. */
 let cards = new Map<Course, HTMLLIElement>();
@@ -42,7 +42,7 @@ export function renderList() {
   }
   const slot = state.slot ? cellRange(state.slot) : null;
   const found = searchCourses(
-    catalog.courses,
+    state.ofMajors(catalog.courses),
     {
       text: state.text,
       lang: state.lang,
@@ -65,6 +65,12 @@ export function renderList() {
       : slot
         ? `${what} fit this time`
         : what;
+}
+
+/** Shows the list from its top, after a filter changed. */
+export function refilter() {
+  state.shown = PAGE;
+  renderList();
 }
 
 export function noCourses(msg = "") {

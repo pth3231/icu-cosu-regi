@@ -1,4 +1,5 @@
 import type { Role } from "../db/users";
+import { built } from "./files";
 import { DotsIcon } from "./icons";
 import { Header, Layout, TabBar } from "./layout";
 
@@ -22,7 +23,12 @@ export const timetablePage = () => (
         </template>
       );
     })}
-    <div id="timetable" class="tt-frame" data-view="courses">
+    <div
+      id="timetable"
+      class="tt-frame"
+      data-view="courses"
+      data-majors={built("src/client/majors.ts")}
+    >
       <h1 class="sr-only">Timetable</h1>
       <fieldset class="tt-switch tt-fieldset lg:hidden">
         <legend class="sr-only">View</legend>
@@ -86,6 +92,8 @@ export const timetablePage = () => (
                   Japanese
                 </button>
               </fieldset>
+              {/* Shown when there are majors: src/client/majors.ts fills it. As wide as its longest text. */}
+              <div id="tt-majors" class="tt-chips tt-note min-h-11 min-w-44 items-center" hidden />
               <p id="tt-count" class="tt-count" role="status">
                 Loading…
               </p>

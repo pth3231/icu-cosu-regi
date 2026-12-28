@@ -235,7 +235,7 @@ test("static files carry the same security headers as pages, and how long to kee
   expect(names.length).toBeGreaterThan(8);
   const html = await (await request.get("/timetable")).text();
   const built = html.match(/\/assets\/[^"]+/g) ?? [];
-  expect(built).toHaveLength(2);
+  expect(built).toHaveLength(3); // styles, script, and the script of the major filter
   const files: Record<string, string> = {
     "/timetable": "public, max-age=0, must-revalidate",
     "/catalog/index.json": "public, max-age=0, must-revalidate",
