@@ -1,12 +1,13 @@
 import { type Context, Hono } from "hono";
 import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
 import { decodeIdTokenPayload, validateClaims } from "../auth/claims";
-import { cookieSecret, signOut, startSession } from "../auth/session";
+import { cookieSecret, HOST_COOKIE, signOut, startSession } from "../auth/session";
 import { findOrCreateUser, promoteIfAdmin } from "../db/users";
 import type { Env } from "../env";
-import { Layout } from "../views/layout";
+import { MessagePage } from "../views/message";
 
-const OAUTH_COOKIE = "oauth";
+const OAUTH_COOKIE = "oauth"; // sent as __Host-oauth
+const OAUTH_SECONDS = 600; // how long a started sign-in can be finished
 const GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
 
@@ -21,16 +22,14 @@ const TIMETABLE = "/timetable"; // its script sends the plans that wait in this 
 type Next = "/" | typeof TIMETABLE;
 
 const notice = (title: string, message: string, next: Next = "/") => (
-  <Layout title={title}>
-    <h1 class="text-2xl font-bold tracking-tight">{title}</h1>
-    <p class="mt-2 max-w-prose text-ink-soft">{message}</p>
-    <a
-      class="btn btn-primary mt-5"
-      href={next === "/" ? "/auth/login" : "/auth/login?from=timetable"}
-    >
-      Try again
-    </a>
-  </Layout>
+  <MessagePage
+    title={title}
+    text={message}
+    link={{
+      href: next === "/" ? "/auth/login" : "/auth/login?from=timetable",
+      text: "Try again",
+    }}
+  />
 );
 
 export const auth = new Hono<Env>();
@@ -47,9 +46,9 @@ auth.get("/login", async (c) => {
   await setSignedCookie(
     c,
     OAUTH_COOKIE,
-    JSON.stringify({ state, nonce, verifier, next }),
+    JSON.stringify({ state, nonce, verifier, next, exp: Date.now() + OAUTH_SECONDS * 1000 }),
     cookieSecret(c.env, "oauth"),
-    { httpOnly: true, secure: true, sameSite: "Lax", path: "/auth", maxAge: 600 },
+    { ...HOST_COOKIE, httpOnly: true, maxAge: OAUTH_SECONDS },
   );
   const url = new URL(GOOGLE_AUTH);
   url.search = new URLSearchParams({
@@ -69,9 +68,15 @@ auth.get("/login", async (c) => {
 });
 
 auth.get("/callback", async (c) => {
-  const raw = await getSignedCookie(c, cookieSecret(c.env, "oauth"), OAUTH_COOKIE);
-  deleteCookie(c, OAUTH_COOKIE, { path: "/auth" });
-  let saved: { state: string; nonce: string; verifier: string; next: Next } | null = null;
+  const raw = await getSignedCookie(c, cookieSecret(c.env, "oauth"), OAUTH_COOKIE, "host");
+  deleteCookie(c, OAUTH_COOKIE, HOST_COOKIE);
+  let saved: {
+    state: string;
+    nonce: string;
+    verifier: string;
+    next: Next;
+    exp: number;
+  } | null = null;
   try {
     saved = raw ? JSON.parse(raw) : null;
   } catch {
@@ -80,7 +85,9 @@ auth.get("/callback", async (c) => {
   const code = c.req.query("code");
   const refuse = (title: string, message: string, status: 400 | 403 | 502) =>
     c.html(notice(title, message, saved?.next), status);
-  if (!saved || c.req.query("state") !== saved.state || c.req.query("error") || !code) {
+  // The browser drops the cookie in time; a copy of it must end too.
+  const live = saved && saved.exp > Date.now();
+  if (!saved || !live || c.req.query("state") !== saved.state || c.req.query("error") || !code) {
     return refuse("Sign-in failed", "The sign-in was cancelled or expired.", 400);
   }
 
@@ -101,6 +108,7 @@ auth.get("/callback", async (c) => {
     : null;
   const claims = body?.id_token ? decodeIdTokenPayload(body.id_token) : null;
   if (!claims) {
+    console.error(`token exchange failed: ${tokenRes.status}`); // the status only: the body may hold secrets
     return refuse("Sign-in failed", "Google could not complete the sign-in.", 502);
   }
 

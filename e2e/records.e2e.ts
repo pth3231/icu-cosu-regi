@@ -90,6 +90,8 @@ test("a refused save leads to the field and keeps what was typed", async ({ page
   await first.getByLabel("Credits").fill("many");
   await first.getByLabel("Credits").press("Enter");
 
+  // A screen reader starts at what went wrong.
+  await expect(page.getByRole("alert")).toBeFocused();
   await page
     .getByRole("alert")
     .getByRole("link", { name: /Course 1, credits/ })
@@ -119,6 +121,7 @@ test("a form sent after the session ended keeps what was typed and saves after s
   await page.getByRole("button", { name: "Save" }).click();
 
   await expect(page.getByRole("alert")).toContainText("You were signed out");
+  await expect(page.getByRole("alert")).toBeFocused();
   await expect(page.getByRole("alert").getByRole("link")).toHaveAttribute("target", "_blank");
   await expect(first.getByLabel("Title")).toHaveValue("Typed by hand");
   await expectGoodLayout(page);

@@ -104,13 +104,3 @@ export function parseClock(text: string): number | null {
   const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(text);
   return m ? hm(Number(m[1]), Number(m[2])) : null;
 }
-
-/** The times the page carries as JSON. Null when they are missing, malformed or break a rule. */
-export function readTimes(json: string | undefined): Times | null {
-  try {
-    const times = timesFrom(timeRows(JSON.parse(json ?? "")));
-    return checkTimes(times).length ? null : times;
-  } catch {
-    return null;
-  }
-}

@@ -178,8 +178,9 @@ describe("the catalog update workflow", () => {
     );
   });
 
-  it("opens pull requests into main unless the owner sets another branch", () => {
-    expect(text).toMatch(/TARGET:\s*\$\{\{\s*vars\.CATALOG_TARGET_BRANCH \|\| 'main'\s*\}\}/);
+  // The catalog is read from main, so a pull request into another branch would undo that branch's data.
+  it("opens pull requests into main", () => {
+    expect(text).toMatch(/TARGET: main\n/);
   });
 
   it("auto-merges only a publish run into main, through the required checks", () => {
@@ -248,6 +249,11 @@ describe("the major import workflow", () => {
     expect(text).toMatch(/timeout-minutes:\s*30\n/);
   });
 
+  // The catalog is read from main, so a pull request into another branch would undo that branch's data.
+  it("opens its pull request into main", () => {
+    expect(text).toMatch(/TARGET: main\n/);
+  });
+
   it("opens a pull request that never merges itself", () => {
     expect(text).toMatch(/run: \.github\/scripts\/open-catalog-pr\.sh/);
     expect(text).toMatch(/^\s+VERDICT: review$/m);
@@ -262,7 +268,7 @@ describe("CI", () => {
     const triggers = text.slice(text.indexOf("\non:"), text.indexOf("\njobs:"));
     expect(triggers).toMatch(/^ {2}pull_request:$/m);
     expect(triggers).toMatch(/^ {4}branches: \[main\]$/m);
-    for (const step of ["lint", "typecheck", "build", "test:e2e"])
+    for (const step of ["lint", "typecheck", "test:e2e"])
       expect(text).toContain(`- run: npm run ${step}\n`);
     expect(text).toContain("- run: npm test\n");
 

@@ -5,6 +5,8 @@ export type Bindings = {
   DB: D1Database;
   /** Static files (the catalog). Reading one costs no Worker request budget beyond the call itself. */
   ASSETS: Fetcher;
+  /** Counts the plan and record changes of each account. */
+  WRITES: RateLimit;
   SESSION_SECRET: string;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;

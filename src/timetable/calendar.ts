@@ -1,6 +1,6 @@
 // The calendar file: one weekly event per class slot, through the term, in Japan time.
 import type { Course } from "./catalog";
-import { type Day, parseSlot, slotRange, type Times } from "./schedule";
+import { DAYS, type Day, parseSlot, slotRange, type Times } from "./schedule";
 
 export type TermDates = { first: string; last: string; noClass: readonly string[] }; // YYYY-MM-DD
 
@@ -49,14 +49,12 @@ export const TERM_DATES: Readonly<Record<string, TermDates>> = {
   },
 };
 
-const WEEKDAYS: readonly (Day | undefined)[] = [undefined, "M", "TU", "W", "TH", "F", "SA"];
-
 /** The dates of one weekday in the term: held, and skipped (no class). Sundays are in neither. */
 export function classDates(day: Day, dates: TermDates) {
   const held: string[] = [];
   const skipped: string[] = [];
   for (const d of daysBetween(dates.first, dates.last)) {
-    if (WEEKDAYS[new Date(d).getUTCDay()] !== day) continue;
+    if (DAYS[new Date(d).getUTCDay() - 1] !== day) continue;
     (dates.noClass.includes(d) ? skipped : held).push(d);
   }
   return { held, skipped };

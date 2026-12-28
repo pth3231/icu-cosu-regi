@@ -5,7 +5,6 @@ import {
   OFFICIAL,
   parseClock,
   parseSlot,
-  readTimes,
   slotRange,
   type Times,
   timeRows,
@@ -211,25 +210,5 @@ describe("parseClock", () => {
     "-1:30",
   ])("refuses %j", (text) => {
     expect(parseClock(text)).toBeNull();
-  });
-});
-
-describe("readTimes", () => {
-  it("reads back what the page carries", () => {
-    const times = withTimes({ 3: [700, 775] });
-    expect(readTimes(JSON.stringify(times))).toEqual(times);
-  });
-
-  it.each([
-    ["nothing", undefined],
-    ["an empty text", ""],
-    ["broken JSON", "{"],
-    ["null", "null"],
-    ["a missing group", JSON.stringify({ normal: OFFICIAL.normal })],
-    ["a missing period", JSON.stringify({ normal: {}, super: OFFICIAL.super })],
-    ["a time as text", JSON.stringify(withTimes({ 1: ["525", 600] as never }))],
-    ["times that break a rule", JSON.stringify(withTimes({ 1: [600, 525] }))],
-  ])("gives null for %s", (_, json) => {
-    expect(readTimes(json)).toBeNull();
   });
 });
