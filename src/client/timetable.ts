@@ -83,7 +83,7 @@ function wire() {
     if (planIds().includes(c.id)) removeCourse(c);
     else addCourse(c);
   });
-  onClick("tt-gridwrap", (e) => {
+  onClick("timetable", (e) => {
     const cell = (e.target as HTMLElement).closest<HTMLElement>("[data-period]");
     if (cell?.dataset.day) {
       const day = cell.dataset.day as Day;
@@ -141,12 +141,12 @@ function wire() {
   onClick("tt-remove", removeFromTerms);
   onClick("tt-enroll-go", enrollFromTerms);
   // A mouse has no sideways scroll: the wheel moves the term row.
-  $("tt-terms").addEventListener(
+  const chips = $("tt-terms");
+  chips.addEventListener(
     "wheel",
     (e) => {
-      const row = $("tt-terms");
-      if (row.scrollWidth <= row.clientWidth || !e.deltaY) return;
-      row.scrollLeft += e.deltaY;
+      if (chips.scrollWidth <= chips.clientWidth || !e.deltaY) return;
+      chips.scrollLeft += e.deltaY;
       e.preventDefault();
     },
     { passive: false },
@@ -166,7 +166,6 @@ function wire() {
     state.shown += PAGE;
     renderList();
   });
-  const chips = $("tt-terms");
   onClick("tt-terms", (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-term]");
     if (b?.dataset.term) void pickTerm(b.dataset.term);

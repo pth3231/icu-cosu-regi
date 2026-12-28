@@ -2,7 +2,16 @@ import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
 import type { Role } from "../db/users";
 import { built } from "./files";
-import { CalendarIcon, CapIcon, HomeIcon, Logo, RecordsIcon, ShieldIcon, UserIcon } from "./icons";
+import {
+  CalendarIcon,
+  CapIcon,
+  favicon,
+  HomeIcon,
+  Logo,
+  RecordsIcon,
+  ShieldIcon,
+  UserIcon,
+} from "./icons";
 
 type Viewer = { role: Role } | null;
 type Tab = "home" | "timetable" | "records" | "role" | "account";
@@ -173,12 +182,9 @@ export const Layout = ({
           <title>{title}</title>
           <meta
             name="description"
-            content="Plan your ICU term: timetable, credit check and course ratings for ICU students."
+            content="Plan your ICU term: build a weekly timetable without clashes and record the courses you have taken."
           />
-          <link
-            rel="icon"
-            href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%232b1d12'/%3E%3Cpath d='M8 12h16M8 17h16M8 22h10' stroke='%23e9b44c' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E"
-          />
+          <link rel="icon" href={favicon} />
           <link rel="stylesheet" href={built(".build/app.css")} />
           {script && <script src={built(script)} defer></script>}
         </head>

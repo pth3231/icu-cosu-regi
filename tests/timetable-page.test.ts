@@ -49,6 +49,13 @@ describe("the timetable page", () => {
     expect(html).toMatch(/<script src="\/assets\/timetable-[A-Z0-9]{8}\.js" defer/);
   });
 
+  // A region that appears together with its text is often not read out.
+  it("holds the server warning in a region that is never hidden (#263)", () => {
+    expect(html).toMatch(
+      /<div class="tt-away" role="status"><p id="tt-away" class="tt-notice" hidden/,
+    );
+  });
+
   it("asks for the list of terms before its script has loaded", () => {
     expect(html).toContain(
       '<link rel="preload" href="/catalog/index.json" as="fetch" crossorigin="anonymous"',

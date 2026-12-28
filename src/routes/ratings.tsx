@@ -169,7 +169,7 @@ const ScoreList = ({ criteria, scores }: ScoresProps) => {
 
 const PublicScores = (props: ScoresProps) => (
   <section class="panel">
-    <h2 class="text-lg font-semibold">Scores</h2>
+    <h2 class="text-lg font-bold">Scores</h2>
     <ScoreList {...props} />
   </section>
 );
@@ -240,7 +240,7 @@ ratings.get("/", requireUserPage, async (c) => {
       <a href="/timetable" class="btn btn-primary mt-4">
         Open the timetable
       </a>
-      <h2 class="mt-8 text-lg font-semibold">Your ratings</h2>
+      <h2 class="mt-8 text-lg font-bold">Your ratings</h2>
       <p class="mt-1 text-ink-soft">Other students and professors cannot see this list.</p>
       {own.length === 0 ? (
         <p class="panel mt-3">You have not rated a course yet.</p>
@@ -277,7 +277,7 @@ ratings.get("/course/:code", requireUserPage, async (c) => {
       <div class="mt-6">
         <PublicScores criteria={["difficulty"]} scores={found.combined} />
       </div>
-      <h2 class="mt-8 text-lg font-semibold">Instructors</h2>
+      <h2 class="mt-8 text-lg font-bold">Instructors</h2>
       <ul class={CARDS}>
         {found.pairings.map(({ name, scores }) => (
           <PairingCard
@@ -305,7 +305,7 @@ ratings.get("/professor", requireUserPage, async (c) => {
       <div class="mt-6">
         <PublicScores criteria={["teaching", "attitude"]} scores={found.combined} />
       </div>
-      <h2 class="mt-8 text-lg font-semibold">Courses</h2>
+      <h2 class="mt-8 text-lg font-bold">Courses</h2>
       <ul class={CARDS}>
         {found.pairings.map(({ code, scores }) => (
           <PairingCard href={pairingUrl({ code, name, ...inTerm(term) })} text={code}>
@@ -347,7 +347,7 @@ ratings.get("/pairing", requireUserPage, async (c) => {
       <div class="mt-6 grid items-start gap-6 lg:grid-cols-2">
         <PublicScores criteria={criteriaOf(name)} scores={found.scores} />
         <section class="panel">
-          <h2 class="text-lg font-semibold">Your rating</h2>
+          <h2 class="text-lg font-bold">Your rating</h2>
           {canRate ? (
             <>
               <p id="scale" class="mt-1 text-ink-soft">

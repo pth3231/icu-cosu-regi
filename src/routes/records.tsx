@@ -93,7 +93,7 @@ const TermToRecord = ({ term, plans }: { term: string; plans: SavedPlan[] }) => 
     <h3 class="font-semibold">
       {label(term)}{" "}
       {term === thisTerm() && (
-        <span class="ml-2 rounded-full bg-sunken px-2 py-0.5 text-sm font-medium">
+        <span class="ml-2 rounded-full bg-sunken px-2 py-0.5 text-xs font-medium">
           Current term
         </span>
       )}
@@ -143,7 +143,7 @@ records.get("/", requireUserPage, async (c) => {
         <div class="flex min-w-0 flex-col gap-4">
           {recorded.length === 0 && waiting.length === 0 && (
             <section class="panel">
-              <h2 class="text-lg font-semibold">No records yet</h2>
+              <h2 class="text-lg font-bold">No records yet</h2>
               <p class="mt-1 text-ink-soft">Add a term to start your credit total.</p>
             </section>
           )}
@@ -162,21 +162,21 @@ records.get("/", requireUserPage, async (c) => {
           )}
           {waiting.length > 0 && (
             <section class="panel">
-              <h2 class="text-lg font-semibold">To record</h2>
+              <h2 class="text-lg font-bold">To record</h2>
               <p class="mt-1 text-ink-soft">Only plans saved to your account appear here.</p>
               {waiting.map((term) => (
                 <TermToRecord term={term} plans={plans} />
               ))}
             </section>
           )}
-          {recorded.length > 0 && <h2 class="text-lg font-semibold">Recorded</h2>}
+          {recorded.length > 0 && <h2 class="text-lg font-bold">Recorded</h2>}
           {shown.map((t) => (
             <RecordedTerm {...t} />
           ))}
         </div>
         <div class="flex flex-col gap-3">
           <form action="/records/open" class="panel flex flex-col gap-4">
-            <h2 class="text-lg font-semibold">Add a term</h2>
+            <h2 class="text-lg font-bold">Add a term</h2>
             <label class="font-medium">
               Academic year
               <input

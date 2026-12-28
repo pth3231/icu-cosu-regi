@@ -51,12 +51,14 @@ export const timetablePage = () => (
         </fieldset>
       </div>
       <div id="tt-notice" class="tt-notice" role="status" />
-      <p id="tt-away" class="tt-notice" role="status" hidden>
-        <span id="tt-offline">
-          The server cannot be reached. You can keep planning on this device.
-        </span>
-        <span>Period times may be out of date.</span>
-      </p>
+      <div class="tt-away" role="status">
+        <p id="tt-away" class="tt-notice" hidden>
+          <span id="tt-offline">
+            The server cannot be reached. You can keep planning on this device.
+          </span>
+          <span>Period times may be out of date.</span>
+        </p>
+      </div>
       <div class="tt-layout">
         <section class="tt-courses" aria-label="Courses">
           <div class="tt-search">
@@ -87,6 +89,11 @@ export const timetablePage = () => (
               <p id="tt-count" class="tt-count" role="status">
                 Loading…
               </p>
+            </div>
+            <div class="tt-superonly tt-chips tt-phone-only">
+              <button type="button" id="tt-super-only" aria-pressed="false">
+                Super classes only
+              </button>
             </div>
           </div>
           <a href="#tt-plan" class="tt-skip tt-laptop-only">
@@ -302,7 +309,7 @@ export const timetablePage = () => (
         <h2 id="tt-terms-title" class="text-lg font-bold">
           Terms
         </h2>
-        <h3 class="mt-4 text-base font-semibold">Add a term</h3>
+        <h3 class="mt-4 font-semibold">Add a term</h3>
         <div class="mt-2 flex gap-3">
           <div class="flex-1">
             <label for="tt-add-year" class="block text-sm text-ink-soft">
@@ -333,12 +340,12 @@ export const timetablePage = () => (
           Add term
         </button>
         <p id="tt-terms-msg" class="mt-2 text-sm text-ink-soft" role="status" aria-live="polite" />
-        <h3 class="mt-4 text-base font-semibold">Remove this term</h3>
+        <h3 class="mt-4 font-semibold">Remove this term</h3>
         <p id="tt-remove-text" class="mt-1 text-sm text-ink-soft" />
         <button type="button" id="tt-remove" class="btn btn-quiet mt-3 w-full">
           Remove this term
         </button>
-        <h3 class="mt-4 text-base font-semibold">I enrolled in</h3>
+        <h3 class="mt-4 font-semibold">I enrolled in</h3>
         <p id="tt-enrolled-text" class="mt-1 text-sm text-ink-soft" />
         <div class="mt-2 flex gap-3">
           <div class="flex-1">

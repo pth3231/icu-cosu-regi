@@ -1,6 +1,6 @@
 // The open plan: adding and removing courses, the plan bar and its dialogs. plans.ts saves them.
 import type { Course } from "../timetable/catalog";
-import { blocksOf, clock, refusalMessage } from "../timetable/grid";
+import { blocksOf, clockRange, refusalMessage } from "../timetable/grid";
 import { canAdd } from "../timetable/plan";
 import {
   addPlan,
@@ -95,7 +95,7 @@ export function openDetail(c: Course) {
     [
       "Hours",
       blocksOf([c], times)
-        .map((b) => `${shortDay(b.day)} ${clock(b.start)} to ${clock(b.end)}`)
+        .map((b) => `${shortDay(b.day)} ${clockRange(b)}`)
         .join(", "),
     ],
     ["Credits", c.creditsText],
@@ -134,7 +134,7 @@ export function renderPlanBar() {
     add.ariaLabel = "New plan: at most 3 plans a term";
   } else {
     // The label also replaces the text for a screen reader.
-    add.replaceChildren(el("span", "tt-long", "New plan"), el("span", "tt-short", "+"));
+    add.replaceChildren(el("span", "tt-long", "New plan"), el("span", "tt-short"));
     add.ariaLabel = "New plan";
   }
   $("tt-plans").replaceChildren(

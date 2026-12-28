@@ -115,7 +115,7 @@
     display: flex;
     gap: 0.25rem;
     border-top: 1px solid var(--color-line);
-    border-radius: 1.4rem 1.4rem 0 0;
+    border-radius: 1.25rem 1.25rem 0 0;
     background: var(--color-surface);
     padding: 0.35rem 0.6rem calc(0.35rem + env(safe-area-inset-bottom));
     box-shadow: 0 -12px 28px -16px rgb(43 29 18 / 0.35);
@@ -147,8 +147,7 @@
     color: var(--color-ink);
   }
   .tab-on .tab-ico {
-    background-color: var(--color-sunken);
-    color: var(--color-amber-deep);
+    background-color: var(--color-amber);
   }
   .tab:active .tab-ico {
     transform: scale(0.92);
@@ -188,16 +187,15 @@
   }
   .nav-link-on,
   .nav-link-on:hover {
-    background-color: var(--color-surface);
+    background-color: var(--color-amber);
     font-weight: 600;
     color: var(--color-ink);
-    box-shadow: 0 1px 3px rgb(60 38 12 / 0.16);
   }
   .field {
     width: 100%;
     min-height: 44px;
     border: 1px solid var(--color-line);
-    border-radius: 0.875rem;
+    border-radius: 1rem;
     background: var(--color-surface);
     padding: 0.5rem 0.9rem;
   }
@@ -337,19 +335,19 @@
     flex: none;
     grid-template-columns: 1fr 1fr;
     gap: 0.25rem;
-    border-radius: 0.9rem;
+    border-radius: 1rem;
     background: var(--color-sunken);
     padding: 0.25rem;
   }
   .tt-switch button {
     min-height: 44px;
-    border-radius: 0.7rem;
+    border-radius: 0.75rem;
     font-size: 0.875rem;
     font-weight: 600;
     color: var(--color-ink-soft);
   }
   .tt-switch button[aria-pressed="true"] {
-    background: var(--color-surface);
+    background: var(--color-amber);
     color: var(--color-ink);
     box-shadow: var(--shadow-card);
   }
@@ -408,7 +406,7 @@
     border-radius: 999px;
     background-color: var(--color-surface);
     padding: 0 0.95rem;
-    font-size: 0.78rem;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--color-ink-soft);
     box-shadow: inset 0 0 0 1px var(--color-line);
@@ -422,7 +420,7 @@
   .tt-chips button:hover {
     color: var(--color-ink);
     transform: translateY(-1px);
-    box-shadow: inset 0 0 0 1px #c9b48b;
+    box-shadow: inset 0 0 0 1px #d2bf99;
   }
   .tt-terms button:active,
   .tt-chips button:active {
@@ -474,7 +472,13 @@
       display: none;
     }
     #tt-plans .tt-short {
-      display: inline;
+      display: inline-block;
+      width: 1rem;
+      height: 1rem;
+      vertical-align: middle;
+      background:
+        linear-gradient(currentColor 0 0) center / 100% 2px no-repeat,
+        linear-gradient(currentColor 0 0) center / 2px 100% no-repeat;
     }
   }
   /* One line above the grid and the list. It stays in the page when empty, so its text is announced. */
@@ -490,6 +494,10 @@
   }
   .tt-notice:empty {
     margin-top: -0.7rem; /* takes back the frame's gap */
+  }
+  /* The wrapper stays in the page so its warning is announced; hidden, it gives back the gap. */
+  .tt-away:has(> [hidden]) {
+    margin-top: -0.7rem;
   }
   .tt-notice-course {
     min-width: 44px;
@@ -557,7 +565,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 0.75rem;
     align-items: center;
-    border-radius: 1.1rem;
+    border-radius: 1.25rem;
     background: var(--color-surface);
     padding: 0.9rem 0.95rem 0.9rem 1.1rem;
     box-shadow:
@@ -604,7 +612,7 @@
     text-align: left;
     font: inherit;
     color: inherit;
-    border-radius: 0.4rem;
+    border-radius: 0.6rem;
   }
   .tt-card:hover .tt-title-btn {
     text-decoration: underline;
@@ -613,19 +621,26 @@
   }
   .tt-title {
     margin-top: 0.3rem;
-    font-size: 0.9rem;
+    font-size: 0.875rem;
     font-weight: 600;
     line-height: 1.35;
   }
   .tt-sub {
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     color: var(--color-ink-soft);
   }
   .tt-slots {
     overflow-wrap: anywhere;
     margin-top: 0.4rem;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     font-weight: 500;
+  }
+  /* Shown only while the picked cell has a super time. */
+  #timetable:not(
+      :has(.tt-cell-btn[aria-pressed="true"] + .tt-super-btn, .tt-super-btn[aria-pressed="true"])
+    )
+    .tt-superonly {
+    display: none;
   }
   .tt-filterrow {
     display: flex;
@@ -706,7 +721,7 @@
     color: var(--color-surface);
   }
   .tt-credits b {
-    font-size: 1rem;
+    font-size: 0.9375rem;
     font-weight: 800;
     line-height: 1;
     color: #f6d98f;
@@ -736,7 +751,7 @@
     }
     .tt-save {
       padding: 0.1rem 0.55rem;
-      font-size: 0.7rem;
+      font-size: 0.6875rem;
     }
     #tt-save-now,
     #tt-sign-in {
@@ -818,7 +833,7 @@
     width: 100%;
     margin-top: 0.75rem;
     border-collapse: collapse;
-    font-size: 0.9rem;
+    font-size: 0.875rem;
     white-space: nowrap; /* a code or number broken over two lines is easily copied wrong */
   }
   .tt-regtable th,
@@ -933,7 +948,7 @@
     bottom: 1.5px;
   }
   .tt-period {
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
     font-weight: 600;
     color: var(--color-ink-soft);
     text-align: center;
@@ -943,7 +958,7 @@
   .tt-period b {
     display: block;
     line-height: 1;
-    font-size: 1.05rem;
+    font-size: 0.9375rem;
     font-weight: 800;
     color: var(--color-ink);
   }
@@ -979,7 +994,7 @@
   }
   .tt-cell-btn:hover {
     background: var(--color-sunken);
-    box-shadow: inset 0 0 0 2px #e3d3b0;
+    box-shadow: inset 0 0 0 2px var(--color-line);
   }
   /* The picked time: a darker fill and an amber ring, kept over the hover. */
   .tt-cell-btn[aria-pressed="true"] {
@@ -990,11 +1005,11 @@
   .tt-grid tbody tr:last-child > :last-child .tt-cell-btn {
     border-bottom-right-radius: 1rem;
   }
-  /* The right side of the cell: full row height to stay tappable, and the cell's middle stays free. */
+  /* The right side of the cell, 44px wide where it fits; over half stays for the normal period. */
   .tt-super-btn {
     position: absolute;
-    inset: 1px 1px 1px auto;
-    width: clamp(24px, 28%, 2.25rem);
+    inset: 1px 0 1px auto;
+    width: min(44px, 49%);
     writing-mode: vertical-rl;
     border: 1px dashed color-mix(in srgb, var(--color-line) 60%, var(--color-ink-soft));
     border-radius: 0.5rem;
@@ -1163,7 +1178,7 @@
   .tt-blocks .tt-practice {
     outline: 1.5px dashed var(--color-ink);
     outline-offset: -5px;
-    border-radius: 0.9rem;
+    border-radius: 1rem;
   }
   .tt-block-tag {
     border-radius: 999px;
@@ -1213,7 +1228,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 0.7rem;
+    border-radius: 0.75rem;
     font-size: 0.6875rem;
     font-weight: 700;
     pointer-events: none;
@@ -1241,7 +1256,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 1.1rem;
+    border-radius: 1rem;
     background: var(--color-surface);
     font-size: 0.875rem;
     font-weight: 700;
@@ -1263,7 +1278,7 @@
     width: max-content;
     max-width: calc(100vw - 2rem);
     transform: translateX(-50%);
-    border-radius: 0.9rem;
+    border-radius: 1rem;
     background: var(--color-ink);
     padding: 0.7rem 1.1rem;
     font-size: 0.875rem;
@@ -1275,6 +1290,13 @@
   /* Emptied, never hidden: a screen reader does not read out a region that was not there. */
   .tt-toast:empty {
     padding: 0;
+  }
+  /* Phone: above the tab bar, so a message never covers the term and plan buttons. */
+  @media (max-width: 1023px) {
+    .tt-toast {
+      top: auto;
+      bottom: calc(5rem + env(safe-area-inset-bottom));
+    }
   }
   .tt-skip {
     flex: none;
@@ -1314,7 +1336,7 @@
     display: grid;
     grid-template-columns: max-content 1fr;
     gap: 0.5rem 1rem;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
   }
   .tt-facts dt {
     color: var(--color-ink-soft);
@@ -1329,6 +1351,14 @@
     font-weight: 600;
   }
   @media (max-width: 1023px) {
+    .tt-super-btn {
+      display: none;
+    }
+    /* With no strip, the cell shows that its super time is picked. */
+    .tt-cell:has(> .tt-super-btn[aria-pressed="true"]) > .tt-cell-btn {
+      background: color-mix(in srgb, var(--color-amber-deep) 16%, var(--color-surface));
+      box-shadow: inset 0 0 0 2px var(--color-amber-deep);
+    }
     #timetable[data-view="courses"] .tt-plan,
     #timetable[data-view="plan"] .tt-courses {
       display: none;

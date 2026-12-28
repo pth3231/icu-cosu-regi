@@ -95,6 +95,9 @@ export function periodRows(times: Times, shape: { start: number; end: number }):
 /** Minutes since midnight as "13:20". */
 export const clock = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
 
+export const clockRange = (at: { start: number; end: number }) =>
+  `${clock(at.start)} to ${clock(at.end)}`;
+
 /** What to tell the student when `course` cannot join `plan`. Empty when it can. */
 export function refusalMessage(
   course: Course,
@@ -111,8 +114,7 @@ export function refusalMessage(
   const mine = blocksOf([course], times);
   for (const b of blocksOf([other], times)) {
     const hit = mine.find((m) => m.day === b.day && m.start < b.end && b.start < m.end);
-    if (hit)
-      return `Clashes with ${other.code} on ${DAY_NAME[b.day]}, ${clock(b.start)} to ${clock(b.end)}.`;
+    if (hit) return `Clashes with ${other.code} on ${DAY_NAME[b.day]}, ${clockRange(b)}.`;
   }
   return `Clashes with ${other.code}.`;
 }
