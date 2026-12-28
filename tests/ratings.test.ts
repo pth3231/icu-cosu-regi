@@ -33,8 +33,12 @@ const post = (
 const pageOf = (p: Record<string, string>) => `/ratings/pairing?${new URLSearchParams(p)}`;
 const view = (p: Pairing, cookie = ann.cookie, term = TERM) =>
   call(pageOf({ ...p, term }), { headers: { cookie } });
+/** The fields of Ann's rating form. */
+const form = () => ({ user: String(ann.id), ...LISTED, term: TERM, ...SCORES });
 const rate = (over: Record<string, string> = {}, cookie = ann.cookie) =>
-  post("/ratings/pairing", { ...LISTED, term: TERM, ...SCORES, ...over }, cookie);
+  post("/ratings/pairing", { ...form(), ...over }, cookie);
+const remove = (p: Record<string, string> = LISTED, cookie = ann.cookie) =>
+  post("/ratings/pairing/delete", { user: String(ann.id), ...p }, cookie);
 
 async function signInAs(email: string, role = "student") {
   const res = await post("/dev/login", { email, role }, "");
@@ -123,13 +127,13 @@ describe("who may rate", () => {
     expect(page.status).toBe(302);
     expect(page.headers.get("location")).toBe("/auth/login");
     expect((await rate({}, "")).status).toBe(401);
-    expect((await post("/ratings/pairing/delete", LISTED, "")).status).toBe(401);
+    expect((await remove(LISTED, "")).status).toBe(401);
     expect(await stored()).toEqual([]);
   });
 
   it("refuses a professor, also one approved after signing in", async () => {
     const pat = await signInAs("pat@icu.ac.jp", "professor");
-    expect((await rate({}, pat.cookie)).status).toBe(403);
+    expect((await rate({ user: String(pat.id) }, pat.cookie)).status).toBe(403);
     await db.prepare("UPDATE users SET role = 'professor' WHERE id = ?").bind(ann.id).run();
     expect((await rate()).status).toBe(403);
     expect(await stored()).toEqual([]);
@@ -141,18 +145,29 @@ describe("who may rate", () => {
     const html = await (await view(LISTED)).text();
     expect(html).not.toContain("<select");
     expect(html).toContain('action="/ratings/pairing/delete"');
-    expect((await post("/ratings/pairing/delete", LISTED)).status).toBe(303);
+    expect((await remove()).status).toBe(303);
     expect(await stored()).toEqual([]);
     expect(await (await view(LISTED)).text()).not.toContain('<form method="post" action="/ratings');
   });
 
+  it("refuses a form that was opened by another account", async () => {
+    const bob = await signInAs("bob@icu.ac.jp");
+    await insert(bob.id, LISTED, [5, 5, 5]).run();
+    for (const send of [rate, remove]) {
+      const res = await send({ ...LISTED }, bob.cookie);
+      expect(res.status).toBe(403);
+      expect(await res.text()).toContain("another account");
+    }
+    expect(await stored()).toMatchObject([{ user_id: bob.id, teaching: 5 }]);
+  });
+
   it("lets the admin rate", async () => {
     const root = await signInAs("root@icu.ac.jp", "admin");
-    expect((await rate({}, root.cookie)).status).toBe(303);
+    expect((await rate({ user: String(root.id) }, root.cookie)).status).toBe(303);
   });
 
   it("refuses a post from another site or without an origin", async () => {
-    const fields = { ...LISTED, term: TERM, ...SCORES };
+    const fields = form();
     for (const path of ["/ratings/pairing", "/ratings/pairing/delete"]) {
       const evil = await post(path, fields, ann.cookie, { origin: "https://evil.example" });
       expect(evil.status).toBe(403);
@@ -201,7 +216,7 @@ describe("rating a pairing", () => {
     await seed(LISTED, 1);
     await rate();
     for (let i = 0; i < 2; i++) {
-      const res = await post("/ratings/pairing/delete", LISTED);
+      const res = await remove();
       expect(res.status).toBe(303);
       expect((await stored()).map((r) => r.user_id)).toEqual([7654300]);
     }
@@ -214,15 +229,15 @@ describe("rating a pairing", () => {
     const page = await (await view(LISTED)).text();
     const form = page.split('action="/ratings/pairing/delete"')[1]?.split("</form>")[0] ?? "";
     const fields = [...form.matchAll(/name="(\w+)" value="([^"]*)"/g)].map(([, k, v]) => [k, v]);
-    expect(Object.fromEntries(fields)).toEqual({ ...LISTED, term: TERM });
+    expect(Object.fromEntries(fields)).toEqual({ user: String(ann.id), ...LISTED, term: TERM });
     const res = await post("/ratings/pairing/delete", Object.fromEntries(fields));
     expect(res.headers.get("location")).toBe(pageOf({ ...LISTED, term: TERM }));
-    expect((await post("/ratings/pairing/delete", { ...LISTED, term: "2026" })).status).toBe(400);
+    expect((await remove({ ...LISTED, term: "2026" })).status).toBe(400);
   });
 
   it("does not lead to a missing page after a delete", async () => {
     await insert(ann.id, OLD, [5, 5, 5]).run();
-    const res = await post("/ratings/pairing/delete", OLD);
+    const res = await remove(OLD);
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe("/ratings");
     const next = await call(res.headers.get("location") ?? "", { headers: { cookie: ann.cookie } });
@@ -235,7 +250,7 @@ describe("rating a pairing", () => {
     expect(html).not.toContain("Teaching");
     expect(html).toContain("Difficulty");
     expect((await rate(STAFF)).status).toBe(400);
-    const only = { ...STAFF, term: TERM, difficulty: "10" };
+    const only = { user: String(ann.id), ...STAFF, term: TERM, difficulty: "10" };
     expect((await post("/ratings/pairing", only)).status).toBe(303);
     expect((await stored())[0]).toMatchObject({ teaching: null, attitude: null, difficulty: 10 });
   });
@@ -260,7 +275,7 @@ describe("rating a pairing", () => {
   });
 
   it("refuses a missing or repeated field and a body that is not a form", async () => {
-    const all = new URLSearchParams({ ...LISTED, term: TERM, ...SCORES }).toString();
+    const all = new URLSearchParams(form()).toString();
     expect((await post("/ratings/pairing", all.replace("teaching=9&", ""))).status).toBe(400);
     expect((await post("/ratings/pairing", `${all}&teaching=9`)).status).toBe(400);
     const json = { "content-type": "application/json" };
@@ -295,7 +310,7 @@ describe("the daily limit", () => {
     expect(await res.text()).toContain("daily limit");
     expect((await stored()).map((r) => r.teaching)).toEqual([9]);
     expect(await quota()).toMatchObject({ ratings: 40, posts: 7, flags: 6, course_reports: 5 });
-    expect((await post("/ratings/pairing/delete", LISTED)).status).toBe(303);
+    expect((await remove()).status).toBe(303);
   });
 
   it("holds when many writes arrive at once, and they leave one row", async () => {
@@ -347,7 +362,7 @@ describe("which pairings exist", () => {
       expect(await quota()).toBeNull();
       await insert(ann.id, LISTED, [5, 5, 5]).run();
       expect((await view(LISTED)).status).toBe(200);
-      const res = await post("/ratings/pairing/delete", LISTED);
+      const res = await remove();
       expect([res.status, res.headers.get("location")]).toEqual([303, "/ratings"]);
       expect(await stored()).toEqual([]);
       expect(log).toHaveBeenCalled();
@@ -369,7 +384,7 @@ describe("which pairings exist", () => {
     const bob = await signInAs("bob@icu.ac.jp");
     await db.prepare("UPDATE ratings SET user_id = ? WHERE user_id = 7654300").bind(bob.id).run();
     expect((await view(OLD, bob.cookie)).status).toBe(200);
-    expect((await rate(OLD, bob.cookie)).status).toBe(303);
+    expect((await rate({ ...OLD, user: String(bob.id) }, bob.cookie)).status).toBe(303);
   });
 
   it("shows an old pairing with 5 ratings to everyone", async () => {

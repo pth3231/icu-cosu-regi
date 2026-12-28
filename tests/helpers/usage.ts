@@ -116,7 +116,7 @@ export async function measureActions() {
       globalThis.fetch = async () => Response.json({ id_token: token });
       try {
         const path = `/auth/callback?code=abc&state=${asked.get("state")}`;
-        return cookie(await send("GET", path, cookie(login, "oauth")), "__Host-session");
+        return cookie(await send("GET", path, cookie(login, "__Host-oauth")), "__Host-session");
       } finally {
         globalThis.fetch = realFetch;
       }
@@ -196,14 +196,15 @@ export async function measureActions() {
     );
 
     const pairing = { code: "GEX001", name: "SAMPLE, Aiko", term: TERM };
+    const own = { ...pairing, user: String(await idOf("ann@icu.ac.jp")) };
     const rate = (teaching: string) => {
-      const form = { ...pairing, teaching, attitude: "7", difficulty: "4" };
+      const form = { ...own, teaching, attitude: "7", difficulty: "4" };
       return send("POST", "/ratings/pairing", ann, new URLSearchParams(form));
     };
     await action("rate a class with 10 ratings", () => rate("9"));
     await action("change that rating", () => rate("8"));
     await action("delete that rating", () =>
-      send("POST", "/ratings/pairing/delete", ann, new URLSearchParams(pairing)),
+      send("POST", "/ratings/pairing/delete", ann, new URLSearchParams(own)),
     );
 
     await action("open the professor page", () => send("GET", "/professor", ann));

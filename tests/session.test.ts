@@ -157,6 +157,15 @@ describe("requireUser (write routes)", () => {
     expect(await res.json()).toEqual({ id: user.id, role: "student" });
   });
 
+  it("puts a changed role in the cookie at the next signed-in request", async () => {
+    const user = await newUser();
+    const old = await call(`/login/${user.id}/student?key=${user.sessionKey}`, { method: "POST" });
+    await db.prepare("UPDATE users SET role = 'professor' WHERE id = ?").bind(user.id).run();
+    const res = await call("/write", withCookie(cookieOf(old)));
+    const session = await call("/whoami", { headers: { cookie: cookieOf(res) } });
+    expect(await session.json()).toMatchObject({ id: user.id, role: "professor" });
+  });
+
   it("rejects an old cookie after its user was deleted and the id was reused", async () => {
     const user = await newUser();
     const cookie = cookieOf(

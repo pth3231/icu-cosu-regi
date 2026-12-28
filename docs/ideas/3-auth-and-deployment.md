@@ -32,12 +32,13 @@ Do not start a step until the one before it works.
 | `users` | `id`, `email` (unique, case-insensitive), `google_sub` (unique), `role`, `session_key` (random, replaced at sign-out), `created_at` |
 | `professor_requests` | `user_id`, `status`, `note` (optional), `created_at`, `decided_at` |
 
-Not saved: name, picture, OAuth tokens, IP address, user agent. `google_sub` is Google's stable ID, so it survives email renames.
+Not saved: name, picture, OAuth tokens, IP address. The user agent is not in the database, but the host keeps it for up to 7 days in the traces of 1 in 10 requests. Its log entry for each request, which can hold the headers and with them the IP address, is turned off (`invocation_logs` in `wrangler.jsonc`). `google_sub` is Google's stable ID, so it survives email renames.
 
 **Sessions.** A signed cookie, `__Host-session`, holding user id, session key, role, sign-in time and expiry. `HttpOnly`, `Secure`, `SameSite=Lax`.
-- **Lifetime.** 7 days, renewed at most once a day while the student uses the site, and never past 30 days after the sign-in.
+- **Lifetime.** 7 days, renewed at most once a day while the student uses the site and when the role changed, and never past 30 days after the sign-in.
 - **Ending it.** The session key is a random value on the user row. Signing out or switching account replaces it, which ends every session of that account on every device. Only a session that is itself valid can do it. If the database cannot be written, this browser is still signed out and the page says that other devices may not be.
 - **Checking it.** `/` and `/privacy` trust the cookie for their header only. `/timetable` is a static file that reads no session: its header comes from `GET /api/me`, which loads the user row. Every route that shows or writes personal data loads the user row, so an ended session and a deleted or demoted user are refused immediately. The key is in that row: no extra read.
+- **`__Host-oauth`.** The signed cookie of a sign-in under way, for 10 minutes.
 - **Signing.** Each cookie has its own key, `SESSION_SECRET` plus its purpose, so a value signed for one is never accepted as another. Changing the secret signs everyone out.
 - **`__Host-user`.** A second cookie that the page's script can read. It holds only the user id, or 0 after a sign-out, for 30 days. An open timetable compares it with its own account and reloads when someone else has taken over the browser, unless that would lose the only copy of an unsaved plan. The server never trusts it.
 - **Local development.** Browsers accept `Secure` and `__Host-` cookies on `http://localhost`, checked in Chromium. Another host name over plain http cannot sign in.

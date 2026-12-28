@@ -1,12 +1,12 @@
 import { type Context, Hono } from "hono";
 import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
 import { decodeIdTokenPayload, validateClaims } from "../auth/claims";
-import { cookieSecret, signOut, startSession } from "../auth/session";
+import { cookieSecret, HOST_COOKIE, signOut, startSession } from "../auth/session";
 import { findOrCreateUser, promoteIfAdmin } from "../db/users";
 import type { Env } from "../env";
 import { Layout } from "../views/layout";
 
-const OAUTH_COOKIE = "oauth";
+const OAUTH_COOKIE = "oauth"; // sent as __Host-oauth
 const OAUTH_SECONDS = 600; // how long a started sign-in can be finished
 const GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
@@ -50,7 +50,7 @@ auth.get("/login", async (c) => {
     OAUTH_COOKIE,
     JSON.stringify({ state, nonce, verifier, next, exp: Date.now() + OAUTH_SECONDS * 1000 }),
     cookieSecret(c.env, "oauth"),
-    { httpOnly: true, secure: true, sameSite: "Lax", path: "/auth", maxAge: OAUTH_SECONDS },
+    { ...HOST_COOKIE, httpOnly: true, maxAge: OAUTH_SECONDS },
   );
   const url = new URL(GOOGLE_AUTH);
   url.search = new URLSearchParams({
@@ -70,8 +70,8 @@ auth.get("/login", async (c) => {
 });
 
 auth.get("/callback", async (c) => {
-  const raw = await getSignedCookie(c, cookieSecret(c.env, "oauth"), OAUTH_COOKIE);
-  deleteCookie(c, OAUTH_COOKIE, { path: "/auth" });
+  const raw = await getSignedCookie(c, cookieSecret(c.env, "oauth"), OAUTH_COOKIE, "host");
+  deleteCookie(c, OAUTH_COOKIE, HOST_COOKIE);
   let saved: {
     state: string;
     nonce: string;

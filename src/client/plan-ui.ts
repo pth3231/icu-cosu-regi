@@ -40,9 +40,6 @@ import { renderList, syncButtons } from "./list";
 import * as plans from "./plans";
 import { draft, me, planCourses, planIds, slotNo, state, times } from "./state";
 
-const setCourses = (courseIds: string[]) =>
-  plans.change((s) => edit(s, state.term, slotNo(), { courseIds }));
-
 export let clashTimer = 0;
 
 export function addCourse(c: Course) {
@@ -62,14 +59,20 @@ export function addCourse(c: Course) {
     for (const id of result.with) pulse(id);
     return;
   }
-  setCourses([...planIds(), c.id]);
+  plans.change((s) => edit(s, state.term, slotNo(), { courseIds: [...planIds(), c.id] }));
   afterChange(`Added ${c.code}.`);
 }
 
 export function removeCourse(c: Course) {
   const blocks = document.querySelectorAll(`[data-block="${c.id}"]`);
+  const { term } = state; // another plan may be open when the fade ends
+  const slot = slotNo();
   const finish = () => {
-    setCourses(planIds().filter((id) => id !== c.id));
+    plans.change((s) =>
+      edit(s, term, slot, {
+        courseIds: getPlan(s, term, slot).courseIds.filter((id) => id !== c.id),
+      }),
+    );
     afterChange(`Removed ${c.code}.`);
     rescueFocus();
   };

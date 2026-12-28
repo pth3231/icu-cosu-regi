@@ -67,6 +67,15 @@ const refuse = (
 const badRequest = (c: Context<Env>) =>
   refuse(c, 400, "That did not work", "Open the page again and retry.");
 
+/** An open form must not count for whoever has signed in since. */
+const otherAccount = (c: Context<Env>) =>
+  refuse(
+    c,
+    403,
+    "Nothing was changed",
+    "This form was opened by another account. Open the page again and retry.",
+  );
+
 const isCode = (v: unknown): v is string => typeof v === "string" && CODE.test(v);
 const isName = (v: unknown): v is string =>
   typeof v === "string" && v.length >= 1 && v.length <= 100;
@@ -197,18 +206,27 @@ const PairingCard = ({
 const COMBINED = `A student counts once. Your own ratings and classes with fewer than ${MIN_RATINGS} other ratings are left out.`;
 const CARDS = "mt-3 grid gap-4 md:grid-cols-2";
 
-const PairingFields = ({ pairing }: { pairing: Pairing }) => (
+const PairingFields = ({ pairing, user }: { pairing: Pairing; user: number }) => (
   <>
+    <input type="hidden" name="user" value={String(user)} />
     {Object.entries(pairing).map(([name, value]) => (
       <input type="hidden" name={name} value={value} />
     ))}
   </>
 );
 
-const RatingForm = ({ pairing, own }: { pairing: Pairing; own: PairingRatings["own"] }) => (
+const RatingForm = ({
+  pairing,
+  user,
+  own,
+}: {
+  pairing: Pairing;
+  user: number;
+  own: PairingRatings["own"];
+}) => (
   // No autocomplete: on Back the browser would put old scores into the form of today.
   <form method="post" action="/ratings/pairing" autocomplete="off" class="mt-3 grid gap-4">
-    <PairingFields pairing={pairing} />
+    <PairingFields pairing={pairing} user={user} />
     {criteriaOf(pairing.name).map((key) => (
       <label class="font-medium">
         {LABEL[key]}
@@ -353,7 +371,7 @@ ratings.get("/pairing", requireUserPage, async (c) => {
               <p id="scale" class="mt-1 text-ink-soft">
                 From 1 (lowest) to 10 (highest). For difficulty, 10 is the hardest.
               </p>
-              <RatingForm pairing={pairing} own={found.own} />
+              <RatingForm pairing={pairing} user={user.id} own={found.own} />
               <p class="mt-3 text-sm text-ink-soft">
                 Other students and professors cannot see who rated. The scores you see leave out
                 your own rating.
@@ -366,7 +384,7 @@ ratings.get("/pairing", requireUserPage, async (c) => {
             <details class="mt-4">
               <summary class="w-fit py-3 font-medium">Delete your rating</summary>
               <form method="post" action="/ratings/pairing/delete">
-                <PairingFields pairing={pairing} />
+                <PairingFields pairing={pairing} user={user.id} />
                 <p class="text-ink-soft">This cannot be undone. You can rate again later.</p>
                 <button type="submit" class="btn btn-quiet mt-2">
                   Delete your rating of {code}
@@ -391,6 +409,7 @@ ratings.post("/pairing", requireUser, limitBody, async (c) => {
     return refuse(c, 403, "Nothing was saved", "Professors cannot rate courses.");
   }
   const fields = await formFields(c, [
+    "user",
     "code",
     "name",
     "term",
@@ -398,6 +417,7 @@ ratings.post("/pairing", requireUser, limitBody, async (c) => {
     "attitude",
     "difficulty",
   ]);
+  if (fields && fields.user !== String(user.id)) return otherAccount(c);
   const pairing = fields && parsePairing(fields);
   const scores = pairing && parseScores(pairing.name, fields);
   if (!scores) return badRequest(c);
@@ -412,7 +432,8 @@ ratings.post("/pairing", requireUser, limitBody, async (c) => {
 });
 
 ratings.post("/pairing/delete", requireUser, limitBody, async (c) => {
-  const fields = await formFields(c, ["code", "name", "term"]);
+  const fields = await formFields(c, ["user", "code", "name", "term"]);
+  if (fields && fields.user !== String(c.get("user").id)) return otherAccount(c);
   const pairing = fields && parsePairing(fields);
   if (!pairing) return badRequest(c);
   await deleteRating(c.env.DB, c.get("user").id, pairing.code, pairing.name);

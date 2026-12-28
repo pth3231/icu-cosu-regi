@@ -11,7 +11,7 @@ const COOKIE = "session"; // sent as __Host-session
 const DAY = 24 * 60 * 60;
 const IDLE = 7 * DAY; // renewed while the student keeps using the site ...
 const LONGEST = 30 * DAY; // ... but a new sign-in is needed this long after the last one
-const HOST_COOKIE = { prefix: "host", path: "/", secure: true, sameSite: "Lax" } as const;
+export const HOST_COOKIE = { prefix: "host", path: "/", secure: true, sameSite: "Lax" } as const;
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 /** A signing key for each cookie, so a value signed for one is never accepted as another. */
@@ -113,7 +113,8 @@ export const guard = (refuse: (c: Context<SessionEnv>) => Response | Promise<Res
     }
     const now = nowSeconds();
     const exp = Math.min(now + IDLE, session.start + LONGEST);
-    if (exp - session.exp >= DAY) await writeSession(c, user, session.start, exp, now);
+    if (exp - session.exp >= DAY || user.role !== session.role)
+      await writeSession(c, user, session.start, exp, now);
     c.set("user", user);
     await next();
   });

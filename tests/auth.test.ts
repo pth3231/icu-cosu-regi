@@ -47,7 +47,7 @@ afterEach(() => vi.restoreAllMocks());
 async function startLogin(query = "") {
   const res = await call(`/auth/login${query}`);
   const url = new URL(res.headers.get("location") ?? "");
-  return { res, url, oauth: cookieOf(res, "oauth") };
+  return { res, url, oauth: cookieOf(res, "__Host-oauth") };
 }
 
 const goodClaims = (nonce: string, change: Record<string, unknown> = {}) => ({
@@ -90,8 +90,8 @@ describe("GET /auth/login", () => {
 
   it("keeps its secrets in a short-lived HttpOnly cookie, never in the URL", async () => {
     const { res, url } = await startLogin();
-    const header = res.headers.getSetCookie().find((c) => c.startsWith("oauth=")) ?? "";
-    for (const part of ["HttpOnly", "Secure", "SameSite=Lax", "Path=/auth", "Max-Age=600"]) {
+    const header = res.headers.getSetCookie().find((c) => c.startsWith("__Host-oauth=")) ?? "";
+    for (const part of ["HttpOnly", "Secure", "SameSite=Lax", "Path=/;", "Max-Age=600"]) {
       expect(header).toContain(part);
     }
     expect(url.href).not.toContain("client-secret-1");
@@ -136,7 +136,7 @@ describe("GET /auth/callback", () => {
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("/");
     expect(cookieOf(res, "__Host-session")).toMatch(/^__Host-session=/);
-    expect(res.headers.getSetCookie().some((c) => /^oauth=;|oauth=.*Max-Age=0/.test(c))).toBe(true);
+    expect(res.headers.getSetCookie().some((c) => /^__Host-oauth=;.*Max-Age=0/.test(c))).toBe(true);
     expect(await count()).toBe(1);
 
     const [tokenUrl, init] = fetchMock.mock.calls[0] ?? [];
