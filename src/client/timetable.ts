@@ -814,11 +814,10 @@ function ask(c: Conflict): Promise<"mine" | "saved"> {
 function pruneUnknown(term: string) {
   const catalog = state.catalogs.get(term);
   if (!catalog) return; // no list loaded: every saved id is kept
-  const known = new Set(catalog.courses.map((c) => c.id));
   let removed = 0;
   for (const n of [1, 2, 3]) {
     const ids = getPlan(plans.current(), term, n).courseIds;
-    const keep = ids.filter((id) => known.has(id));
+    const keep = ids.filter((id) => catalog.courses.some((c) => c.id === id));
     if (keep.length === ids.length) continue;
     removed += ids.length - keep.length;
     plans.change((s) => edit(s, term, n, { courseIds: keep }));
@@ -957,6 +956,7 @@ async function pickTerm(term: string) {
   }
   try {
     await loadCatalog(term);
+    await loadCatalog(term); // a plan may have changed while the list loaded
     if (pick !== picks) return; // a later click won
     listed = term;
     $("tt-error").hidden = true;
@@ -965,6 +965,12 @@ async function pickTerm(term: string) {
     refreshAll();
   } catch {
     if (pick !== picks) return;
+    // A list read before is still good to show. Nothing is removed against it.
+    if (state.catalogs.has(term)) {
+      listed = term;
+      $("tt-error").hidden = true;
+      return refreshAll();
+    }
     // Show the last list again rather than a blank page. With none yet, keep the chosen term.
     if (listed && state.terms.includes(listed)) {
       Object.assign(state, before, { term: listed });
@@ -1534,9 +1540,9 @@ async function start() {
         pruneUnknown(term);
         refreshAll();
       };
-      if (!state.catalogTerms.includes(term)) show();
       // A list that cannot be read again removes nothing.
-      else if (state.catalogs.has(term)) loadCatalog(term).then(show, refreshAll);
+      if (state.catalogs.has(term)) loadCatalog(term).then(show, refreshAll);
+      else if (!state.catalogTerms.includes(term)) show();
     },
     ask,
     onWaiting: () => {
