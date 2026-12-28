@@ -171,7 +171,7 @@ export function validateMajors(input: unknown): { ok: true; data: Majors } | { o
 export function codesOfMajor(data: Majors, id: string): { foundation: string[]; area: string[] }; // by first digit: 1; 2 and 3
 ```
 
-`src/timetable/filter.ts`: `Query` gains `majors?: string[]` and `majorsOf?: Record<string, string[]>`. With a non-empty `majors`, a course passes when `majorsOf[code]` holds any of them. It combines with text, language and slot.
+`src/timetable/filter.ts`: `ofMajors(courses, picked, majorsOf)`. With a non-empty `picked`, a course passes when `majorsOf[code]` holds any of them. It combines with text, language and slot by running on the list before `searchCourses`.
 
 `src/grad/rules.ts`:
 
