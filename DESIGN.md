@@ -28,21 +28,22 @@ Tokens live in `@theme` in `src/client/styles.css`. Use a token; add a colour he
 ## Type
 
 - One system stack (`--font-sans`). No web font.
-- Sizes: 1.5rem page title (`text-2xl font-bold tracking-tight`; larger only for the home headline), 1.125rem section (`h2`, `text-lg font-bold`), 0.9375rem body, 0.875rem course titles and lists, 0.8125rem buttons, 0.75rem chips, notes and tags, 0.6875rem tab labels and tight phone rows.
+- Sizes: 1.5rem page title (`text-2xl font-bold tracking-tight`; larger only for the home headline), 1.125rem section (`h2`, `text-lg font-bold`), 0.9375rem body, 0.875rem course titles, lists, hints and header links, 0.8125rem buttons, 0.75rem chips, notes and tags, 0.6875rem tab labels and tight phone rows.
 - Inside the timetable grid and on a tag, a size may go down to 0.5625rem to fit its cell.
 
 ## Space and shape
 
-- Steps of 0.25rem. Page sides 1rem on a phone, 1.5rem on a laptop. Cards are padded 1.25rem.
+- Padding, margins and gaps go in steps of 0.25rem; only hairlines and focus room are in px. Page sides 1rem on a phone, 1.5rem on a laptop. Cards are padded 1.25rem.
 - Radius: full pill for buttons, chips and tags; 1.25rem cards, dialogs and the tab bar; 1rem fields, blocks and message strips; 0.75rem inside a 1rem track; 0.6rem or less for small inner parts.
 
 ## Components
 
-- Button: `.btn` with `.btn-primary` for the one main action, `.btn-quiet` for the rest.
+- Button: `.btn` with `.btn-primary` for the one main action of a page, card or dialog, `.btn-quiet` for the rest.
 - Card: `.panel`. A dashed border means not available yet.
+- Message: `.tt-error` for an error, a `sunken` strip for the rest.
 - Field: `.field`, with a visible or screen reader label.
 - Navigation: tab bar on a phone, header links on a laptop. The current one is amber.
-- Every target is at least 44px. Focus is always visible.
+- Every target is at least 44px. One exception: on a phone, classes that clash share a cell and are at least 24px wide. Focus is always visible.
 - Motion is short and stops under `prefers-reduced-motion`.
 
 ## Icons

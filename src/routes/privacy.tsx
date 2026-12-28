@@ -22,7 +22,7 @@ privacy.get("/", (c) =>
             The courses you record as taken: term, code, title, credits, and passed or not passed.
             No grades.
           </li>
-          <li>Later: your course ratings.</li>
+          <li>Your course ratings: the course, the professor and your scores.</li>
         </ul>
         <h2 class="mt-8 text-lg font-bold">What we do not store</h2>
         <p class="mt-2 leading-relaxed">

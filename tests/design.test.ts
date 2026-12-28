@@ -74,4 +74,61 @@ describe("design rules", () => {
     const off = /\btext-base\b/;
     expect(sources.filter((file) => off.test(read(file)))).toEqual([]);
   });
+
+  it("keeps spacing to steps of 0.25rem", () => {
+    const css = read("src/client/styles.css");
+    const spacing = css.match(/\b(?:padding|margin|gap|column-gap|row-gap)[a-z-]*: [^;]+;/g) ?? [];
+    expect(spacing.length).toBeGreaterThan(50);
+    const off = (rule: string) =>
+      [...rule.matchAll(/([\d.]+)rem/g)].some(([, size]) => !Number.isInteger(Number(size) * 4));
+    expect(spacing.filter(off)).toEqual([]);
+    const half = /(?<![\w-])-?(?:p|m|gap|space)[a-z]?(?:-[xy])?-\d*\.5\b/g;
+    expect(sources.flatMap((file) => read(file).match(half) ?? [])).toEqual([]);
+  });
+
+  const markup = sources.flatMap((file) => read(file).match(/<[a-z][a-z0-9]*\b[^<]*?>/g) ?? []);
+  const tags = (test: RegExp) => markup.filter((tag) => test.test(tag));
+
+  it("keeps the page title size to page titles", () => {
+    const larger = tags(/text-(?:2xl|3xl|4xl|5xl)/);
+    const title = /^<h1 class="text-2xl font-bold tracking-tight(?: wrap-anywhere)?">$/;
+    // Only the headline a guest sees on the home page is larger.
+    const other = larger.filter((tag) => !title.test(tag));
+    expect(other).toEqual([expect.stringMatching(/^<h1 class="text-3xl .*md:text-5xl">$/)]);
+    expect(larger.length).toBeGreaterThan(10);
+    expect(tags(/text-lg(?! font-bold)/)).toEqual([]);
+  });
+
+  it("gives buttons and chips one size each", () => {
+    expect(tags(/"btn [^"]*\btext-/)).toEqual([]);
+    const css = read("src/client/styles.css");
+    const sizes = [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)].flatMap(([, selector, body]) => {
+      const size = /font-size: ([^;]+);/.exec(body ?? "")?.[1];
+      const last = String(selector).split("*/").at(-1)?.trim() ?? "";
+      if (!size) return [];
+      if (/\.btn$|#tt-save-now|\.tt-switch button$/.test(last)) return [`button ${size}`];
+      return /#tt-plans > button$|\.tt-chips button$/.test(last) ? [`chip ${size}`] : [];
+    });
+    expect([...new Set(sizes)].sort()).toEqual(["button 0.8125rem", "chip 0.75rem"]);
+  });
+
+  it("builds every card, message and checkbox from the shared parts", () => {
+    expect(tags(/rounded-\[1\.25rem\]/)).toEqual([]);
+    expect(read("src/client/styles.css")).toMatch(/\.tt-card \{[^}]*padding: 1\.25rem;/);
+    const errors = tags(/role="alert"/);
+    expect(errors.length).toBeGreaterThan(2);
+    expect(errors.filter((tag) => !tag.includes('"tt-error"'))).toEqual([]);
+    const strips = tags(/role="status"/).filter((tag) => !/tt-/.test(tag));
+    expect(strips.length).toBeGreaterThan(1);
+    expect(strips.filter((tag) => !tag.includes("rounded-2xl bg-sunken px-4 py-3"))).toEqual([]);
+    const boxes = tags(/type="checkbox"/);
+    expect(boxes.length).toBeGreaterThan(1);
+    expect(boxes.filter((tag) => !tag.includes("accent-ink"))).toEqual([]);
+  });
+
+  it("gives each dialog one main action", () => {
+    const dialogs = read("src/views/timetable.tsx").match(/<dialog[\s\S]*?<\/dialog>/g) ?? [];
+    expect(dialogs.length).toBeGreaterThan(5);
+    expect(dialogs.map((html) => html.match(/btn-primary/g)?.length)).toEqual(dialogs.map(() => 1));
+  });
 });

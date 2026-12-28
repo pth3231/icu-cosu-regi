@@ -373,7 +373,7 @@ export const timetablePage = () => (
           </div>
         </div>
         <div class="mt-3 flex gap-3">
-          <button type="button" id="tt-enroll-go" class="btn btn-primary flex-1">
+          <button type="button" id="tt-enroll-go" class="btn btn-quiet flex-1">
             Set enrolled term
           </button>
           <button type="button" id="tt-enroll-clear" class="btn btn-quiet">
