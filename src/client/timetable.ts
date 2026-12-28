@@ -2,11 +2,11 @@
 import type { Day } from "../timetable/schedule";
 import { jstDate, KEEP_YEARS, openingTerm, sortTerms } from "../timetable/terms";
 import * as seen from "./changes";
-import { $, closeDialog, fail, onBackdrop, onClick, onEsc, root, say } from "./dom";
+import { $, closeDialog, fail, onClick, onDismiss, root, say } from "./dom";
 import { wireDrag } from "./drag";
 import { setView } from "./export";
 import { dragging, previewCard, renderNotice, renderPlan, rescueFocus } from "./grid";
-import { noCourses, renderList } from "./list";
+import { noCourses, refilter, renderList } from "./list";
 import { addCourse, ask, openDetail, removeCourse, renderPlanBar, wireDraft } from "./plan-ui";
 import * as plans from "./plans";
 import {
@@ -57,8 +57,7 @@ function wire() {
     clearTimeout(timer);
     timer = window.setTimeout(() => {
       state.text = search.value;
-      state.shown = PAGE;
-      renderList();
+      refilter();
     }, 120);
   });
   onClick("tt-lang", (e) => {
@@ -66,8 +65,7 @@ function wire() {
     if (!b) return;
     state.lang = b.dataset.lang as typeof state.lang;
     for (const x of $("tt-lang").querySelectorAll("button")) x.ariaPressed = String(x === b);
-    state.shown = PAGE;
-    renderList();
+    refilter();
   });
   onClick("tt-list", (e) => {
     const target = e.target as HTMLElement;
@@ -93,9 +91,8 @@ function wire() {
       const same =
         state.slot?.day === day && state.slot.period === period && !!state.slot.super === isSuper;
       state.slot = same ? null : { day, period, super: isSuper };
-      state.shown = PAGE;
       renderPlan();
-      renderList();
+      refilter();
       if (!same) setView("courses");
       return;
     }
@@ -122,8 +119,7 @@ function wire() {
     closeChanges();
     renderNotice(planCourses());
   });
-  onBackdrop(changesDlg, closeChanges);
-  onEsc(changesDlg, closeChanges);
+  onDismiss(changesDlg, closeChanges);
   const dlg = $<HTMLDialogElement>("tt-detail");
   onClick("tt-detail-close", () => closeDialog(dlg));
   onClick("tt-detail-remove", () => {
@@ -133,9 +129,7 @@ function wire() {
     if (planIds().includes(c.id)) removeCourse(c);
     else addCourse(c);
   });
-  onBackdrop(dlg, () => closeDialog(dlg));
-  const terms = termsDialog();
-  for (const d of [dlg, terms]) onEsc(d, () => closeDialog(d));
+  onDismiss(dlg, () => closeDialog(dlg));
   onClick("tt-edit-terms", openTerms);
   onClick("tt-add-go", addFromTerms);
   onClick("tt-remove", removeFromTerms);
@@ -153,7 +147,7 @@ function wire() {
   );
   onClick("tt-enroll-clear", clearEnrolled);
   onClick("tt-terms-close", closeTerms);
-  onBackdrop(terms, closeTerms);
+  onDismiss(termsDialog(), closeTerms);
   const cards = $("tt-list");
   const hovered = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>("li[data-id]");
   cards.addEventListener("mouseover", (e) => previewCard(hovered(e)));
@@ -193,7 +187,7 @@ async function start(): Promise<void> {
   const browser = plans.browserUser();
   const noted = Number(browser) || undefined;
   showNav(noted ? "student" : undefined); // most visitors are; the answer puts it right
-  const terms = get<{ terms: { term: string }[] }>("/catalog/index.json");
+  const terms = get<{ terms: { term: string }[]; majors?: string }>("/catalog/index.json");
   // While the Worker answers, fetch the course list the page will most likely open on.
   terms
     .then((index) => {
@@ -223,6 +217,14 @@ async function start(): Promise<void> {
   root.dataset.signedIn = String(!!user);
   if (user) root.dataset.user = String(user);
   wire(); // not sooner: a change before the stored plans are read would overwrite them
+  if (index.body.majors) {
+    $("tt-majors").hidden = false; // before the list is drawn, so that the list does not move
+    import(root.dataset.majors as string)
+      .then((script: typeof import("./majors")) => script.open(refilter))
+      .catch(() => {
+        $("tt-majors-off").hidden = false;
+      });
+  }
   seen.open(root.dataset.user);
   plans.init({
     onChange: () => {

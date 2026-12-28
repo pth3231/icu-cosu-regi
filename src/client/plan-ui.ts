@@ -21,8 +21,8 @@ import {
   courses,
   el,
   firstTap,
-  onBackdrop,
   onClick,
+  onDismiss,
   onEsc,
   say,
 } from "./dom";
@@ -325,6 +325,5 @@ export function wireDraft() {
     toolOpener("tt-open-sheet").focus();
   });
   const cal = $<HTMLDialogElement>("tt-calendar");
-  onBackdrop(cal, closeCalendar);
-  onEsc(cal, closeCalendar);
+  onDismiss(cal, closeCalendar);
 }

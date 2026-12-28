@@ -46,7 +46,11 @@ describe("the timetable page", () => {
     expect((await call("/timetable")).status).toBe(404);
     expect(html.startsWith("<!DOCTYPE html>")).toBe(true);
     expect(html).toContain('id="timetable"');
-    expect(html).toMatch(/<script src="\/assets\/timetable-[A-Z0-9]{8}\.js" defer/);
+    expect(html).toMatch(/<script type="module" src="\/assets\/timetable-[A-Z0-9]{8}\.js">/);
+  });
+
+  it("names the script of the major filter, which it loads only when there are majors (#127)", () => {
+    expect(html).toMatch(/ data-majors="\/assets\/majors-[A-Z0-9]{8}\.js"/);
   });
 
   // A region that appears together with its text is often not read out.

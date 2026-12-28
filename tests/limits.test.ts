@@ -3,6 +3,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Use } from "./helpers/rows";
 import { buildInto, measureActions, weigh } from "./helpers/usage";
@@ -64,6 +65,7 @@ const REQUESTS: Record<string, number> = {
 // Gzip bytes a page loads, with up to 0.1 KB to spare: compressed sizes differ a little between computers.
 const STYLE = 8_750;
 const SCRIPT: Record<string, number> = { "/timetable": 20_750 }; // no script on any other page
+const MAJORS_SCRIPT = 2_100; // loaded after the page, and only when there are majors
 
 let actions: Record<string, Use>;
 let pages: Record<string, string>;
@@ -114,5 +116,7 @@ describe("page size", () => {
       expect(script, `script on ${path}`).toBeLessThanOrEqual(SCRIPT[path] ?? 0);
       expect(style, `style on ${path}`).toBeLessThanOrEqual(STYLE);
     }
+    const [, majors = ""] = /data-majors="([^"]+)"/.exec(pages["/timetable"] ?? "") ?? [];
+    expect(gzipSync(readFileSync(join(dir, majors))).length).toBeLessThanOrEqual(MAJORS_SCRIPT);
   });
 });
