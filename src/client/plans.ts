@@ -137,12 +137,14 @@ function forgetAccounts() {
  */
 function retryLater(again: () => unknown) {
   clearTimeout(retryTimer);
+  const ms = retryMs;
   retryTimer = window.setTimeout(
     () => {
-      retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
+      // A success since then has reset the wait: leave it short.
+      if (ms === retryMs) retryMs = Math.min(ms * 2, RETRY_MAX_MS);
       if (!document.hidden) again();
     },
-    retryMs * (1 + Math.random() / 2),
+    ms * (1 + Math.random() / 2),
   );
 }
 

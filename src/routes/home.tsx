@@ -79,6 +79,12 @@ home.get("/", (c) => {
               <a href="/auth/login" class="btn btn-quiet">
                 Sign in with Google
               </a>
+              <a
+                href="/privacy"
+                class="flex min-h-11 items-center justify-center text-sm text-ink-soft underline underline-offset-4"
+              >
+                Privacy
+              </a>
             </div>
             <p class="mt-3 text-sm text-ink-soft">
               Sign in to keep your plans on all your devices. Only ICU accounts can sign in. We
@@ -97,7 +103,7 @@ home.get("/", (c) => {
   );
 });
 
-// The phone's account tab: sign out and switch live here, the laptop header has them too.
+// The profile page: the phone's account tab and the header's Account link lead here.
 account.get("/", requireUserPage, (c) => {
   const user = c.get("user");
   return c.html(
@@ -119,6 +125,12 @@ account.get("/", requireUserPage, (c) => {
             </button>
           </form>
         </div>
+        <p class="mt-2 flex items-center justify-between gap-4 text-sm text-ink-soft">
+          <span>ICU Course Registration</span>
+          <a href="/privacy" class="flex min-h-11 items-center underline underline-offset-4">
+            Privacy
+          </a>
+        </p>
       </div>
     </Layout>,
   );

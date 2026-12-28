@@ -46,8 +46,7 @@ test.describe("layout", () => {
         [...document.querySelectorAll("a, button, input, select, textarea")]
           .filter((el) => {
             const r = el.getBoundingClientRect();
-            const inFooterText = el.closest("footer");
-            return r.width > 0 && r.height > 0 && !inFooterText;
+            return r.width > 0 && r.height > 0;
           })
           .filter((el) => el.getBoundingClientRect().height < 43.5)
           .map((el) => `${el.tagName} ${el.textContent?.trim().slice(0, 20)}`),
@@ -289,3 +288,19 @@ async function newPage(browser: Browser) {
   const context = await browser.newContext();
   return context.newPage();
 }
+
+test("the laptop header leads to the profile, which names the app and links privacy", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "laptop", "the header navigation shows from 768 px");
+  await devLogin(page, `acct-${run}@icu.ac.jp`, "student");
+  await page.setViewportSize({ width: 768, height: 800 });
+  const header = page.getByRole("banner");
+  await header.getByRole("link", { name: "Account" }).click();
+  await expect(page).toHaveURL("/account");
+  const main = page.getByRole("main");
+  await expect(main.getByText("ICU Course Registration")).toBeVisible();
+  await expect(main.getByRole("link", { name: "Privacy" })).toBeVisible();
+  await expect(header.getByRole("button", { name: "Switch account" })).toBeHidden();
+  await expect(main.getByRole("button", { name: "Switch account" })).toBeVisible();
+});

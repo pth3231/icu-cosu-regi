@@ -138,7 +138,7 @@ test.describe("timetable page: courses", () => {
       [...document.querySelectorAll("a, button, input, select, textarea")]
         .filter((el) => {
           const r = el.getBoundingClientRect();
-          return r.width > 0 && r.height > 0 && !el.closest("footer");
+          return r.width > 0 && r.height > 0;
         })
         .filter((el) => el.getBoundingClientRect().height < 43.5)
         .map((el) => `${el.tagName} ${el.textContent?.trim().slice(0, 20)}`),
@@ -2275,7 +2275,7 @@ test.describe("timetable page: visual polish (#122)", () => {
   });
 });
 
-test.describe("timetable page: inspect from the list, footer, fade-out (#124)", () => {
+test.describe("timetable page: inspect from the list, fade-out (#124)", () => {
   test("clicking a course card opens its details; the Add button still adds", async ({ page }) => {
     await signIn(page, "student");
     await openPlanPage(page);
@@ -2335,17 +2335,6 @@ test.describe("timetable page: inspect from the list, footer, fade-out (#124)", 
     const tab = (await bar.boundingBox()) as { y: number };
     const summary = (await page.locator(".tt-bar").boundingBox()) as { y: number; height: number };
     expect(summary.y + summary.height).toBeLessThanOrEqual(tab.y - 4);
-  });
-
-  test("the page footer has a clear boundary", async ({ page }, info) => {
-    test.skip(info.project.name !== "laptop", "checked once, on the wide layout");
-    await page.goto("/privacy");
-    const css = await page.locator("footer").evaluate((e) => {
-      const c = getComputedStyle(e);
-      return { border: Number.parseFloat(c.borderTopWidth), bg: c.backgroundColor };
-    });
-    expect(css.border).toBeGreaterThanOrEqual(1);
-    expect(css.bg).not.toBe("rgba(0, 0, 0, 0)");
   });
 
   test("removing a block fades it out first", async ({ page }, info) => {
@@ -2489,19 +2478,13 @@ test.describe("timetable page: grid design", () => {
   });
 });
 
-test("on a phone the page footer reaches the tab bar with no stray strip", async ({
-  page,
-}, info) => {
+test("on a phone the tab bar does not cover the last content", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "the tab bar shows on phones");
-  await page.goto("/");
+  await page.goto("/privacy");
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  const gap = await page.evaluate(
-    () =>
-      document.documentElement.scrollHeight -
-      ((document.querySelector("footer") as HTMLElement).getBoundingClientRect().bottom +
-        window.scrollY),
-  );
-  expect(gap).toBeLessThanOrEqual(1);
+  const last = (await page.locator("main p").last().boundingBox()) as { y: number; height: number };
+  const bar = (await page.locator(".tabbar").boundingBox()) as { y: number };
+  expect(last.y + last.height).toBeLessThanOrEqual(bar.y);
 });
 
 test("on a short screen no period row is taller than its time, so blocks stay in place", async ({
@@ -4190,8 +4173,7 @@ test.describe("timetable page: one call to the Worker (#227)", () => {
       await signIn(page, role);
       await openPlanPage(page);
       const nav = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
-      const links = ["Home", "Timetable", "Records", ...(link ? [link] : [])];
-      if (isPhone(info)) links.push("Account");
+      const links = ["Home", "Timetable", "Records", ...(link ? [link] : []), "Account"];
       for (const name of links)
         await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
       await expect(nav.getByRole("link")).toHaveCount(links.length);

@@ -49,8 +49,8 @@ describe("/privacy", () => {
     expect(html).toContain("what you save here");
   });
 
-  it("is linked from the home page", async () => {
+  it("is linked beside the sign-in button on the home page", async () => {
     const html = await (await app.request("/", {}, env)).text();
-    expect(html).toContain('href="/privacy"');
+    expect(html).toMatch(/href="\/auth\/login"(?:(?!<\/div>).)*href="\/privacy"/s);
   });
 });

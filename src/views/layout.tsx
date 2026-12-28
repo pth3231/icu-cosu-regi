@@ -38,7 +38,7 @@ export const Header = ({ user, tab, fixed }: Nav & { fixed: boolean }) => (
     >
       <a href="/" class="flex min-h-11 items-center gap-2 font-bold tracking-tight">
         <Logo />
-        <span class={user ? "md:max-lg:sr-only" : undefined}>ICU Course Registration</span>
+        <span class={user ? "md:max-xl:sr-only" : undefined}>ICU Course Registration</span>
       </a>
       <nav class="hidden items-center gap-3 md:flex" aria-label="Main">
         <div class="nav-tray">
@@ -73,7 +73,16 @@ export const Header = ({ user, tab, fixed }: Nav & { fixed: boolean }) => (
             </a>
           )}
           {user && (
-            <form method="post" action="/auth/switch">
+            <a
+              href="/account"
+              class={navLink(tab === "account")}
+              aria-current={tab === "account" ? "page" : undefined}
+            >
+              Account
+            </a>
+          )}
+          {user && (
+            <form method="post" action="/auth/switch" class="max-lg:hidden">
               <button type="submit" class={navLink(false)}>
                 Switch account
               </button>
@@ -132,7 +141,11 @@ export const TabBar = ({ user, tab }: Nav) => (
         {roleLink(user).label}
       </a>
     )}
-    <a href={user ? "/account" : signInHref(tab)} class={tabLink(tab === "account")}>
+    <a
+      href={user ? "/account" : signInHref(tab)}
+      class={tabLink(tab === "account")}
+      aria-current={tab === "account" ? "page" : undefined}
+    >
       <span class="tab-ico">
         <UserIcon />
       </span>
@@ -176,9 +189,9 @@ export const Layout = ({
           {script && <script src={built(script)} defer></script>}
         </head>
         <body
-          class={`flex flex-col bg-paper text-ink antialiased ${
-            fixed ? "h-dvh overflow-hidden pb-[4.5rem]" : "min-h-screen"
-          } ${fixed ? "md:pb-0" : ""}`}
+          class={`flex flex-col bg-paper text-ink antialiased md:pb-0 ${
+            fixed ? "h-dvh overflow-hidden pb-[4.5rem]" : "min-h-screen pb-[5.5rem]"
+          }`}
         >
           <Header user={user} tab={tab} fixed={fixed} />
           <main
@@ -190,16 +203,6 @@ export const Layout = ({
           >
             {children}
           </main>
-          {!fixed && (
-            <footer class="site-footer mt-8 pb-[5.5rem] md:pb-0">
-              <div class="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-2 text-sm text-ink-soft md:px-6">
-                <span>ICU Course Registration</span>
-                <a class="flex min-h-11 items-center underline underline-offset-4" href="/privacy">
-                  Privacy
-                </a>
-              </div>
-            </footer>
-          )}
           <TabBar user={user} tab={tab} />
         </body>
       </html>
