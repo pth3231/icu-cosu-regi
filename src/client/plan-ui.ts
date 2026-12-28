@@ -134,7 +134,7 @@ export function renderPlanBar() {
     add.ariaLabel = "New plan: at most 3 plans a term";
   } else {
     // The label also replaces the text for a screen reader.
-    add.replaceChildren(el("span", "tt-long", "New plan"), el("span", "tt-short", "+"));
+    add.replaceChildren(el("span", "tt-long", "New plan"), el("span", "tt-short"));
     add.ariaLabel = "New plan";
   }
   $("tt-plans").replaceChildren(
