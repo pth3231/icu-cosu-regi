@@ -24,17 +24,23 @@ privacy.get("/", (c) =>
           </li>
           <li>Your course ratings: the course, the professor and your scores.</li>
           <li>The comments and replies you write, and when you sent them.</li>
+          <li>For a professor: their name in the course list, if the admin links it.</li>
         </ul>
         <h2 class="mt-8 text-lg font-bold">What we do not store</h2>
         <p class="mt-2 leading-relaxed">
-          We do not store your name, your photo, Google tokens or your IP address. Sign-in asks
-          Google only for your email.
+          We do not store the name in your Google account, your photo, Google tokens or your IP
+          address. Sign-in asks Google only for your email.
         </p>
         <h2 class="mt-8 text-lg font-bold">Ratings and comments are anonymous</h2>
         <p class="mt-2 leading-relaxed">
           No page shows who wrote a rating, a comment or a reply. Comments and replies show only the
           month, and a reply by a professor shows a Professor badge. Only the site admin can find
           out who wrote something, to deal with abuse.
+        </p>
+        <p class="mt-2 leading-relaxed">
+          The one exception is a professor who chooses to show their name on a reply. The admin
+          links the account to a name in the course list first. When the admin removes the link, the
+          name goes from every reply.
         </p>
         <p class="mt-2 leading-relaxed">
           Some things can still give a writer away: the way you write, and details in the text.

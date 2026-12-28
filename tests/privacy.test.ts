@@ -31,11 +31,16 @@ describe("/privacy", () => {
     expect(html).toContain("Your course ratings: the course, the professor and your scores.");
     expect(html).not.toContain("Later:");
     expect(html).toContain("The comments and replies you write, and when you sent them.");
+    expect(html).toContain(
+      "For a professor: their name in the course list, if the admin links it.",
+    );
   });
 
   it("says who can learn the writer of a rating or a post, and what gives a writer away", async () => {
     const html = (await (await app.request("/privacy", {}, env)).text()).replace(/\s+/g, " ");
     expect(html).toContain("No page shows who wrote a rating, a comment or a reply.");
+    expect(html).toContain("a professor who chooses to show their name on a reply");
+    expect(html).toContain("the name goes from every reply");
     expect(html).toContain("only the month");
     expect(html).toContain("when a comment appears or a score moves");
     expect(html).toContain("a score where everyone agrees tells what each of them gave");

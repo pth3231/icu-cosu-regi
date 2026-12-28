@@ -14,6 +14,7 @@ import {
   type Post,
   placeOf,
 } from "../db/posts";
+import { linkedName } from "../db/professor-names";
 import {
   deleteRating,
   type Group,
@@ -272,6 +273,8 @@ const PostForm = ({
   pairing,
   text = "",
   badge = false,
+  name,
+  showName = false,
 }: {
   action: string;
   label: string;
@@ -281,13 +284,17 @@ const PostForm = ({
   text?: string;
   /** Whether the post will show the Professor badge. */
   badge?: boolean;
+  /** The name that the writer may show, set by the admin. */
+  name?: string | null;
+  /** Whether a refused form asked for the name. */
+  showName?: boolean;
 }) => (
   <form method="post" action={action} class="grid gap-3">
     <p class="text-sm text-ink-soft">
       Your instructor can read this. Do not include details that identify you. The way you write can
       also give you away.
       {badge &&
-        " Your reply shows a Professor badge and no name. Few professors have an account here, so readers may guess who you are."}
+        ` Your reply shows a Professor badge and no name${name ? ", unless you choose to show it" : ""}. Few professors have an account here, so readers may guess who you are.`}
     </p>
     {pairing ? <PairingFields pairing={pairing} user={user} /> : <UserField user={user} />}
     <label class="font-medium">
@@ -296,6 +303,20 @@ const PostForm = ({
         {text}
       </textarea>
     </label>
+    {(name || showName) && (
+      // No autocomplete: a browser that restores a form must not tick this for another reply.
+      <label class="flex min-h-11 items-center gap-3">
+        <input
+          type="checkbox"
+          name="showName"
+          value="yes"
+          checked={showName}
+          autocomplete="off"
+          class="size-5 flex-none accent-ink"
+        />
+        <span class="min-w-0 wrap-anywhere">Show my name on this reply{name && `: ${name}`}</span>
+      </label>
+    )}
     <button type="submit" class="btn btn-primary">
       {submit}
     </button>
@@ -314,15 +335,20 @@ const CommentForm = ({ user, pairing, text }: CommentFormProps) => (
   />
 );
 
-type ReplyFormProps = { user: Owner; id: number; text?: string; badge?: boolean };
-const ReplyForm = ({ user, id, text, badge }: ReplyFormProps) => (
+type ReplyFormProps = {
+  user: Owner;
+  id: number;
+  text?: string;
+  badge?: boolean;
+  name?: string | null;
+  showName?: boolean;
+};
+const ReplyForm = ({ id, ...rest }: ReplyFormProps) => (
   <PostForm
     action={`/ratings/posts/${id}/reply`}
     label="Your reply"
     submit="Post your reply"
-    user={user}
-    text={text}
-    badge={badge}
+    {...rest}
   />
 );
 
@@ -342,6 +368,11 @@ const PostText = ({ post, user }: { post: Post; user: number }) => {
         {post.asProfessor === 1 && (
           <span class="rounded-full bg-sunken px-2 py-1 font-medium text-ink">Professor</span>
         )}{" "}
+        {post.shownName && (
+          <>
+            <span class="font-medium text-ink wrap-anywhere">{post.shownName}</span>,{" "}
+          </>
+        )}
         {monthText(post.month)}
         {post.mine === 1 && `, your ${kind}`}
       </p>
@@ -366,7 +397,8 @@ const PostText = ({ post, user }: { post: Post; user: number }) => {
   );
 };
 
-const CommentItem = ({ comment, user }: { comment: Comment; user: User }) => (
+type CommentItemProps = { comment: Comment; user: User; name: string | null };
+const CommentItem = ({ comment, user, name }: CommentItemProps) => (
   <li id={`p${comment.id}`} class="panel scroll-mt-20">
     <PostText post={comment} user={user.id} />
     {comment.replies.length > 0 && (
@@ -381,7 +413,7 @@ const CommentItem = ({ comment, user }: { comment: Comment; user: User }) => (
     {comment.takesReplies && (
       <details>
         <summary class="w-fit py-3 font-medium">Reply to this comment</summary>
-        <ReplyForm user={user.id} id={comment.id} badge={user.role === "professor"} />
+        <ReplyForm user={user.id} id={comment.id} badge={user.role === "professor"} name={name} />
       </details>
     )}
   </li>
@@ -487,6 +519,7 @@ ratings.get("/pairing", requireUserPage, async (c) => {
   const { comments, more } = await listComments(c.env.DB, user.id, pairing, page);
   const { code, name, term } = pairing;
   const canRate = user.role !== "professor";
+  const linked = canRate ? null : await linkedName(c.env.DB, user.id);
   return c.html(
     <Layout title={`${code}, ${name}`} user={user}>
       <h1 class="text-2xl font-bold tracking-tight wrap-anywhere">{code}</h1>
@@ -542,8 +575,8 @@ ratings.get("/pairing", requireUserPage, async (c) => {
         <section id="comments" class="scroll-mt-20">
           <h2 class="text-lg font-bold">Comments</h2>
           <p class="mt-1 text-ink-soft">
-            Students and professors can reply. Names are not shown. The Professor badge does not
-            mean the instructor of this class.
+            Students and professors can reply. Names are not shown, unless a professor chooses to
+            show theirs. The Professor badge does not mean the instructor of this class.
           </p>
           {canRate ? (
             <div class="panel mt-3">
@@ -557,7 +590,7 @@ ratings.get("/pairing", requireUserPage, async (c) => {
           ) : (
             <ul class="mt-4 grid gap-4">
               {comments.map((comment) => (
-                <CommentItem comment={comment} user={user} />
+                <CommentItem comment={comment} user={user} name={linked} />
               ))}
             </ul>
           )}
@@ -689,9 +722,11 @@ const postId = (c: Context<Env>) => {
 };
 async function replyFields(c: Context<Env>) {
   const id = postId(c);
-  const fields = await formFields(c, ["user", "body"]);
+  const fields = await formFields(c, ["user", "body", "showName"]);
   const sent = fields && typed(fields);
-  return id !== null && sent ? { ...sent, id } : null;
+  const showName = fields?.showName === "yes";
+  if (id === null || !sent || (fields?.showName !== undefined && !showName)) return null;
+  return { ...sent, id, showName };
 }
 const requireUserReply = guard(async (c) => {
   const sent = await replyFields(c);
@@ -706,10 +741,16 @@ ratings.post("/posts/:id/reply", limitBody, requireUserReply, async (c) => {
   if (sent.user !== String(user.id)) {
     return keepTyped(c, 403, <SignInAgain otherAccount />, <ReplyForm {...sent} />);
   }
-  const form = <ReplyForm {...sent} badge={user.role === "professor"} />;
+  const badge = user.role === "professor";
+  const linked = badge ? await linkedName(c.env.DB, user.id) : null;
+  if (sent.showName && !linked) {
+    const why = <p>Your account has no name to show. You can send the reply without a name.</p>;
+    return keepTyped(c, 400, why, <ReplyForm {...sent} badge={badge} showName={false} />);
+  }
+  const form = <ReplyForm {...sent} badge={badge} name={linked} />;
   const body = cleanBody(sent.text, MAX_POST);
   if (body === null) return keepTyped(c, 400, BAD_TEXT, form);
-  const id = await addReply(c.env.DB, user.id, sent.id, body);
+  const id = await addReply(c.env.DB, user.id, sent.id, body, sent.showName);
   if (id === "limit") return keepTyped(c, 429, DAILY_LIMIT, form);
   const place = id === "missing" ? null : await placeOf(c.env.DB, id);
   if (!place) {

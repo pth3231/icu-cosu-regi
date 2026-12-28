@@ -209,7 +209,7 @@ Notes:
 - A pairing is known as the decision above says. One function answers it for pages, lists and writes, so a page, a list and a 404 never disagree. It reads at most the one catalog file of the term, through `loadCatalog` in `src/timetable/load.ts` (Milestone 5, work item 4).
 - A reply is one `INSERT ... SELECT` from the parent row, with `depth = 0 AND hidden_at IS NULL AND deleted_at IS NULL` in its `WHERE`. A comment takes at most 50 replies, removed ones included, so a page stays small. The 51st is a 404 too. Code and instructor come from the parent, `as_professor` and `shown_name` from `users` and `professor_names`. No row written means 404. So a comment hidden in the same moment takes no reply, and the badge cannot come from the form.
 - `hide` sets `hidden_at` and resolves the post's open flags, `dismiss` only resolves them, `unhide` clears `hidden_at`. 404 when the post does not exist or its author removed it. Removed posts are not listed for moderation. Replies under a hidden or removed comment stay visible.
-- Unlinking or changing a professor name also clears `shown_name` on that user's posts, in the same batch.
+- Unlinking or changing a professor name also clears `shown_name` on that user's posts, in the same batch. Linking the same name again keeps them. A hidden reply shows no name.
 - Account deletion is one batch: blank that user's posts (`body = ''`, `shown_name = NULL`, `deleted_at`), then delete the user. The constraints refuse a delete that skips the first step.
 - `/ratings`, `/reports`, `/admin` and `/account` send `Cache-Control: private, no-store`. All other headers are the app-wide ones of [the hardening plan](6-hardening.md).
 

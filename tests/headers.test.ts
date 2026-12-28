@@ -121,6 +121,7 @@ describe("caching of personal data", () => {
       await get("/account", admin, broken),
       await get("/admin/requests", admin),
       await get("/admin/times", admin),
+      await get("/admin/professors", admin),
       await get("/professor", admin),
       await get("/records", admin),
       await get("/api/me"),

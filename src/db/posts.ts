@@ -13,9 +13,10 @@ const LISTED = `depth = 0 AND (deleted_at IS NULL OR EXISTS
   (SELECT 1 FROM posts r WHERE r.parent_id = posts.id AND r.deleted_at IS NULL))`;
 const TAKES_REPLIES = `posts.id = ? AND depth = 0 AND ${VISIBLE}
   AND (SELECT count(*) FROM posts r WHERE r.parent_id = posts.id) < ${MAX_REPLIES}`;
-// Never the writer, the exact time or a hidden text.
+// Never the writer, the exact time, or the text and the name of a hidden post.
 const COLUMNS = `id, parent_id AS parentId, ${MONTH} AS month, as_professor AS asProfessor,
-  CASE WHEN hidden_at IS NULL THEN body ELSE '' END AS body, author_id IS ? AS mine,
+  CASE WHEN hidden_at IS NULL THEN body ELSE '' END AS body,
+  CASE WHEN hidden_at IS NULL THEN shown_name END AS shownName, author_id IS ? AS mine,
   CASE WHEN deleted_at IS NOT NULL THEN 'removed' WHEN hidden_at IS NOT NULL THEN 'hidden'
     ELSE 'visible' END AS state`;
 
@@ -25,6 +26,8 @@ export type Post = {
   /** YYYY-MM, in Japan. */
   month: string;
   asProfessor: 0 | 1;
+  /** The linked name of a professor who chose to show it. */
+  shownName: string | null;
   body: string;
   /** Whether the viewer wrote it. */
   mine: 0 | 1;
@@ -126,12 +129,16 @@ export async function addComment(
   return (await countedWrite(db, userId, "posts", insert)) ? id : "limit";
 }
 
-/** The id of the new reply. "missing" when no such comment takes replies. */
+/**
+ * The id of the new reply. "missing" when no such comment takes replies. `showName` shows the name
+ * the admin linked, and none when there is none.
+ */
 export async function addReply(
   db: D1Database,
   userId: number,
   parentId: number,
   body: string,
+  showName: boolean,
 ): Promise<number | "missing" | "limit"> {
   const open = await db
     .prepare(`SELECT 1 FROM posts WHERE ${TAKES_REPLIES}`)
@@ -142,11 +149,13 @@ export async function addReply(
   const insert = db
     .prepare(
       `INSERT INTO posts (id, author_id, course_code, instructor, depth, parent_id, parent_depth,
-         body, as_professor)
-       SELECT ?, users.id, course_code, instructor, 1, posts.id, 0, ?, role = 'professor'
+         body, as_professor, shown_name)
+       SELECT ?, users.id, course_code, instructor, 1, posts.id, 0, ?, role = 'professor',
+         CASE WHEN ? AND role = 'professor' THEN
+           (SELECT names.instructor FROM professor_names names WHERE names.user_id = users.id) END
        FROM posts, users WHERE users.id = ? AND ${TAKES_REPLIES}`,
     )
-    .bind(id, body, userId, parentId);
+    .bind(id, body, Number(showName), userId, parentId);
   // When the comment goes between the two steps nothing is written, and placeOf finds nothing.
   return (await countedWrite(db, userId, "posts", insert)) ? id : "limit";
 }

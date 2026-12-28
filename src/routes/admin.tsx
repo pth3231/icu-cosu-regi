@@ -3,9 +3,13 @@ import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
 import { guard, requireUser, requireUserPage } from "../auth/session";
 import { readTimeRows, resetTimes, saveTimes } from "../db/period-times";
+import { listProfessors, setName } from "../db/professor-names";
 import { decide, listPending } from "../db/professor-requests";
 import type { Env } from "../env";
+import { isPerson } from "../ratings/rules";
+import type { Catalog } from "../timetable/catalog";
 import { clock } from "../timetable/grid";
+import { loadCatalog } from "../timetable/load";
 import {
   checkTimes,
   OFFICIAL,
@@ -15,6 +19,7 @@ import {
   timeRows,
   timesFrom,
 } from "../timetable/schedule";
+import { currentTerm, jstDate } from "../timetable/terms";
 import { Layout } from "../views/layout";
 import { MessagePage } from "../views/message";
 import { SignInAgain } from "../views/sign-in-again";
@@ -64,9 +69,14 @@ admin.get("/requests", requireUserPage, adminOnly, async (c) => {
           ))}
         </ul>
       )}
-      <a href="/admin/times" class="btn btn-quiet mt-6">
-        Period times
-      </a>
+      <div class="mt-6 flex flex-wrap gap-3">
+        <a href="/admin/professors" class="btn btn-quiet">
+          Professor names
+        </a>
+        <a href="/admin/times" class="btn btn-quiet">
+          Period times
+        </a>
+      </div>
     </Layout>,
   );
 });
@@ -299,4 +309,136 @@ admin.post("/times/reset", requireUser, adminOnly, async (c) => {
   if (form.get("confirm") !== "yes") return c.text("Bad request", 400);
   await resetTimes(c.env.DB);
   return c.redirect("/admin/times?done=reset", 303);
+});
+
+const MAX_NAME = 2048; // a name of 100 characters, each at most 9 bytes once encoded
+const TERM = /^\d{4}[SAW]$/;
+
+/** Every person the term lists as an instructor, sorted. */
+const peopleOf = ({ courses }: Catalog) =>
+  [...new Set(courses.flatMap((course) => course.instructors))].filter(isPerson).sort();
+
+admin.get("/professors", requireUserPage, adminOnly, async (c) => {
+  const term = currentTerm(jstDate(Date.now()));
+  const [professors, loaded] = await Promise.all([
+    listProfessors(c.env.DB),
+    loadCatalog(c.env.ASSETS, c.req.url, term),
+  ]);
+  return c.html(
+    <Layout title="Professor names" user={c.get("user")} tab="role">
+      <h1 class="text-2xl font-bold tracking-tight">Professor names</h1>
+      <p class="mt-2 max-w-prose text-ink-soft">
+        Check who a professor is before you link a name. A professor with a name can choose to show
+        it on a reply.
+      </p>
+      <a href="/admin/requests" class="btn btn-quiet mt-3">
+        Professor requests
+      </a>
+      {professors.length === 0 ? (
+        <p class="mt-4 text-ink-soft">No professors yet.</p>
+      ) : (
+        <ul class="mt-4 grid gap-4 md:grid-cols-2">
+          {professors.map(({ id, email, name }) => (
+            <li class="panel min-w-0">
+              <p class="font-medium wrap-anywhere">{email}</p>
+              {name ? (
+                <>
+                  <p class="mt-1 text-ink-soft wrap-anywhere">Name: {name}</p>
+                  <details>
+                    <summary class="w-fit py-3 font-medium">Remove the name</summary>
+                    <form method="post" action={`/admin/professors/${id}/name`}>
+                      <input type="hidden" name="name" value="" />
+                      <input type="hidden" name="term" value={term} />
+                      <p class="text-ink-soft">
+                        The replies that show this name lose it. This cannot be undone.
+                      </p>
+                      <button
+                        type="submit"
+                        class="btn btn-quiet mt-2"
+                        aria-label={`Remove the name now from ${email}`}
+                      >
+                        Remove the name now
+                      </button>
+                    </form>
+                  </details>
+                </>
+              ) : (
+                <form
+                  method="post"
+                  action={`/admin/professors/${id}/name`}
+                  aria-label={`Name of ${email}`}
+                  class="mt-3 grid gap-3"
+                >
+                  <label class="font-medium">
+                    Name in the course list
+                    <input
+                      name="name"
+                      required
+                      maxlength={100}
+                      list="names"
+                      autocomplete="off"
+                      class="field mt-1 font-normal"
+                    />
+                  </label>
+                  <label class="font-medium">
+                    Term that lists the name
+                    <input
+                      name="term"
+                      value={term}
+                      required
+                      pattern="[0-9]{4}[SAW]"
+                      title="For example 2026A"
+                      class="field mt-1 font-normal"
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    class="btn btn-primary"
+                    aria-label={`Link the name to ${email}`}
+                  >
+                    Link the name
+                  </button>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <datalist id="names">
+        {loaded.ok && peopleOf(loaded.catalog).map((name) => <option value={name} />)}
+      </datalist>
+    </Layout>,
+  );
+});
+
+admin.post("/professors/:id{[0-9]+}/name", requireUser, adminOnly, async (c) => {
+  const refuse = (status: 400 | 404 | 409 | 503, text: string) =>
+    c.html(
+      <MessagePage
+        title="Nothing was changed"
+        text={text}
+        user={c.get("user")}
+        tab="role"
+        link={{ href: "/admin/professors", text: "Back to professor names" }}
+      />,
+      status,
+    );
+  const form = await readForm(c, ["name", "term"], MAX_NAME);
+  if (form instanceof Response) return form;
+  const name = form.get("name") ?? "";
+  const term = form.get("term") ?? "";
+  if (!TERM.test(term)) return refuse(400, "Write the term like 2026A.");
+  if (name) {
+    const loaded = await loadCatalog(c.env.ASSETS, c.req.url, term);
+    if (!loaded.ok && loaded.reason === "catalog_unavailable") {
+      return refuse(503, "The course list cannot be read. Try again later.");
+    }
+    if (!loaded.ok || !peopleOf(loaded.catalog).includes(name)) {
+      return refuse(400, `The course list of ${term} has no instructor with exactly this name.`);
+    }
+  }
+  const result = await setName(c.env.DB, Number(c.req.param("id")), name);
+  if (result === "taken") return refuse(409, "This name is linked to another professor.");
+  if (result === "missing") return refuse(404, "This account is not a professor.");
+  return c.redirect("/admin/professors", 303);
 });

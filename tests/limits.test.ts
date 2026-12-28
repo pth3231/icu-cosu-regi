@@ -41,6 +41,10 @@ const ROWS: Record<string, [number, number]> = {
   "ask for the professor role": [4, 1],
   "admin: list 6 requests": [19, 0],
   "admin: approve a request": [6, 2],
+  "admin: link a professor to a name": [5, 2],
+  "reply under a name": [15, 7],
+  "open a class with 50 comments as a professor": [65, 0], // as a student below, and the linked name
+  "admin: remove a name shown on 1 reply": [4, 2],
   "admin: save period times": [4, 22],
   "open the timetable, edited period times": [11, 0],
   "change an 8-course plan, edited period times": [15, 1],
@@ -60,6 +64,7 @@ const ROWS: Record<string, [number, number]> = {
   "open /ratings/pairing?code=TALK1&name=TALK%2C+Taro": [64, 0], // 21 of the 50 comments and 10 replies
   "open /privacy": [0, 0],
   "open /admin/requests": [17, 0],
+  "open /admin/professors": [106, 0], // 1 for each of the 102 accounts
   "open /admin/times": [2, 0],
 };
 
