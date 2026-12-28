@@ -51,12 +51,14 @@ export const timetablePage = () => (
         </fieldset>
       </div>
       <div id="tt-notice" class="tt-notice" role="status" />
-      <p id="tt-away" class="tt-notice" role="status" hidden>
-        <span id="tt-offline">
-          The server cannot be reached. You can keep planning on this device.
-        </span>
-        <span>Period times may be out of date.</span>
-      </p>
+      <div class="tt-away" role="status">
+        <p id="tt-away" class="tt-notice" hidden>
+          <span id="tt-offline">
+            The server cannot be reached. You can keep planning on this device.
+          </span>
+          <span>Period times may be out of date.</span>
+        </p>
+      </div>
       <div class="tt-layout">
         <section class="tt-courses" aria-label="Courses">
           <div class="tt-search">
@@ -87,6 +89,11 @@ export const timetablePage = () => (
               <p id="tt-count" class="tt-count" role="status">
                 Loading…
               </p>
+            </div>
+            <div class="tt-superonly tt-chips tt-phone-only">
+              <button type="button" id="tt-super-only" aria-pressed="false">
+                Super classes only
+              </button>
             </div>
           </div>
           <a href="#tt-plan" class="tt-skip tt-laptop-only">
