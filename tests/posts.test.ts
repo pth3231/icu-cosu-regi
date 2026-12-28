@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { addComment } from "../src/db/posts";
 import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { fixtureAssets } from "./helpers/assets";
@@ -38,19 +39,26 @@ const view = async (cookie = ann.cookie, fields: Record<string, string> = LISTED
   expect(res.status).toBe(200);
   return res.text();
 };
+/** The hidden field of a form that this browser opened. A signed-out browser sends a form of Ann. */
+const accounts = new Map<string, number>();
+const by = (cookie: string) => ({ user: String(accounts.get(cookie) ?? ann.id) });
 const comment = (over: Record<string, string> = {}, cookie = ann.cookie) =>
-  post("/ratings/comments", { ...LISTED, term: TERM, body: TEXT, ...over }, cookie);
+  post("/ratings/comments", { ...by(cookie), ...LISTED, term: TERM, body: TEXT, ...over }, cookie);
 const reply = (id: number, body = "I agree.", cookie = bob.cookie) =>
-  post(`/ratings/posts/${id}/reply`, { body }, cookie);
-const remove = (id: number, cookie = ann.cookie) => post(`/ratings/posts/${id}/delete`, {}, cookie);
+  post(`/ratings/posts/${id}/reply`, { ...by(cookie), body }, cookie);
+const remove = (id: number, cookie = ann.cookie) =>
+  post(`/ratings/posts/${id}/delete`, by(cookie), cookie);
 
 async function signInAs(email: string, role = "student") {
   const res = await post("/dev/login", { email, role }, "");
   const cookie =
     (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
     "";
-  const id = await db.prepare("SELECT id FROM users WHERE email = ?").bind(email).first("id");
-  return { cookie, id: Number(id) };
+  const id = Number(
+    await db.prepare("SELECT id FROM users WHERE email = ?").bind(email).first("id"),
+  );
+  accounts.set(cookie, id);
+  return { cookie, id };
 }
 
 type Row = Record<string, string | number | null>;
@@ -160,6 +168,47 @@ describe("who may write", () => {
     expect((await comment()).status).toBe(403);
     expect(await stored()).toEqual([]);
     expect(await view(pat.cookie)).not.toContain('action="/ratings/comments"');
+    // An approval between the check and the write: the role in the table decides.
+    await expect(addComment(db, pat.id, LISTED, TEXT)).rejects.toThrow(/posts_professor_replies/);
+  });
+
+  it("puts the account into every form", async () => {
+    await comment();
+    await reply(await only(), "Mine too", ann.cookie);
+    const forms = (await view()).split("<form ").filter((f) => /^[^>]*"\/ratings\//.test(f));
+    expect(forms).toHaveLength(5); // rate, comment, reply, and delete for each post
+    for (const form of forms) {
+      expect(form).toContain(`<input type="hidden" name="user" value="${ann.id}"`);
+    }
+  });
+
+  it("refuses a comment and a reply from a form of another account, and gives the text back", async () => {
+    await insert({ id: 1 }).run();
+    const other = { user: String(ann.id), body: MARKUP };
+    for (const { cookie } of [bob, pat]) {
+      for (const res of [
+        await comment(other, cookie),
+        await post("/ratings/posts/1/reply", other, cookie),
+      ]) {
+        expect(res.status).toBe(403);
+        const html = await res.text();
+        expect(html).toContain("This page belongs to another account");
+        expect(html).toContain("&lt;script&gt;alert(1)");
+        // Still the form of Ann, so sending it again as Bob is refused again.
+        expect(html).toContain(`name="user" value="${ann.id}"`);
+        expect(html).not.toContain(`name="user" value="${accounts.get(cookie)}"`);
+      }
+    }
+    expect(await stored()).toHaveLength(1);
+    expect(await db.prepare("SELECT * FROM write_quota").all()).toMatchObject({ results: [] });
+  });
+
+  it("refuses to delete a post from a form of another account", async () => {
+    await insert({ id: 1, author_id: bob.id }).run();
+    const res = await post("/ratings/posts/1/delete", { user: String(ann.id) }, bob.cookie);
+    expect(res.status).toBe(403);
+    expect((await post("/ratings/posts/1/delete", {}, bob.cookie)).status).toBe(403);
+    expect(await stored()).toMatchObject([{ body: TEXT, deleted_at: null }]);
   });
 
   it("takes replies from students and professors, and badges the professor only", async () => {
@@ -201,6 +250,7 @@ describe("who may write", () => {
       expect(html).toContain("You were signed out");
       expect(html).toContain("&lt;script&gt;alert(1)");
       expect(html).not.toContain("<script>alert");
+      expect(html).toContain(`name="user" value="${ann.id}"`);
     }
     expect((await remove(id, "")).status).toBe(401);
     expect(await stored()).toMatchObject([{ body: TEXT, deleted_at: null }]);
@@ -210,10 +260,15 @@ describe("who may write", () => {
     await comment();
     const id = await only();
     const evil = "https://evil.example";
-    const sent = { ...LISTED, body: TEXT };
-    expect((await post("/ratings/comments", sent, ann.cookie, evil)).status).toBe(403);
-    expect((await post(`/ratings/posts/${id}/reply`, sent, ann.cookie, evil)).status).toBe(403);
-    expect((await post(`/ratings/posts/${id}/delete`, {}, ann.cookie, evil)).status).toBe(403);
+    const user = by(ann.cookie);
+    const text = { ...user, body: TEXT };
+    for (const [path, fields] of [
+      ["comments", { ...text, ...LISTED }],
+      [`posts/${id}/reply`, text],
+      [`posts/${id}/delete`, user],
+    ] as const) {
+      expect((await post(`/ratings/${path}`, fields, ann.cookie, evil)).status, path).toBe(403);
+    }
     expect(await stored()).toMatchObject([{ body: TEXT, deleted_at: null }]);
   });
 });
@@ -236,15 +291,24 @@ describe("what a post may hold", () => {
   it("refuses the same in a reply, a missing or repeated field, and a bad id", async () => {
     await comment();
     const id = await only();
-    const sent = `body=${"a".repeat(1001)}`;
-    for (const body of [sent, "", "body=a&body=b", "body=a&showName=on", "body=a&author_id=1"]) {
+    const user = `user=${ann.id}`;
+    for (const body of [
+      `${user}&body=${"a".repeat(1001)}`,
+      user,
+      "body=a",
+      `${user}&${user}&body=a`,
+      `${user}&body=a&body=b`,
+      `${user}&body=a&showName=on`,
+      `${user}&body=a&author_id=1`,
+    ]) {
       expect((await post(`/ratings/posts/${id}/reply`, body)).status, body).toBe(400);
     }
     for (const bad of ["x", "1e3", "-1", "12345678901234567"]) {
-      expect((await post(`/ratings/posts/${bad}/reply`, { body: "a" })).status, bad).toBe(400);
-      expect((await post(`/ratings/posts/${bad}/delete`)).status, bad).toBe(400);
+      const at = `/ratings/posts/${bad}`;
+      expect((await post(`${at}/reply`, `${user}&body=a`)).status, bad).toBe(400);
+      expect((await post(`${at}/delete`, user)).status, bad).toBe(400);
     }
-    expect((await post(`/ratings/posts/${id}/delete`, { x: "1" })).status).toBe(400);
+    expect((await post(`/ratings/posts/${id}/delete`, `${user}&x=1`)).status).toBe(400);
     expect(await stored()).toHaveLength(1);
     expect(await quota()).toBe(1);
   });
@@ -266,6 +330,23 @@ describe("what a post may hold", () => {
     expect((await comment({ body: "a".repeat(16 * 1024) })).status).toBe(413);
     expect((await comment({ name: "SAMPLE, Nobody" })).status).toBe(404);
     expect(await stored()).toEqual([]);
+  });
+
+  it("gives the text back when the course list cannot be read or has no such pairing", async () => {
+    const assets = env.ASSETS;
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    env.ASSETS = { fetch: async () => Response.json({}) } as unknown as Fetcher;
+    const unread = await comment();
+    env.ASSETS = assets;
+    log.mockRestore();
+    for (const [res, status] of [
+      [unread, 503],
+      [await comment({ name: "SAMPLE, Nobody" }), 404],
+    ] as const) {
+      expect(res.status).toBe(status);
+      expect(await res.text()).toContain(`${TEXT}</textarea>`);
+    }
+    expect(await quota()).toBeNull();
   });
 
   it("shows markup as plain text, in a comment and in a reply", async () => {
@@ -322,11 +403,13 @@ describe("anonymity", () => {
 
   it("never logs the text", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    const broken = { ...env, DB: undefined } as unknown as Bindings;
-    const headers = { cookie: ann.cookie, origin: ORIGIN };
-    const body = new URLSearchParams({ ...LISTED, body: TEXT });
-    const init = { method: "POST", headers, body };
-    expect((await app.request(`${ORIGIN}/ratings/comments`, init, broken)).status).toBe(500);
+    await db
+      .prepare("CREATE TRIGGER broken BEFORE INSERT ON posts BEGIN SELECT RAISE(ABORT, 'no'); END")
+      .run();
+    const res = await comment();
+    await db.prepare("DROP TRIGGER broken").run();
+    expect(res.status).toBe(500);
+    expect(log).toHaveBeenCalled();
     expect(JSON.stringify(log.mock.calls)).not.toContain(TEXT);
     log.mockRestore();
   });

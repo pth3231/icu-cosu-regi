@@ -22,6 +22,7 @@ import {
   type PairingRatings,
   saveRating,
 } from "../db/ratings";
+import type { User } from "../db/users";
 import type { Env } from "../env";
 import {
   type Criterion,
@@ -125,14 +126,14 @@ async function findPairings(
   group: Group,
   term = currentTerm(jstDate(Date.now())),
 ): Promise<Awaited<ReturnType<typeof groupRatings>> | Response> {
-  const [known, discussed] = await Promise.all([
-    groupRatings(c.env.DB, c.get("user").id, group),
-    discussedPairings(c.env.DB, group),
-  ]);
+  const known = await groupRatings(c.env.DB, c.get("user").id, group);
   const rated = known.pairings;
-  // One pairing that is found already needs no catalog.
+  // One pairing that is found already needs no other source.
   if (group.code !== undefined && group.name !== undefined && rated.length) return known;
-  const loaded = await loadCatalog(c.env.ASSETS, c.req.url, term);
+  const [discussed, loaded] = await Promise.all([
+    discussedPairings(c.env.DB, group),
+    loadCatalog(c.env.ASSETS, c.req.url, term),
+  ]);
   const inCatalog = loaded.ok ? listed(loaded.catalog.courses, group) : [];
   const key = (p: { code: string; name: string }) => `${p.code} ${p.name}`;
   const have = new Set(rated.map(key));
@@ -217,9 +218,15 @@ const PairingCard = ({
 const COMBINED = `A student counts once. Your own ratings and classes with fewer than ${MIN_RATINGS} other ratings are left out.`;
 const CARDS = "mt-3 grid gap-4 md:grid-cols-2";
 
-const PairingFields = ({ pairing, user }: { pairing: Pairing; user: number }) => (
+/** The account a form is made for. A string is what a refused form sent. */
+type Owner = number | string;
+const UserField = ({ user }: { user: Owner }) => (
+  <input type="hidden" name="user" value={String(user)} />
+);
+
+const PairingFields = ({ pairing, user }: { pairing: Pairing; user: Owner }) => (
   <>
-    <input type="hidden" name="user" value={String(user)} />
+    <UserField user={user} />
     {Object.entries(pairing).map(([name, value]) => (
       <input type="hidden" name={name} value={value} />
     ))}
@@ -261,6 +268,7 @@ const PostForm = ({
   action,
   label,
   submit,
+  user,
   pairing,
   text = "",
   badge = false,
@@ -268,6 +276,7 @@ const PostForm = ({
   action: string;
   label: string;
   submit: string;
+  user: Owner;
   pairing?: Pairing;
   text?: string;
   /** Whether the post will show the Professor badge. */
@@ -280,7 +289,7 @@ const PostForm = ({
       {badge &&
         " Your reply shows a Professor badge and no name. Few professors have an account here, so readers may guess who you are."}
     </p>
-    {pairing && <PairingFields pairing={pairing} />}
+    {pairing ? <PairingFields pairing={pairing} user={user} /> : <UserField user={user} />}
     <label class="font-medium">
       {label}
       <textarea name="body" required maxlength={MAX_POST} rows={4} class="field mt-1 font-normal">
@@ -293,21 +302,25 @@ const PostForm = ({
   </form>
 );
 
-const CommentForm = ({ pairing, text }: { pairing: Pairing; text?: string }) => (
+type CommentFormProps = { user: Owner; pairing: Pairing; text?: string };
+const CommentForm = ({ user, pairing, text }: CommentFormProps) => (
   <PostForm
     action="/ratings/comments"
     label="Your comment"
     submit="Post your comment"
+    user={user}
     pairing={pairing}
     text={text}
   />
 );
 
-const ReplyForm = ({ id, text, badge }: { id: number; text?: string; badge?: boolean }) => (
+type ReplyFormProps = { user: Owner; id: number; text?: string; badge?: boolean };
+const ReplyForm = ({ user, id, text, badge }: ReplyFormProps) => (
   <PostForm
     action={`/ratings/posts/${id}/reply`}
     label="Your reply"
     submit="Post your reply"
+    user={user}
     text={text}
     badge={badge}
   />
@@ -320,7 +333,7 @@ const monthText = (month: string) =>
     timeZone: "UTC",
   });
 
-const PostText = ({ post }: { post: Post }) => {
+const PostText = ({ post, user }: { post: Post; user: number }) => {
   const kind = post.parentId === null ? "comment" : "reply";
   if (post.state === "removed") return <p class="text-ink-soft">Removed by its author</p>;
   return (
@@ -341,6 +354,7 @@ const PostText = ({ post }: { post: Post }) => {
         <details>
           <summary class="w-fit py-3 font-medium">Delete your {kind}</summary>
           <form method="post" action={`/ratings/posts/${post.id}/delete`}>
+            <UserField user={user} />
             <p class="text-ink-soft">This cannot be undone.</p>
             <button type="submit" class="btn btn-quiet mt-2">
               Delete your {kind} now
@@ -352,14 +366,14 @@ const PostText = ({ post }: { post: Post }) => {
   );
 };
 
-const CommentItem = ({ comment, badge }: { comment: Comment; badge: boolean }) => (
+const CommentItem = ({ comment, user }: { comment: Comment; user: User }) => (
   <li id={`p${comment.id}`} class="panel scroll-mt-20">
-    <PostText post={comment} />
+    <PostText post={comment} user={user.id} />
     {comment.replies.length > 0 && (
       <ul class="mt-3 grid gap-4 pl-5" aria-label="Replies">
         {comment.replies.map((reply) => (
           <li>
-            <PostText post={reply} />
+            <PostText post={reply} user={user.id} />
           </li>
         ))}
       </ul>
@@ -367,7 +381,7 @@ const CommentItem = ({ comment, badge }: { comment: Comment; badge: boolean }) =
     {comment.takesReplies && (
       <details>
         <summary class="w-fit py-3 font-medium">Reply to this comment</summary>
-        <ReplyForm id={comment.id} badge={badge} />
+        <ReplyForm user={user.id} id={comment.id} badge={user.role === "professor"} />
       </details>
     )}
   </li>
@@ -502,7 +516,7 @@ ratings.get("/pairing", requireUserPage, async (c) => {
                 <p id="scale" class="mt-1 text-ink-soft">
                   From 1 (lowest) to 10 (highest). For difficulty, 10 is the hardest.
                 </p>
-                <RatingForm pairing={pairing} own={found.own} />
+                <RatingForm pairing={pairing} user={user.id} own={found.own} />
                 <p class="mt-3 text-sm text-ink-soft">
                   Other students and professors cannot see who rated. The scores you see leave out
                   your own rating.
@@ -515,7 +529,7 @@ ratings.get("/pairing", requireUserPage, async (c) => {
               <details class="mt-4">
                 <summary class="w-fit py-3 font-medium">Delete your rating</summary>
                 <form method="post" action="/ratings/pairing/delete">
-                  <PairingFields pairing={pairing} />
+                  <PairingFields pairing={pairing} user={user.id} />
                   <p class="text-ink-soft">This cannot be undone. You can rate again later.</p>
                   <button type="submit" class="btn btn-quiet mt-2">
                     Delete your rating of {code}
@@ -533,7 +547,7 @@ ratings.get("/pairing", requireUserPage, async (c) => {
           </p>
           {canRate ? (
             <div class="panel mt-3">
-              <CommentForm pairing={pairing} />
+              <CommentForm user={user.id} pairing={pairing} />
             </div>
           ) : (
             <p class="mt-3">Professors can reply, but cannot start a comment.</p>
@@ -543,7 +557,7 @@ ratings.get("/pairing", requireUserPage, async (c) => {
           ) : (
             <ul class="mt-4 grid gap-4">
               {comments.map((comment) => (
-                <CommentItem comment={comment} badge={user.role === "professor"} />
+                <CommentItem comment={comment} user={user} />
               ))}
             </ul>
           )}
@@ -610,7 +624,7 @@ ratings.post("/pairing/delete", requireUser, limitBody, async (c) => {
 });
 
 /** A post that was not saved: why, and its form again with the typed text. */
-const keepTyped = (c: Context<Env>, status: 400 | 401 | 404 | 429, why: Child, form: Child) =>
+const keepTyped = (c: Context<Env>, status: ContentfulStatusCode, why: Child, form: Child) =>
   c.html(
     <Layout title="Nothing was saved" user={c.get("user")}>
       <h1 class="text-2xl font-bold tracking-tight">Nothing was saved</h1>
@@ -627,13 +641,15 @@ const BAD_TEXT = (
 const DAILY_LIMIT = (
   <p>You have reached the daily limit for comments and replies. Copy your text for tomorrow.</p>
 );
-const typed = (fields: Fields | null) => (typeof fields?.body === "string" ? fields.body : null);
+/** The account and the text of a comment or a reply. */
+const typed = ({ user, body }: Fields) =>
+  typeof user === "string" && typeof body === "string" ? { user, text: body } : null;
 
 async function commentFields(c: Context<Env>) {
-  const fields = await formFields(c, ["code", "name", "term", "body"]);
+  const fields = await formFields(c, ["user", "code", "name", "term", "body"]);
   const pairing = fields && parsePairing(fields);
-  const text = typed(fields);
-  return pairing && text !== null ? { pairing, text } : null;
+  const sent = fields && typed(fields);
+  return pairing && sent ? { ...sent, pairing } : null;
 }
 const requireUserComment = guard(async (c) => {
   const sent = await commentFields(c);
@@ -643,18 +659,25 @@ const requireUserComment = guard(async (c) => {
 
 ratings.post("/comments", limitBody, requireUserComment, async (c) => {
   const user = c.get("user");
+  const sent = await commentFields(c);
+  if (!sent) return badRequest(c);
+  const form = <CommentForm {...sent} />;
+  if (sent.user !== String(user.id)) return keepTyped(c, 403, <SignInAgain otherAccount />, form);
   if (user.role === "professor") {
     return refuse(c, 403, "Nothing was saved", "Professors can reply, but cannot start a comment.");
   }
-  const sent = await commentFields(c);
-  if (!sent) return badRequest(c);
   const { pairing } = sent;
   const body = cleanBody(sent.text, MAX_POST);
-  if (body === null) return keepTyped(c, 400, BAD_TEXT, <CommentForm {...sent} />);
+  if (body === null) return keepTyped(c, 400, BAD_TEXT, form);
   const found = await findPairing(c, pairing);
-  if (found instanceof Response) return found;
+  if (found instanceof Response) {
+    const why = (
+      <p>This class is not listed, or the course list cannot be read. Try again later.</p>
+    );
+    return keepTyped(c, found.status as ContentfulStatusCode, why, form);
+  }
   const id = await addComment(c.env.DB, user.id, pairing, body);
-  if (id === "limit") return keepTyped(c, 429, DAILY_LIMIT, <CommentForm {...sent} />);
+  if (id === "limit") return keepTyped(c, 429, DAILY_LIMIT, form);
   const place = await placeOf(c.env.DB, id);
   return c.redirect(`${pairingUrl(pairing, place?.page)}#p${id}`, 303);
 });
@@ -666,8 +689,9 @@ const postId = (c: Context<Env>) => {
 };
 async function replyFields(c: Context<Env>) {
   const id = postId(c);
-  const text = typed(await formFields(c, ["body"]));
-  return id !== null && text !== null ? { id, text } : null;
+  const fields = await formFields(c, ["user", "body"]);
+  const sent = fields && typed(fields);
+  return id !== null && sent ? { ...sent, id } : null;
 }
 const requireUserReply = guard(async (c) => {
   const sent = await replyFields(c);
@@ -676,12 +700,16 @@ const requireUserReply = guard(async (c) => {
 });
 
 ratings.post("/posts/:id/reply", limitBody, requireUserReply, async (c) => {
+  const user = c.get("user");
   const sent = await replyFields(c);
   if (!sent) return badRequest(c);
-  const form = <ReplyForm {...sent} badge={c.get("user").role === "professor"} />;
+  if (sent.user !== String(user.id)) {
+    return keepTyped(c, 403, <SignInAgain otherAccount />, <ReplyForm {...sent} />);
+  }
+  const form = <ReplyForm {...sent} badge={user.role === "professor"} />;
   const body = cleanBody(sent.text, MAX_POST);
   if (body === null) return keepTyped(c, 400, BAD_TEXT, form);
-  const id = await addReply(c.env.DB, c.get("user").id, sent.id, body);
+  const id = await addReply(c.env.DB, user.id, sent.id, body);
   if (id === "limit") return keepTyped(c, 429, DAILY_LIMIT, form);
   const place = id === "missing" ? null : await placeOf(c.env.DB, id);
   if (!place) {
@@ -693,8 +721,10 @@ ratings.post("/posts/:id/reply", limitBody, requireUserReply, async (c) => {
 });
 
 ratings.post("/posts/:id/delete", requireUser, limitBody, async (c) => {
+  const fields = await formFields(c, ["user"]);
+  if (fields && fields.user !== String(c.get("user").id)) return otherAccount(c);
   const id = postId(c);
-  if (id === null || !(await formFields(c, []))) return badRequest(c);
+  if (id === null || !fields) return badRequest(c);
   const place = (await deletePost(c.env.DB, c.get("user").id, id)) && (await placeOf(c.env.DB, id));
   if (!place) return refuse(c, 404, "Not found", "You have no such comment or reply.");
   const { code, name, page, commentId } = place;

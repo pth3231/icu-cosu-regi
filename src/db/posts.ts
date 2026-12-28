@@ -73,32 +73,32 @@ export async function discussedPairings(
   db: D1Database,
   { code, name }: Group,
 ): Promise<{ code: string; name: string }[]> {
-  if (code !== undefined && name !== undefined) {
-    const found = await db
-      .prepare(
-        `SELECT 1 FROM posts WHERE course_code = ? AND instructor = ? AND ${VISIBLE} LIMIT 1`,
-      )
-      .bind(code, name)
-      .first();
-    return found ? [{ code, name }] : [];
-  }
-  const [given, other] =
-    code === undefined ? ["instructor", "course_code"] : ["course_code", "instructor"];
+  const by = code === undefined ? "instructor = ?1" : "course_code = ?1";
+  const first = await db
+    .prepare(
+      `SELECT course_code AS code, instructor AS name FROM posts
+       WHERE ${by}${code !== undefined && name !== undefined ? " AND instructor = ?2" : ""}
+         AND ${VISIBLE} ORDER BY course_code, instructor LIMIT 1`,
+    )
+    .bind(...[code, name].filter((v) => v !== undefined))
+    .first<{ code: string; name: string }>();
+  if (!first || (code !== undefined && name !== undefined)) return first ? [first] : [];
+  const other = code === undefined ? "course_code" : "instructor";
   // Jumps from one value to the next one in the index. DISTINCT would read every post.
   const { results } = await db
     .prepare(
       `WITH RECURSIVE found (value) AS (
-         SELECT min(${other}) FROM posts WHERE ${given} = ?1 AND ${VISIBLE}
+         VALUES (?2)
          UNION ALL
          SELECT (SELECT min(${other}) FROM posts
-           WHERE ${given} = ?1 AND ${other} > found.value AND ${VISIBLE})
+           WHERE ${by} AND ${other} > found.value AND ${VISIBLE})
          FROM found WHERE value IS NOT NULL
        ) SELECT value FROM found WHERE value IS NOT NULL`,
     )
-    .bind(code ?? name)
+    .bind(code ?? name, code === undefined ? first.code : first.name)
     .all<{ value: string }>();
   return results.map(({ value }) =>
-    code === undefined ? { code: value, name: name as string } : { code, name: value },
+    code === undefined ? { ...first, code: value } : { ...first, name: value },
   );
 }
 
