@@ -7,9 +7,9 @@ export const home = new Hono<Env>();
 export const account = new Hono<Env>();
 
 const Soon = ({ title, text }: { title: string; text: string }) => (
-  <div class="rounded-[1.25rem] border border-dashed border-line px-4 py-3">
+  <div class="panel border-dashed">
     <p class="font-semibold">
-      {title} <span class="ml-1 rounded-full bg-sunken px-2 py-0.5 text-xs font-medium">Soon</span>
+      {title} <span class="ml-1 rounded-full bg-sunken px-2 py-1 text-xs font-medium">Soon</span>
     </p>
     <p class="text-sm text-ink-soft">{text}</p>
   </div>
@@ -23,7 +23,7 @@ home.get("/", (c) => {
       {user ? (
         <div class="grid gap-6 md:grid-cols-[1.4fr_1fr]">
           <section class="panel self-start bg-amber/25">
-            <h1 class="text-2xl font-bold tracking-tight md:text-3xl">Your timetable</h1>
+            <h1 class="text-2xl font-bold tracking-tight">Your timetable</h1>
             <p class="mt-2 max-w-prose text-ink-soft">
               Search courses and build a weekly plan. It stays on your device while you edit.
             </p>
@@ -55,15 +55,15 @@ home.get("/", (c) => {
           <h1 class="text-3xl font-bold leading-tight tracking-tight md:text-5xl">
             Plan your ICU term without the scramble.
           </h1>
-          <p class="mt-4 text-lg text-ink-soft">
+          <p class="mt-4 text-ink-soft">
             Build your timetable, check your credits and read honest course ratings. Sign in with
             your ICU Google account.
           </p>
           <div class="mt-8 flex flex-col gap-3 md:flex-row">
-            <a href="/auth/login" class="btn btn-primary text-lg">
+            <a href="/auth/login" class="btn btn-primary">
               Sign in with Google
             </a>
-            <a href="/timetable" class="btn btn-quiet text-lg">
+            <a href="/timetable" class="btn btn-quiet">
               Try the timetable
             </a>
           </div>

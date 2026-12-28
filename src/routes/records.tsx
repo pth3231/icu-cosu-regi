@@ -93,9 +93,7 @@ const TermToRecord = ({ term, plans }: { term: string; plans: SavedPlan[] }) => 
     <h3 class="font-semibold">
       {label(term)}{" "}
       {term === thisTerm() && (
-        <span class="ml-2 rounded-full bg-sunken px-2 py-0.5 text-xs font-medium">
-          Current term
-        </span>
+        <span class="ml-2 rounded-full bg-sunken px-2 py-1 text-xs font-medium">Current term</span>
       )}
     </h3>
     <div class="mt-2 flex flex-wrap gap-2">
@@ -149,7 +147,7 @@ records.get("/", requireUserPage, async (c) => {
           )}
           {recorded.length > 0 && (
             <section>
-              <p class="text-2xl font-bold">{creditText(total.earned)} passed</p>
+              <p class="text-lg font-bold">{creditText(total.earned)} passed</p>
               {total.notCounted > 0 && (
                 <p class="text-ink-soft">
                   {formatCredits(total.notCounted)} more marked not counted
