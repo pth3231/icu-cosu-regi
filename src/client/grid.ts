@@ -1,6 +1,6 @@
 // The weekly grid and the notice above it.
 import type { Course } from "../timetable/catalog";
-import { blocksOf, clock, gridShape, lanes, periodRows } from "../timetable/grid";
+import { blocksOf, clock, clockRange, gridShape, lanes, periodRows } from "../timetable/grid";
 import { clashes, formatCredits, planClashes, totalCredits } from "../timetable/plan";
 import { type Day, parseSlot, slotRange } from "../timetable/schedule";
 import { formatPeriod, shortDay, termLabel } from "../timetable/terms";
@@ -137,6 +137,9 @@ export function renderPlan(ghost?: { course: Course; ok: boolean }) {
         : "No courses yet.";
   }
 
+  // A phone's strip is too narrow to tap: this button beside the course list stands in for it.
+  // CSS shows it while the picked cell has a strip.
+  const only = $("tt-super-only");
   const table = el("table", "tt-grid") as HTMLTableElement;
   table.appendChild(el("caption", "sr-only", `Weekly timetable, ${termLabel(state.term)}`));
   const head = el("tr");
@@ -174,8 +177,7 @@ export function renderPlan(ghost?: { course: Course; ok: boolean }) {
     if (row.label !== "Lunch") {
       // The row also covers the break after the class, so print the class times, not the row's.
       const at = slotRange({ day: "M", period: Number(row.label), super: false }, times);
-      th.appendChild(el("span", "tt-time", clock(at.start)));
-      th.appendChild(el("span", "tt-time", clock(at.end)));
+      for (const t of [at.start, at.end]) th.appendChild(el("span", "tt-time", clock(t)));
     }
     (th as HTMLTableCellElement).scope = "row";
     tr.appendChild(th);
@@ -185,8 +187,7 @@ export function renderPlan(ghost?: { course: Course; ok: boolean }) {
         const period = Number(row.label);
         if (!takenAt(blocks, { day: d, period })) {
           const b = button("tt-cell-btn");
-          b.dataset.day = d;
-          b.dataset.period = String(period);
+          Object.assign(b.dataset, { day: d, period });
           b.ariaPressed = String(
             state.slot?.day === d && state.slot.period === period && !state.slot.super,
           );
@@ -196,16 +197,18 @@ export function renderPlan(ghost?: { course: Course; ok: boolean }) {
         // A super class has its own times, so it gets its own strip in the cell.
         if (parseSlot(`*${period}/${d}`) && !takenAt(blocks, { day: d, period, super: true })) {
           const b = button("tt-super-btn", "Super");
-          b.dataset.day = d;
-          b.dataset.period = String(period);
-          b.dataset.super = "true";
+          Object.assign(b.dataset, { day: d, period, super: true });
           const at = cellRange({ day: d, period, super: true });
           b.ariaPressed = String(
             state.slot?.day === d && state.slot.period === period && !!state.slot.super,
           );
-          b.ariaLabel = `Super ${clock(at.start)} to ${clock(at.end)}, ${formatPeriod(d, period)}: show super courses that fit`;
-          b.title = `${clock(at.start)} to ${clock(at.end)}`;
+          b.ariaLabel = `Super ${clockRange(at)}, ${formatPeriod(d, period)}: show super courses that fit`;
+          b.title = clockRange(at);
           td.appendChild(b);
+          if (state.slot?.day === d && state.slot.period === period) {
+            Object.assign(only.dataset, b.dataset, { super: String(!state.slot.super) });
+            only.ariaPressed = b.ariaPressed;
+          }
         }
       }
       tr.appendChild(td);
@@ -226,13 +229,11 @@ export function renderPlan(ghost?: { course: Course; ok: boolean }) {
     place(btn, b, shape, side[i]);
     if ((side[i]?.of ?? 1) > 1) btn.classList.add("tt-shared");
     // The name starts with the visible text (code, and "Super" when shown), as WCAG label-in-name asks.
-    const shownText = b.super
-      ? `${course.code} Super ${clock(b.start)} to ${clock(b.end)}`
-      : course.code;
+    const shownText = b.super ? `${course.code} Super ${clockRange(b)}` : course.code;
     if (b.practice) btn.classList.add("tt-practice");
     const kind = b.practice ? " practice," : "";
     btn.ariaLabel = `${shownText}${kind} ${course.title}, ${shortDay(b.day)}. Details`;
-    btn.title = `${clock(b.start)} to ${clock(b.end)}`;
+    btn.title = clockRange(b);
     // A code wider than its block turns to a second line between its letters and its number.
     const code = el("span", "tt-block-code");
     code.replaceChildren(...course.code.split(/(\d.*)/));

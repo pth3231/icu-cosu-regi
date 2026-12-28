@@ -105,6 +105,28 @@ describe("admin pages", () => {
     expect((await requestRow("prof@icu.ac.jp"))?.status).toBe("pending");
   });
 
+  it("gives a refused student or professor a page with a way back (#263)", async () => {
+    for (const role of ["student", "professor"]) {
+      const cookie = await signInAs(`${role}-y@icu.ac.jp`, role);
+      for (const path of ["/admin/requests", "/admin/times"]) {
+        const res = await call(path, { headers: { cookie } });
+        expect(res.status).toBe(403);
+        expect(res.headers.get("content-type")).toContain("text/html");
+        expect(await res.text()).toMatch(
+          /<h1[^>]*>Admins only<\/h1>.*<a href="\/timetable"[^>]*>Back to the timetable<\/a>/s,
+        );
+      }
+    }
+  });
+
+  it("names the account on each Approve and Reject button (#263)", async () => {
+    await pendingRequest("prof@icu.ac.jp");
+    const admin = await signInAs("admin@icu.ac.jp", "admin");
+    const html = await (await call("/admin/requests", { headers: { cookie: admin } })).text();
+    expect(html).toContain('aria-label="Approve prof@icu.ac.jp"');
+    expect(html).toContain('aria-label="Reject prof@icu.ac.jp"');
+  });
+
   it("lists pending requests with the email and note", async () => {
     await pendingRequest("prof@icu.ac.jp", "my page");
     const admin = await signInAs("admin@icu.ac.jp", "admin");
