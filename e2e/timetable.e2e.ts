@@ -4490,3 +4490,86 @@ test.describe("timetable page: kept files (#228)", () => {
     await expect(page.locator("#tt-error")).toBeHidden();
   });
 });
+
+test.describe("timetable page: drawing and memory (#230)", () => {
+  test("a card that stays in the results is not built again", async ({ page }, info) => {
+    await openPlanPage(page);
+    await showCourses(page, info);
+    const first = page.locator("#tt-list li").first();
+    const code = (await first.locator(".tt-code").innerText()).split(" ")[0] as string;
+    await first.evaluate((li) => li.setAttribute("data-kept", ""));
+    const count = await page.locator("#tt-count").innerText();
+    await page.locator("#tt-text").fill(code);
+    await expect(page.locator("#tt-count")).not.toHaveText(count);
+    await expect(page.locator("#tt-list li[data-kept]")).toHaveCount(1);
+  });
+
+  test("only the course lists of the last two terms shown are held", async ({ page }, info) => {
+    const lists: string[] = [];
+    page.on("request", (r) => {
+      const term = /\/catalog\/(2026[SAW])\.json$/.exec(r.url())?.[1];
+      if (term) lists.push(term);
+    });
+    await openPlanPage(page);
+    await showCourses(page, info);
+    const open = async (term: string) => {
+      await page.locator(`#tt-terms [data-term="${term}"]`).click();
+      await expect(page.locator(`#tt-terms [data-term="${term}"]`)).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await expect(page.locator(".tt-grid caption")).toContainText(
+        { A: "Autumn", S: "Spring", W: "Winter" }[term.slice(4)] as string,
+      );
+      await expect(page.locator("#tt-list li").first()).toBeVisible();
+    };
+    await open("2026S");
+    await open("2026A"); // the one before: still held
+    expect(lists).toEqual(["2026A", "2026S"]);
+    await open("2026S");
+    await open("2026W");
+    // Released by now, so it is read again: from the browser's own copy, which the browser then
+    // checks behind the page.
+    await open("2026A");
+    await expect.poll(() => lists.filter((t) => t === "2026A").length).toBeGreaterThan(1);
+  });
+
+  test("answered conflicts pile up no listeners", async ({ page }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a, free } = await pickPair(page);
+    const reads = /\/api\/(me|plans)$/;
+    await page.route(reads, (r) => r.abort());
+    await page.reload();
+    await showCourses(page, info);
+    await add(page, a);
+    await showPlan(page, info);
+    await page.locator("#tt-new-plan").click();
+    await showCourses(page, info);
+    await add(page, a);
+    for (const slot of [1, 2]) {
+      const put = await page.request.put(`/api/plans/2026A/${slot}`, {
+        data: { name: "", courseIds: [(free as Course).id] },
+      });
+      expect(put.ok()).toBe(true);
+    }
+    await page.unroute(reads);
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    for (const asked of [1, 2]) {
+      await expect(page.locator("#tt-conflict-text")).toContainText(`Plan ${asked}`);
+      await page.getByRole("button", { name: "Use the saved version" }).click();
+    }
+    await expect(page.locator("#tt-conflict")).toBeHidden();
+    const cdp = await page.context().newCDPSession(page);
+    for (const id of ["tt-conflict", "tt-keep-mine", "tt-use-saved"]) {
+      const { result } = await cdp.send("Runtime.evaluate", {
+        expression: `document.getElementById("${id}")`,
+      });
+      const { listeners } = await cdp.send("DOMDebugger.getEventListeners", {
+        objectId: result.objectId as string,
+      });
+      const types = listeners.map((l) => l.type);
+      expect(types, id).toEqual([...new Set(types)]);
+    }
+  });
+});
