@@ -54,8 +54,6 @@ export async function startSession(
 
 const endSession = (c: Context<SessionEnv>) => {
   deleteCookie(c, COOKIE, HOST_COOKIE);
-  // Back must not show the last user's pages. Never "storage": it holds guest plans and drafts.
-  c.header("Clear-Site-Data", '"cache"');
 };
 
 /** Signs this browser out, then ends the account's sessions everywhere else (one row written). */
