@@ -729,6 +729,7 @@ test.describe("timetable page: slot-first mode", () => {
     const slot = { ...slotRange({ day: "M", period: 4, super: true }, OFFICIAL), super: true };
     const fit = searchCourses(await catalog(page), { slot, plan: [] }, OFFICIAL).length;
     test.skip(fit === 0, "this catalog has no Monday super period 4");
+    test.skip(isPhone(info), "a phone has a button beside the list instead (#261)");
     await showPlan(page, info);
     const strip = page.locator('.tt-super-btn[data-day="M"][data-period="4"]');
     await strip.click();
@@ -4638,4 +4639,98 @@ test("laptop: Skip to timetable passes the whole course list", async ({ page }, 
   await expect(page.locator("#tt-plan")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.locator("#tt-plan :focus")).toHaveCount(1);
+});
+
+test("phone: the super classes of a time are picked with a 44px button (#261)", async ({
+  page,
+}, info) => {
+  test.skip(!isPhone(info), "a laptop keeps the strip in the cell");
+  await openPlanPage(page);
+  const all = await catalog(page);
+  const fitting = (sup: boolean) => {
+    const slot = { ...slotRange({ day: "M", period: 4, super: sup }, OFFICIAL), super: sup };
+    return searchCourses(all, { slot, plan: [] }, OFFICIAL).length;
+  };
+  test.skip(fitting(true) === 0, "this catalog has no Monday super period 4");
+  const counted = (n: number) => `${n} ${n === 1 ? "course fits" : "courses fit"} this time`;
+  const cell = (period: number) =>
+    page.locator(`.tt-cell-btn[data-day="M"][data-period="${period}"]`);
+  const only = page.getByRole("button", { name: "Super classes only" });
+  await showPlan(page, info);
+  await expect(page.locator(".tt-super-btn").first()).toBeHidden();
+  await cell(1).click(); // no super class starts in period 1
+  await expect(page.locator("#tt-count")).toContainText("this time");
+  await expect(only).toBeHidden();
+  await showPlan(page, info);
+  await cell(4).click();
+  await expect(page.locator("#tt-count")).toHaveText(counted(fitting(false)));
+  await expect(only).toHaveAttribute("aria-pressed", "false");
+  const box = await only.boundingBox();
+  expect(box?.width).toBeGreaterThanOrEqual(44);
+  expect(box?.height).toBeGreaterThanOrEqual(44);
+  await only.click();
+  await expect(only).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#tt-count")).toHaveText(counted(fitting(true)));
+  // With the strip gone, the picked time must still show on the grid.
+  await showPlan(page, info);
+  await expect(cell(4)).not.toHaveCSS("box-shadow", "none");
+  await showCourses(page, info);
+  await only.click();
+  await expect(only).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#tt-count")).toHaveText(counted(fitting(false)));
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+});
+
+test("phone: no super button once a placed course takes the super time (#261)", async ({
+  page,
+}, info) => {
+  test.skip(!isPhone(info), "a laptop keeps the strip in the cell");
+  await openPlanPage(page);
+  // A period 6 class leaves the period 5 cell free and takes the super period 5.
+  const late = (await catalog(page)).find(
+    (c) => c.slots.includes("6/M") && !c.slots.some((s) => s.endsWith("5/M")),
+  ) as Course;
+  test.skip(!late, "no course meets on Monday period 6 and not period 5");
+  await add(page, late);
+  await showPlan(page, info);
+  await page.locator('.tt-cell-btn[data-day="M"][data-period="5"]').click();
+  await expect(page.locator("#tt-count")).toContainText("this time");
+  await expect(page.locator("#tt-super-only")).toHaveCount(1);
+  await expect(page.locator("#tt-super-only")).toBeHidden();
+});
+
+test("phone: a message at the top does not cover the term and plan buttons (#263)", async ({
+  page,
+}, info) => {
+  test.skip(!isPhone(info), "a laptop has room above the grid");
+  await openPlanPage(page);
+  const { a } = await pickPair(page);
+  await add(page, a);
+  const toast = page.locator("#tt-toast");
+  await expect(toast).toHaveText(`Added ${a.code}.`);
+  const clear = async (...ids: string[]) => {
+    const t = await toast.boundingBox();
+    const tabs = await page.locator(".tabbar").boundingBox();
+    if (!t || !tabs) throw new Error("not on screen");
+    expect(t.y + t.height).toBeLessThanOrEqual(tabs.y);
+    for (const id of ids) {
+      const b = await page.locator(id).boundingBox();
+      if (!b) throw new Error(`${id} not on screen`);
+      expect(t.y).toBeGreaterThanOrEqual(b.y + b.height);
+    }
+  };
+  await clear("#tt-terms", "#tt-edit-terms");
+  await showPlan(page, info);
+  await clear("#tt-terms", "#tt-edit-terms", "#tt-plans");
+});
+
+test("the empty server warning region takes no room (#263)", async ({ page }, info) => {
+  await openPlanPage(page);
+  await showPlan(page, info);
+  const region = page.locator('[role="status"]:has(> #tt-away)');
+  await expect(region).toHaveCount(1);
+  const row = await page.locator(".tt-toprow").boundingBox();
+  const layout = await page.locator(".tt-layout").boundingBox();
+  if (!row || !layout) throw new Error("no layout");
+  expect(layout.y - (row.y + row.height)).toBeLessThanOrEqual(12);
 });
