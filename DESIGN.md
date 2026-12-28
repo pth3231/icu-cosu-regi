@@ -51,3 +51,4 @@ Tokens live in `@theme` in `src/client/styles.css`. Use a token; add a colour he
 - 24 grid, 2px round line in the text colour, one solid course block (the three dots are three small blocks). Size 22px.
 - An icon sits next to a word, or its control has a name.
 - The logo and the tab icon are one drawing, a small week of blocks. The tab icon is a `data:` address.
+- The home page's example week is drawn there too: the timetable's days, periods and course hues, with code prefixes and no invented course.
