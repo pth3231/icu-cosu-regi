@@ -602,6 +602,24 @@ describe("saving while the server cannot answer", () => {
     expect(plans.status(REF).text).toBe("Saved");
   });
 
+  it("does not let a retry left from an outage lengthen the next wait", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    await plans.pull();
+    status = 500;
+    add("1");
+    await vi.advanceTimersByTimeAsync(HOUR);
+    status = 200;
+    await vi.advanceTimersByTimeAsync(320_000); // the leftover retry is now 15 s away
+    add("2");
+    await vi.advanceTimersByTimeAsync(5000);
+    status = 500;
+    add("3");
+    await vi.advanceTimersByTimeAsync(20_000);
+    status = 200;
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(plans.status(REF).text).toBe("Saved");
+  });
+
   it("does not have every page ask at the same moment", async () => {
     const waits = new Set<number>();
     for (const luck of [0, 0.5, 0.99]) {
