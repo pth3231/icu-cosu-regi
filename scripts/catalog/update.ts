@@ -11,7 +11,7 @@ import {
   search,
   wait,
 } from "./job.ts";
-import { academicYear, buildUpdate, type YearPage } from "./run.ts";
+import { academicYear, buildUpdate, failsRun, type YearPage } from "./run.ts";
 
 const CHANGES = "https://campus.icu.ac.jp/icumap/ehb/COChangeHistory.aspx";
 const date = japanDate();
@@ -48,4 +48,4 @@ try {
 finish(result);
 for (const g of result.results.filter((r) => r.level !== "pass"))
   console.log(`- ${g.gate} ${g.term}: ${g.level} (${g.detail})`);
-if (result.verdict === "reject") process.exit(1);
+if (failsRun(result)) process.exit(1);

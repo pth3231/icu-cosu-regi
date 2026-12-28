@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { cookieSecret } from "../src/auth/session";
 import type { Bindings } from "../src/env";
 import app from "../src/index";
+import { timetablePage } from "../src/views/timetable";
 import { noAssets } from "./helpers/assets";
 import { createTestDb, noLimit } from "./helpers/db";
 
@@ -250,7 +251,7 @@ describe("where a sign-in ends", () => {
   };
 
   it("returns to the timetable, which sends unsaved plans, from every sign-in link there", async () => {
-    const html = await (await call("/timetable")).text();
+    const html = String(timetablePage()).replace(/<template.*?<\/template>/gs, ""); // as a guest sees it
     const links = [...html.matchAll(/href="\/auth\/login([^"]*)"/g)].map((m) =>
       (m[1] ?? "").replaceAll("&amp;", "&"),
     );

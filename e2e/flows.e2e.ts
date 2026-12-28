@@ -227,15 +227,31 @@ test.describe("admin period times", () => {
   });
 });
 
-test("static files carry the same security headers as pages", async ({ request }) => {
+test("static files carry the same security headers as pages, and how long to keep them", async ({
+  request,
+}) => {
   const page = (await request.get("/")).headers();
   const names = Object.keys(page).filter((n) => /^(content-security|cross|perm|ref|x-)/.test(n));
   expect(names.length).toBeGreaterThan(8);
-  for (const path of ["/app.css", "/timetable.js", "/catalog/index.json"]) {
+  const html = await (await request.get("/timetable")).text();
+  const built = html.match(/\/assets\/[^"]+/g) ?? [];
+  expect(built).toHaveLength(2);
+  const files: Record<string, string> = {
+    "/timetable": "public, max-age=0, must-revalidate",
+    "/catalog/index.json": "public, max-age=0, must-revalidate",
+    "/catalog/2026A.json": "public, max-age=0, stale-while-revalidate=86400",
+  };
+  for (const path of built) files[path] = "public, max-age=31536000, immutable";
+  for (const [path, kept] of Object.entries(files)) {
     const file = await request.get(path);
     expect(file.status(), path).toBe(200);
+    expect(file.headers()["cache-control"], path).toBe(kept);
     for (const name of names) expect(file.headers()[name], `${path} ${name}`).toBe(page[name]);
   }
+  // Of a file that is gone, only the answer that it is gone: nothing a browser would keep for a year.
+  const gone = await request.get("/assets/timetable-00000000.js");
+  expect(gone.status()).toBe(404);
+  expect(gone.headers()["cache-control"]).toBeUndefined();
 });
 
 test.describe("leaving an account", () => {

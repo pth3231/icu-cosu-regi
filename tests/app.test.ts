@@ -16,7 +16,7 @@ describe("app", () => {
     const html = await res.text();
     expect(res.status).toBe(200);
     expect(html).toContain("<title>ICU Course Registration</title>");
-    expect(html).toContain('<link rel="stylesheet" href="/app.css"');
+    expect(html).toMatch(/<link rel="stylesheet" href="\/assets\/app-[A-Z0-9]{8}\.css"/);
   });
 
   it.each([

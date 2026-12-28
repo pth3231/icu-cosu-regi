@@ -254,7 +254,7 @@ Order: 1 and 3 (#235), 2 (#127), then 4, 5, 6, 7. Item 6 also needs Milestone 5 
 
 ### 2. Major filter on the timetable (STANDARD)
 
-- Files: `src/routes/timetable.tsx`, `src/client/timetable.ts`, `src/client/styles.css`, `e2e/timetable.e2e.ts`.
+- Files: `src/views/timetable.tsx`, `src/client/timetable.ts`, `src/client/styles.css`, `e2e/timetable.e2e.ts`.
 - Depends on: 1.
 - Done when: without `majors` in the index there is no control and no request for the file; with it, several majors filter the list; the screen rules hold; accessibility audit score 100; no console messages.
 - Tests first (mocked `index.json` and `majors.json`): hidden and not fetched; two majors picked then cleared; broken file shows the message; keyboard; 375 px.

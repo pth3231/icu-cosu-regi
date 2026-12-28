@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ParseError, parseCatalogs } from "../scripts/catalog/parse";
 import { capReport } from "../scripts/catalog/report";
-import { academicYear, buildUpdate } from "../scripts/catalog/run";
+import { academicYear, buildUpdate, failsRun } from "../scripts/catalog/run";
 import type { Catalog, Course } from "../src/timetable/catalog";
 import { validateCatalog } from "../src/timetable/catalog";
 
@@ -197,6 +197,18 @@ describe("buildUpdate", () => {
     expect(() =>
       buildUpdate({ prev: [], pages: [page({ html: mixed, optional })], date: DATE }),
     ).toThrow(ParseError);
+  });
+});
+
+describe("a run the owner must hear about", () => {
+  const some = [{ path: "p", content: "c" }];
+
+  it("fails when it was rejected, or needs review and has nothing to open a pull request with", () => {
+    expect(failsRun({ verdict: "reject", files: [] })).toBe(true);
+    expect(failsRun({ verdict: "review", files: [] })).toBe(true);
+    expect(failsRun({ verdict: "review", files: some })).toBe(false);
+    expect(failsRun({ verdict: "publish", files: some })).toBe(false);
+    expect(failsRun({ verdict: "unchanged", files: [] })).toBe(false);
   });
 });
 

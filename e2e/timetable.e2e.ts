@@ -1,22 +1,28 @@
 import { readFile } from "node:fs/promises";
-import type { Course } from "../src/timetable/catalog";
+import type { Catalog, Course } from "../src/timetable/catalog";
 import { searchCourses } from "../src/timetable/filter";
 import { blocksOf } from "../src/timetable/grid";
 import { canAdd, clashes, formatCredits, totalCredits } from "../src/timetable/plan";
-import { type Day, OFFICIAL, slotRange, type Times } from "../src/timetable/schedule";
+import { type Day, OFFICIAL, slotRange, type Times, timeRows } from "../src/timetable/schedule";
 import { formatSlots } from "../src/timetable/terms";
 import { type BrowserContext, expect, type Page, type TestInfo, test } from "./test";
 
 const run = Math.random().toString(36).slice(2, 8);
 
-/** The tests use 2026A, so it has to stay the current term: the date is set before the page's script runs. */
+/** The tests use 2026A, so it has to stay the current term: every answer the page takes the date from says so. */
 const setTestDay = (context: BrowserContext) =>
-  context.addInitScript(() =>
-    document.addEventListener("readystatechange", () => {
-      const root = document.getElementById("timetable");
-      if (root) root.dataset.today = "2026-10-01";
-    }),
-  );
+  context.addInitScript(() => {
+    const real = window.fetch;
+    window.fetch = async (...args) => {
+      const res = await real(...args);
+      if (args[0] === "/api/me" && res.ok)
+        return Response.json({ ...(await res.json()), today: "2026-10-01" });
+      if (args[0] !== "/catalog/index.json") return res;
+      const headers = new Headers(res.headers);
+      headers.set("date", "Thu, 01 Oct 2026 03:00:00 GMT");
+      return new Response(res.body, { status: res.status, headers });
+    };
+  });
 test.beforeEach(({ context }) => setTestDay(context));
 
 // Real catalog files are static assets. Tests read what is there and never rely on particular courses.
@@ -315,10 +321,11 @@ test.describe("timetable page: terms", () => {
       .toBe(true);
     await showCourses(page, info);
     await removeTerm(page);
+    await page.goto("/privacy"); // leaving sends what is still waiting
     await expect
       .poll(async () => (await saved(page)).some((p) => p.term === "2026S"), { timeout: 15_000 })
       .toBe(false);
-    await page.reload();
+    await openPlanPage(page);
     await expect(chip(page, "2026S")).toHaveCount(0);
   });
 
@@ -510,7 +517,7 @@ test.describe("timetable page: terms", () => {
     await chip(page, "2026S").click();
     await showPlan(page, info);
     await newNamedPlan(page, "Kept plan");
-    await expect(status(page)).toHaveText("Saved");
+    await saveNow(page);
     // Another device names a plan of the current term.
     const put = await page.request.put("/api/plans/2026A/1", {
       headers: { origin: new URL(page.url()).origin },
@@ -521,6 +528,8 @@ test.describe("timetable page: terms", () => {
     const held = new Promise<void>((done) => {
       arrive = done;
     });
+    // The first call fails, so the plans come late from the second one.
+    await page.route("**/api/me", (route) => route.abort());
     await page.route("**/api/plans", async (route) => {
       await held;
       await route.continue();
@@ -1082,6 +1091,11 @@ const saved = async (page: Page) =>
     }
   ).plans;
 const status = (page: Page) => page.locator("#tt-save");
+/** The page saves by itself only after a pause, so tests that need the save ask for it. */
+const saveNow = async (page: Page) => {
+  await page.getByRole("button", { name: "Save now" }).click();
+  await expect(status(page)).toHaveText("Saved");
+};
 const openPlanPage = async (page: Page) => {
   await page.goto("/timetable");
   await expect(page.locator("#tt-list li").first()).toBeVisible();
@@ -1270,8 +1284,7 @@ test.describe("timetable page: plans, draft and account", () => {
   }, info) => {
     await signIn(page, "student");
     const free = await movedPlanSetup(page, info);
-    await page.getByRole("button", { name: "Save now" }).click();
-    await expect(status(page)).toHaveText("Saved");
+    await saveNow(page);
     await page.reload();
     await showPlan(page, info);
     await expect(page.locator(`[data-block="${free.id}"]`).first()).toBeVisible();
@@ -1306,8 +1319,7 @@ test.describe("timetable page: plans, draft and account", () => {
     const { a } = await pickPair(page);
     await add(page, a);
     await showPlan(page, info);
-    await page.getByRole("button", { name: "Save now" }).click();
-    await expect(status(page)).toHaveText("Saved");
+    await saveNow(page);
 
     if (isPhone(info)) await page.getByRole("link", { name: "Account" }).click();
     await page
@@ -1331,14 +1343,15 @@ test.describe("timetable page: plans, draft and account", () => {
     const { a, free } = await pickPair(page);
     await add(page, a);
     await showPlan(page, info);
-    await expect(status(page)).toHaveText("Saved");
+    await saveNow(page);
     await page.locator(`[data-block="${a.id}"]`).first().click();
     await page.locator("#tt-detail-remove").click();
+    await page.getByRole("button", { name: "Save now" }).click();
     await expect(status(page)).toHaveText("Empty");
     if (isPhone(info)) await page.locator('[data-view-button="courses"]').click();
     await add(page, free);
     await showPlan(page, info);
-    await expect(status(page)).toHaveText("Saved");
+    await saveNow(page);
   });
 
   test("a page left open reloads when another account has signed in", async ({ page }, info) => {
@@ -1363,7 +1376,7 @@ test.describe("timetable page: plans, draft and account", () => {
     const { a, free } = await pickPair(page);
     await add(page, a);
     await showPlan(page, info);
-    await expect(status(page)).toHaveText("Saved");
+    await saveNow(page);
     return { mail, a, free: free as Course };
   };
   const signOutHere = async (page: Page) => {
@@ -1427,6 +1440,7 @@ test.describe("timetable page: plans, draft and account", () => {
     await showCourses(page, info);
     await add(page, free);
     await showPlan(page, info);
+    await page.getByRole("button", { name: "Save now" }).click();
     await expect(status(page)).toHaveText("Kept on this device. Sign in again to save");
     const again = page.getByRole("link", { name: "Sign in again" });
     // Google is out of reach here: tests/auth.test.ts checks that this address ends on the timetable.
@@ -1463,6 +1477,7 @@ test.describe("timetable page: plans, draft and account", () => {
     await showCourses(page, info);
     await add(page, free);
     await showPlan(page, info);
+    await page.getByRole("button", { name: "Save now" }).click();
     await expect(status(page)).toHaveText("Kept on this device. Sign in again to save");
     const other = await context.newPage();
     await signIn(other, "student", mail);
@@ -1520,6 +1535,56 @@ test.describe("timetable page: plans, draft and account", () => {
     );
   });
 
+  for (const [button, action] of [
+    ["Sign out", "/auth/logout"],
+    ["Switch account", "/auth/switch"],
+  ] as const)
+    test(`a course added just before "${button}" is in the account`, async ({
+      page,
+      browser,
+    }, info) => {
+      if (isPhone(info)) return; // the phone has both buttons on the account page, not here
+      const mail = await signIn(page, "student");
+      await openPlanPage(page);
+      const { a } = await pickPair(page);
+      await add(page, a);
+      const left = page.waitForResponse((r) => new URL(r.url()).pathname === action);
+      await page.getByRole("button", { name: button }).click();
+      await left;
+      const other = await (await browser.newContext()).newPage();
+      await signIn(other, "student", mail);
+      expect(await courses(other)).toEqual([a.id]);
+      await other.context().close();
+    });
+
+  for (const next of ["nobody", "someone else"] as const)
+    test(`a page still loading when ${next} takes over the browser is not the old account's`, async ({
+      page,
+      context,
+    }, info) => {
+      const { a } = await savedPlan(page, info);
+      const old = (await page.locator("#timetable").getAttribute("data-user")) as string;
+      const other = await context.newPage();
+      await other.goto("/");
+      let arrive = () => {};
+      const held = new Promise<void>((done) => {
+        arrive = done;
+      });
+      await page.route("**/catalog/index.json", async (route) => {
+        await held;
+        await route.continue();
+      });
+      const told = page.waitForResponse("**/api/me");
+      await page.goto("/timetable");
+      expect((await (await told).json()).user.id).toBe(Number(old));
+      if (next === "nobody") await signOutHere(other);
+      else await signIn(other, "student");
+      arrive();
+      await expect(page.locator("#tt-list li").first()).toBeVisible();
+      await expect(page.locator("#timetable")).not.toHaveAttribute("data-user", old);
+      await expect(page.locator(`[data-block="${a.id}"]`)).toHaveCount(0);
+    });
+
   test("a page that has not loaded the saved plans sends nothing, and asks once it can", async ({
     page,
   }, info) => {
@@ -1528,11 +1593,11 @@ test.describe("timetable page: plans, draft and account", () => {
     const { a, free } = await pickPair(page);
     await add(page, a);
     await showPlan(page, info);
-    await page.getByRole("button", { name: "Save now" }).click();
-    await expect(status(page)).toHaveText("Saved");
+    await saveNow(page);
     const term = (await saved(page))[0]?.term ?? "";
 
-    await page.route("**/api/plans", (r) => r.abort());
+    const reads = /\/api\/(me|plans)$/;
+    await page.route(reads, (r) => r.abort());
     await page.reload();
     await showPlan(page, info);
     await page.request.put(`/api/plans/${term}/1`, {
@@ -1548,7 +1613,7 @@ test.describe("timetable page: plans, draft and account", () => {
     await page.waitForTimeout(2500);
     expect(writes).toEqual([]);
 
-    await page.unroute("**/api/plans");
+    await page.unroute(reads);
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await expect(page.getByRole("dialog")).toContainText("Which one should stay?");
     expect(writes).toEqual([]);
@@ -1562,8 +1627,7 @@ test.describe("timetable page: plans, draft and account", () => {
     const { a, free } = await pickPair(page);
     await add(page, a);
     await showPlan(page, info);
-    await page.getByRole("button", { name: "Save now" }).click();
-    await expect(status(page)).toHaveText("Saved");
+    await saveNow(page);
 
     if (isPhone(info)) await page.getByRole("link", { name: "Account" }).click();
     await page
@@ -1612,8 +1676,7 @@ test.describe("timetable page: plans, draft and account", () => {
     await showCourses(page, info);
     await add(page, free as Course);
     await showPlan(page, info);
-    await page.getByRole("button", { name: "Save now" }).click();
-    await expect(status(page)).toHaveText("Saved", { timeout: 12_000 });
+    await saveNow(page);
 
     const other = await browser.newPage({
       ...(info.project.use as object),
@@ -1673,8 +1736,7 @@ test.describe("timetable page: plans, draft and account", () => {
     await add(page, a);
     await showPlan(page, info);
     await expect(status(page)).toHaveText("Not saved yet");
-    await page.getByRole("button", { name: "Save now" }).click();
-    await expect(status(page)).toHaveText("Saved");
+    await saveNow(page);
     expect((await saved(page))[0]).toMatchObject({ slot: 1, courseIds: [a.id] });
   });
 
@@ -1695,8 +1757,7 @@ test.describe("timetable page: plans, draft and account", () => {
     const { a } = await pickPair(page);
     await add(page, a);
     await showPlan(page, info);
-    await page.getByRole("button", { name: "Save now" }).click();
-    await expect(status(page)).toHaveText("Saved");
+    await saveNow(page);
     expect((await saved(page))[0]?.courseIds).toEqual([a.id]);
   });
 
@@ -1720,8 +1781,7 @@ test.describe("timetable page: plans, draft and account", () => {
     const { a, free } = await pickPair(page);
     await add(page, a);
     await showPlan(page, info);
-    await page.getByRole("button", { name: "Save now" }).click();
-    await expect(status(page)).toHaveText("Saved", { timeout: 12_000 });
+    await saveNow(page);
 
     const other = await browser.newPage({
       ...(info.project.use as object),
@@ -1749,8 +1809,7 @@ test.describe("timetable page: plans, draft and account", () => {
     const { a, free } = await pickPair(page);
     await add(page, a);
     await showPlan(page, info);
-    await page.getByRole("button", { name: "Save now" }).click();
-    await expect(status(page)).toHaveText("Saved", { timeout: 12_000 });
+    await saveNow(page);
 
     const other = await browser.newPage({
       ...(info.project.use as object),
@@ -1810,6 +1869,7 @@ test.describe("timetable page: empty and error states", () => {
     await page.goto("/timetable");
     await expect(page.locator("#tt-error")).toContainText("could not be loaded");
     await expect(page.locator("#tt-error")).toBeVisible();
+    await expect(page.locator("#tt-count")).toBeEmpty();
   });
 
   test("says so when a term's file fails, and when no list is published", async ({ page }) => {
@@ -1979,8 +2039,7 @@ test.describe("timetable page: server problems (#110)", () => {
     await page.getByRole("button", { name: "Save now" }).click();
     await expect(status(page)).toHaveText("Not saved yet (server problem, trying again)");
     broken = false;
-    await page.getByRole("button", { name: "Save now" }).click();
-    await expect(status(page)).toHaveText("Saved");
+    await saveNow(page);
     expect((await saved(page))[0]?.courseIds).toEqual([a.id]);
   });
 });
@@ -2480,7 +2539,7 @@ test.describe("timetable page: a refresh loses nothing (#136)", () => {
     await openPlanPage(page);
     const { a } = await pickPair(page);
     await add(page, a);
-    await expect.poll(() => saved(page), { timeout: 3000 }).toContain(a.id);
+    await expect.poll(() => saved(page), { timeout: 8000 }).toContain(a.id);
   });
 
   test("leaving the page at once still sends the change", async ({ page }) => {
@@ -2508,6 +2567,7 @@ test.describe("timetable page: a refresh loses nothing (#136)", () => {
     await add(page, a);
     await sent;
     await add(page, free);
+    await page.evaluate(() => window.dispatchEvent(new Event("pagehide"))); // asks for a save
     await expect.poll(() => saved(page), { timeout: 10_000 }).toEqual([a.id, free.id]);
   });
 
@@ -2612,18 +2672,20 @@ test("a plan added while signed in keeps the focus after it is saved", async ({ 
   await expect(page.locator("#tt-list li").first()).toBeVisible();
   if (info.project.name === "phone") await page.locator('[data-view-button="plan"]').click();
   await page.locator("#tt-new-plan").click();
-  await expect(page.locator("#tt-save")).toHaveText("Saved");
+  await expect(page.locator("#tt-save")).toHaveText("Saved", { timeout: 8000 });
   await expect(page.locator('#tt-plans button[aria-pressed="true"]')).toBeFocused();
 });
 
 // The database is shared with tests running at the same time, so the page is given its times here.
-// Null stands for times the server could not read.
+// Null stands for a server that does not answer.
 async function useTimes(page: Page, times: Times | null) {
-  await page.route("**/timetable", async (route) => {
-    const res = await route.fetch();
-    const json = times ? JSON.stringify(times).replaceAll('"', "&quot;") : "";
-    const body = (await res.text()).replace(/data-times="[^"]*"/, `data-times="${json}"`);
-    await route.fulfill({ response: res, body });
+  await page.route("**/api/me", async (route) => {
+    if (!times) return route.abort();
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), times: timeRows(times) },
+    });
   });
 }
 
@@ -2694,7 +2756,7 @@ test.describe("timetable page: saved period times (#138)", () => {
     await showCourses(page, info);
     await add(page, b);
     await showPlan(page, info);
-    await expect(status(page)).toHaveText("Saved");
+    await saveNow(page);
     const notice = page.locator("#tt-notice");
     await expect(notice).toBeEmpty();
 
@@ -2705,7 +2767,7 @@ test.describe("timetable page: saved period times (#138)", () => {
     const text = `${a.code} and ${b.code} now overlap. Remove one. Changes are not saved until then.`;
     await expect(notice).toHaveText(text);
     await expect(notice).toBeVisible(); // also over the course list on a phone
-    expect(calls.filter((p) => p.startsWith("/api/"))).toEqual(["/api/plans"]);
+    expect(calls.filter((p) => p.startsWith("/api/"))).toEqual(["/api/me"]);
     await showPlan(page, info);
     await expect(page.locator("#tt-summary")).toContainText("2 courses");
 
@@ -2736,7 +2798,7 @@ test.describe("timetable page: saved period times (#138)", () => {
     await expect(notice).toBeEmpty();
     await expect(page.locator("#tt-summary")).toContainText("1 course");
     await expect(page.locator(`[data-block="${a.id}"]`).first()).toBeVisible();
-    await expect(status(page)).toHaveText("Saved");
+    await saveNow(page);
     expect((await saved(page))[0]?.courseIds).toEqual([a.id]);
     expect(problems).toEqual([]);
   });
@@ -3374,14 +3436,14 @@ test.describe("timetable page: changed courses (#169)", () => {
     await expect(items(page)).toContainText("Was Z-901");
     await expect(items(page)).toContainText("Now Z-902");
     await expect(items(page)).not.toContainText(`Was ${formatSlots(a.slots)}`);
-    expect(calls.filter((p) => p.startsWith("/api/"))).toEqual([]);
+    expect(calls.filter((p) => p.startsWith("/api/") && p !== "/api/me")).toEqual([]);
     expect(problems).toEqual([]);
   });
 
   test("signed in: a change is told once and stays dismissed", async ({ page }, info) => {
     /** Opens the page and waits for the account's plans. */
     const visit = async () => {
-      const pulled = page.waitForResponse("**/api/plans");
+      const pulled = page.waitForResponse("**/api/me");
       await openPlanPage(page);
       await pulled;
       await showPlan(page, info);
@@ -3396,7 +3458,7 @@ test.describe("timetable page: changed courses (#169)", () => {
       await add(page, x);
     }
     await showPlan(page, info);
-    await expect(status(page)).toHaveText("Saved");
+    await saveNow(page);
     await visit(); // with the plan in the account, before anything changes
     await expect(notice(page)).toBeEmpty();
     const keys = await seenKeys(page);
@@ -3518,6 +3580,8 @@ test.describe("timetable page: changed courses (#169)", () => {
     const held = new Promise<void>((done) => {
       arrive = done;
     });
+    // The first call fails, so the plans come late from the second one.
+    await page.route("**/api/me", (route) => route.abort());
     await page.route("**/api/plans", async (route) => {
       await held;
       await route.continue();
@@ -3596,7 +3660,7 @@ test.describe("timetable page: changed courses (#169)", () => {
     });
     await openPlanPage(page);
     await expect(page.locator("#tt-toast")).toHaveText(
-      "1 course in your plans is no longer offered and was removed.",
+      "No longer offered and removed from your plans: 1 course.",
     );
     await expect(notice(page)).toBeEmpty();
     expect(problems).toEqual([]);
@@ -3634,7 +3698,7 @@ test.describe("timetable page: changed courses (#169)", () => {
       await showCourses(page, info);
       await add(page, a);
       await showPlan(page, info);
-      await expect(status(page)).toHaveText("Saved");
+      await saveNow(page);
     }
     await serve(page, all, { [a.id]: { room: "Z-901" } });
     for (const mail of mails) {
@@ -3798,8 +3862,7 @@ test.describe("timetable page: plan menu (#197)", () => {
         await expect(page.locator(".tt-credits")).toBeVisible();
         await expect(status(page)).toHaveText("Not saved yet");
         expect(await row(page)).toEqual(["tt-summary", "tt-save", "tt-save-now"]);
-        await page.getByRole("button", { name: "Save now" }).click();
-        await expect(status(page)).toHaveText("Saved");
+        await saveNow(page);
         expect(await row(page)).toEqual(["tt-summary", "tt-save"]);
       });
 
@@ -4003,5 +4066,510 @@ test.describe("timetable page: plan menu (#197)", () => {
     await expect(planMenu(page)).toBeHidden();
     await page.setViewportSize({ width: 1024, height: 800 });
     await expectLaptopLayout(page);
+  });
+});
+
+test.describe("timetable page: one call to the Worker (#227)", () => {
+  /** What reaches the Worker: everything but the static files. */
+  const countCalls = (page: Page) => {
+    const calls: string[] = [];
+    page.on("request", (r) => {
+      const { pathname } = new URL(r.url());
+      if (!/^\/(timetable|assets\/.*|catalog\/.*)$/.test(pathname))
+        calls.push(`${r.method()} ${pathname}`);
+    });
+    return calls;
+  };
+  /** What the platform answers for the Worker once the day's requests are used up. */
+  const overLimit = (page: Page) =>
+    page.route(
+      (url) => url.pathname.startsWith("/api/"),
+      (r) => r.fulfill({ status: 429, contentType: "text/html", body: "error code: 1027" }),
+    );
+  const away = (page: Page) => page.locator("#tt-away");
+
+  test("a guest who plans costs one request", async ({ page }, info) => {
+    const calls = countCalls(page);
+    await openPlanPage(page);
+    const { a, free } = await pickPair(page);
+    await add(page, a);
+    await add(page, free as Course);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("2 courses");
+    await expect(away(page)).toBeHidden();
+    expect(calls).toEqual(["GET /api/me"]);
+  });
+
+  test("a signed-in student builds an 8-course plan with at most five", async ({ page }, info) => {
+    await signIn(page, "student");
+    const calls = countCalls(page);
+    await openPlanPage(page);
+    const plan: Course[] = [];
+    for (const c of await catalog(page))
+      if (plan.length < 8 && c.slots.length && canAdd(plan, c, OFFICIAL).ok) plan.push(c);
+    for (const c of plan) await add(page, c);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("8 courses");
+    await page.goto("/privacy"); // leaving sends what is still waiting
+    await expect.poll(async () => (await saved(page))[0]?.courseIds).toEqual(plan.map((c) => c.id));
+    const used = calls.filter((c) => c !== "GET /privacy");
+    expect(used[0]).toBe("GET /api/me");
+    expect(used.length).toBeLessThanOrEqual(5);
+  });
+
+  test("a guest's page does not jump when the server answers", async ({ page }) => {
+    await page.addInitScript(() => {
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries())
+          document.documentElement.dataset.moved = String(
+            Number(document.documentElement.dataset.moved ?? 0) +
+              (e as PerformanceEntry & { value: number }).value,
+          );
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    const countWidth = async () => (await page.locator("#tt-count").boundingBox())?.width;
+    let before: number | undefined;
+    await page.route("**/api/me", async (route) => {
+      await expect(page.locator("#tt-count")).toHaveText("Loading…");
+      await page.waitForTimeout(300); // long enough to be drawn without the answer
+      before = await countWidth();
+      await route.continue();
+    });
+    await openPlanPage(page);
+    // A wider count would drop to a line of its own in a wide font, and push the list down.
+    expect(await countWidth()).toBeCloseTo(before as number, 1);
+    await page.waitForTimeout(300);
+    const moved = await page.evaluate(() => document.documentElement.dataset.moved);
+    expect(Number(moved ?? 0)).toBeLessThan(0.1); // the usual limit for a page that feels steady
+  });
+
+  test("nothing is lost by using the page before a slow server has answered", async ({
+    page,
+  }, info) => {
+    const problems: string[] = [];
+    page.on("pageerror", (e) => problems.push(e.message));
+    await openPlanPage(page);
+    const { a } = await pickPair(page);
+    await add(page, a);
+    let arrive = () => {};
+    const held = new Promise<void>((done) => {
+      arrive = done;
+    });
+    await page.route("**/api/me", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto("/timetable");
+    await expect(page.locator("#tt-count")).toHaveText("Loading…");
+    await page.getByLabel("Search courses").fill(a.code);
+    // Setting the enrolled term changes the stored plans, which were not read yet.
+    await page.evaluate(() => {
+      (document.getElementById("tt-enroll-year") as HTMLInputElement).value = "2026";
+      for (const id of ["tt-edit-terms", "tt-enroll-go"]) document.getElementById(id)?.click();
+    });
+    const link = page.locator("header a").first();
+    await link.focus();
+    arrive();
+    await expect(page.locator(`li[data-id="${a.id}"] [data-add]`)).toHaveText("Remove");
+    await expect(link).toBeFocused(); // the answer did not redraw a header that stays the same
+    await expect(page.locator("#tt-count")).not.toContainText(`${(await catalog(page)).length} `);
+    await showPlan(page, info);
+    await expect(page.locator(`[data-block="${a.id}"]`).first()).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
+  for (const [role, link] of [
+    ["student", "Professor"],
+    ["professor", null],
+    ["admin", "Requests"],
+  ] as const)
+    test(`the header and tab bar are those of a ${role}`, async ({ page }, info) => {
+      await signIn(page, role);
+      await openPlanPage(page);
+      const nav = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
+      const links = ["Home", "Timetable", "Records", ...(link ? [link] : [])];
+      if (isPhone(info)) links.push("Account");
+      for (const name of links)
+        await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+      await expect(nav.getByRole("link")).toHaveCount(links.length);
+      await expect(
+        page.getByText(/Sign in to keep|Sign in with/).filter({ visible: true }),
+      ).toHaveCount(0);
+      await expect(page.locator("header")).toHaveCount(1);
+      await expect(page.locator(".tabbar")).toHaveCount(1);
+      if (isPhone(info)) return;
+      await page.getByRole("button", { name: "Sign out" }).click();
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("Plan your ICU term");
+      await openPlanPage(page);
+      await expect(page.getByRole("link", { name: "Sign in with Google" })).toBeVisible();
+    });
+
+  test("a guest keeps planning when the daily limit is used up, on the last known times", async ({
+    page,
+  }, info) => {
+    // Saved by an admin: period 1 is an hour later than in the official table.
+    await useTimes(page, { ...OFFICIAL, normal: { ...OFFICIAL.normal, 1: [540, 600] } });
+    await openPlanPage(page);
+    await expect(away(page)).toBeHidden();
+    await page.unroute("**/api/me");
+    await overLimit(page);
+    await openPlanPage(page);
+    await expect(away(page)).toContainText("The server cannot be reached.");
+    const a = (await catalog(page)).find((c) => c.slots.includes("1/M")) as Course;
+    await add(page, a);
+    await showPlan(page, info);
+    await expect(page.locator(`[data-block="${a.id}"]`).first()).toBeVisible();
+    await expect(page.locator(".tt-period").first()).toContainText("9:00");
+    await expect(status(page)).toHaveText("Saved on this device only");
+    await expect(page.locator("#tt-signin-note")).toBeVisible({ visible: !isPhone(info) });
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    await page.reload();
+    await showPlan(page, info);
+    await expect(page.locator(`[data-block="${a.id}"]`).first()).toBeVisible();
+  });
+
+  test("a signed-in student keeps planning over the limit, and it is saved later", async ({
+    page,
+  }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a, free } = await pickPair(page);
+    await add(page, a);
+    await showPlan(page, info);
+    await saveNow(page);
+
+    await overLimit(page);
+    await openPlanPage(page);
+    await expect(away(page)).toBeVisible();
+    await expect(page.locator("#timetable")).toHaveAttribute("data-signed-in", "true");
+    await add(page, free as Course);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("2 courses");
+    await expect(status(page)).toHaveText("Not saved yet (server problem, trying again)");
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+    await page.unrouteAll();
+    await page.getByRole("button", { name: "Save now" }).click();
+    await expect(status(page)).toHaveText("Saved");
+    // The plans are back; the period times still are those of the last visit.
+    await expect(away(page)).toHaveText("Period times may be out of date.", { useInnerText: true });
+    await expect(away(page)).toBeVisible();
+    expect((await saved(page))[0]?.courseIds).toEqual([a.id, (free as Course).id]);
+  });
+});
+
+test.describe("timetable page: kept files (#228)", () => {
+  const LIST = "**/catalog/2026A.json";
+
+  test("a second visit reads the script, the styles and the course list from the browser", async ({
+    page,
+  }) => {
+    await openPlanPage(page);
+    await openPlanPage(page);
+    // Nothing came over the network for these.
+    const kept = await page.evaluate(() =>
+      (performance.getEntriesByType("resource") as PerformanceResourceTiming[])
+        .filter((r) => r.transferSize === 0)
+        .map((r) => new URL(r.name).pathname.replace(/-\w+(?=\.)/, "")),
+    );
+    for (const path of ["/assets/app.css", "/assets/timetable.js", "/catalog/2026A.json"])
+      expect(kept).toContain(path);
+  });
+
+  test("the course list is asked for before the server has said who is there", async ({ page }) => {
+    let arrive = () => {};
+    const held = new Promise<void>((done) => {
+      arrive = done;
+    });
+    await page.route("**/api/me", async (route) => {
+      await held;
+      await route.continue();
+    });
+    const lists: string[] = [];
+    page.on("request", (r) => {
+      if (/\/catalog\/2/.test(r.url())) lists.push(new URL(r.url()).pathname);
+    });
+    // The term this browser was left on, not the current one.
+    await page.clock.setFixedTime(new Date("2026-10-01T03:00:00Z"));
+    await page.addInitScript(() => {
+      const store = { v: 1, active: { term: "2026W", slot: 1 }, plans: {} };
+      localStorage.setItem("icu:timetable:v1", JSON.stringify(store));
+    });
+    await page.goto("/timetable");
+    await expect.poll(() => lists).toEqual(["/catalog/2026W.json"]);
+    arrive();
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    expect(lists).toEqual(["/catalog/2026W.json"]); // and only once
+  });
+
+  /** A plan saved on another device, with a course that this browser's kept list does not have. */
+  async function planAhead(page: Page) {
+    await signIn(page, "student");
+    const { a, free } = await pickPair(page);
+    const ids = [a.id, (free as Course).id];
+    const put = await page.request.put("/api/plans/2026A/1", {
+      headers: { origin: new URL(page.url()).origin },
+      data: { name: "", courseIds: ids, position: 0, base: null },
+    });
+    expect(put.status()).toBe(200);
+    return { ids, free: free as Course };
+  }
+
+  test("a course newer than the kept list stays in the plan", async ({ page }, info) => {
+    const { ids, free } = await planAhead(page);
+    let old = true;
+    await page.route(LIST, async (route) => {
+      const res = await route.fetch();
+      const json = await res.json();
+      if (old) json.courses = json.courses.filter((c: Course) => c.id !== free.id);
+      old = false;
+      await route.fulfill({ json });
+    });
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await expect(page.locator(`[data-block="${free.id}"]`).first()).toBeVisible();
+    await expect(page.locator("#tt-notice")).toBeEmpty();
+    await expect(status(page)).toHaveText("Saved");
+    await page.goto("/privacy"); // leaving would send a change
+    expect((await saved(page))[0]?.courseIds).toEqual(ids);
+  });
+
+  test("a course the kept list lacks stays while no newer list can be fetched", async ({
+    page,
+  }, info) => {
+    const { ids, free } = await planAhead(page);
+    let old = true;
+    await page.route(LIST, async (route) => {
+      if (!old) return route.abort();
+      old = false;
+      const json = await (await route.fetch()).json();
+      json.courses = json.courses.filter((c: Course) => c.id !== free.id);
+      await route.fulfill({ json });
+    });
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("1 course");
+    await expect(page.locator("#tt-notice")).toBeEmpty();
+    await page.goto("/privacy");
+    expect((await saved(page))[0]?.courseIds).toEqual(ids);
+  });
+
+  /** Serves the kept list, and the newest one only when the page asks past the browser's copy. */
+  async function serveLists(
+    page: Page,
+    lists: { kept?: (json: Catalog) => object; newest?: (json: Catalog) => object },
+  ) {
+    // The network does not show the cache mode, so it goes into the address.
+    await page.addInitScript(() => {
+      const real = window.fetch;
+      window.fetch = (url, init) => real(init?.cache === "no-cache" ? `${url}?newest` : url, init);
+    });
+    await page.route(`${LIST}*`, async (route) => {
+      const change = route.request().url().endsWith("?newest") ? lists.newest : lists.kept;
+      const json = await (await route.fetch()).json();
+      await route.fulfill({ json: change ? change(json) : json });
+    });
+  }
+
+  /**
+   * Opens a saved plan on the kept list and renames it, after the published list changed one of its
+   * courses. The account checks against the new list, so it refuses the plan while that course is in it.
+   */
+  async function saveOutdated(
+    page: Page,
+    info: TestInfo,
+    reason: "unknown" | "clash",
+    change: (list: Course[], id: string) => Course[],
+  ) {
+    const { ids, free } = await planAhead(page);
+    await serveLists(page, {
+      newest: (json) => ({ ...json, courses: change(json.courses, free.id) }),
+    });
+    await page.route("**/api/plans/2026A/1", (route) =>
+      route.request().postDataJSON().courseIds.includes(free.id)
+        ? route.fulfill({
+            status: 422,
+            json: { error: "invalid_plan", errors: [{ id: free.id, reason }] },
+          })
+        : route.continue(),
+    );
+    await openPlanPage(page);
+    await showPlan(page, info);
+    await expect(page.locator("#tt-summary")).toContainText("2 courses");
+    await expect(page.locator("#tt-notice")).toBeEmpty();
+    await page.locator("#tt-open-menu").click();
+    await page.locator("#tt-name").fill("Mine");
+    await page.locator("#tt-name-save").click();
+    await page.getByRole("button", { name: "Save now" }).click();
+    return { ids, free };
+  }
+
+  test("a refused plan loses the course that is no longer offered, and is saved", async ({
+    page,
+  }, info) => {
+    const { ids, free } = await saveOutdated(page, info, "unknown", (list, id) =>
+      list.filter((c) => c.id !== id),
+    );
+    await expect(page.locator("#tt-notice")).toContainText("1 course changed");
+    await expect(page.locator(`[data-block="${free.id}"]`)).toHaveCount(0);
+    await expect(status(page)).toHaveText("Saved");
+    expect((await saved(page))[0]).toMatchObject({ name: "Mine", courseIds: [ids[0]] });
+  });
+
+  test("a refused plan shows the new time that makes two courses overlap", async ({
+    page,
+  }, info) => {
+    const { free } = await saveOutdated(page, info, "clash", (list, id) => {
+      const slots = list.find((c) => c.slots.length > 0)?.slots ?? [];
+      return list.map((c) => (c.id === id ? { ...c, slots } : c));
+    });
+    await expect(page.locator("#tt-notice")).toContainText("now overlap. Remove one.");
+    await expect(page.locator("#tt-notice")).toContainText(free.code);
+    await expect(status(page)).toContainText("Not saved: two courses overlap in time");
+  });
+
+  test("a refusal while the kept list is on its way is still checked against the newest", async ({
+    page,
+  }) => {
+    const { ids, free } = await planAhead(page);
+    const [kept] = ids; // still offered, but newer than the kept list
+    await serveLists(page, {
+      kept: (json) => ({ ...json, courses: json.courses.filter((c) => c.id !== kept) }),
+      newest: (json) => ({ ...json, courses: json.courses.filter((c) => c.id !== free.id) }),
+    });
+    const gate = () => {
+      let open = () => {};
+      const opened = new Promise<void>((done) => {
+        open = done;
+      });
+      return { open, opened };
+    };
+    const refusal = gate();
+    const list = gate();
+    await page.route("**/api/plans/2026A/1", async (route) => {
+      if (!route.request().postDataJSON().courseIds.includes(free.id)) return route.continue();
+      await refusal.opened;
+      const errors = [{ id: free.id, reason: "unknown" }];
+      await route.fulfill({ status: 422, json: { error: "invalid_plan", errors } });
+    });
+    await page.route(LIST, async (route) => {
+      await list.opened;
+      await route.fallback();
+    });
+    // Another term is on screen, and a change to the plan was not sent yet.
+    await page.evaluate((courseIds) => {
+      const sent = JSON.stringify(["", courseIds]);
+      const draft = { name: "Mine", courseIds, savedAt: null, dirty: true, sent };
+      const active = { term: "2026W", slot: 1 };
+      const store = { v: 1, active, plans: { "2026A/1": draft } };
+      const user = /__Host-user=(\d+)/.exec(document.cookie)?.[1];
+      localStorage.setItem(`icu:timetable:v1:u${user}`, JSON.stringify(store));
+    }, ids);
+    const asked = page.waitForRequest("**/api/plans/2026A/1");
+    await openPlanPage(page);
+    await asked;
+    const [first] = await Promise.all([
+      page.waitForRequest(LIST),
+      page.locator('#tt-terms [data-term="2026A"]').click(),
+    ]);
+    const refused = page.waitForResponse((r) => r.status() === 422);
+    refusal.open();
+    await (await refused).finished();
+    list.open();
+    await first.response();
+    await expect
+      .poll(async () => (await saved(page))[0], { timeout: 15_000 })
+      .toMatchObject({ name: "Mine", courseIds: [kept] });
+    await expect(status(page)).toHaveText("Saved");
+  });
+
+  test("a kept list that this page cannot read is replaced by the newest", async ({ page }) => {
+    await serveLists(page, { kept: (json) => ({ ...json, format: "old" }) }); // a key the page refuses
+    await openPlanPage(page);
+    await expect(page.locator("#tt-list li").first()).toBeVisible();
+    await expect(page.locator("#tt-error")).toBeHidden();
+  });
+});
+
+test.describe("timetable page: drawing and memory (#230)", () => {
+  test("a card that stays in the results is not built again", async ({ page }, info) => {
+    await openPlanPage(page);
+    await showCourses(page, info);
+    const first = page.locator("#tt-list li").first();
+    const code = (await first.locator(".tt-code").innerText()).split(" ")[0] as string;
+    await first.evaluate((li) => li.setAttribute("data-kept", ""));
+    const count = await page.locator("#tt-count").innerText();
+    await page.locator("#tt-text").fill(code);
+    await expect(page.locator("#tt-count")).not.toHaveText(count);
+    await expect(page.locator("#tt-list li[data-kept]")).toHaveCount(1);
+  });
+
+  test("only the course lists of the last two terms shown are held", async ({ page }, info) => {
+    const lists: string[] = [];
+    page.on("request", (r) => {
+      const term = /\/catalog\/(2026[SAW])\.json$/.exec(r.url())?.[1];
+      if (term) lists.push(term);
+    });
+    await openPlanPage(page);
+    await showCourses(page, info);
+    const open = async (term: string) => {
+      await page.locator(`#tt-terms [data-term="${term}"]`).click();
+      await expect(page.locator(`#tt-terms [data-term="${term}"]`)).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await expect(page.locator(".tt-grid caption")).toContainText(
+        { A: "Autumn", S: "Spring", W: "Winter" }[term.slice(4)] as string,
+      );
+      await expect(page.locator("#tt-list li").first()).toBeVisible();
+    };
+    await open("2026S");
+    await open("2026A"); // the one before: still held
+    expect(lists).toEqual(["2026A", "2026S"]);
+    await open("2026S");
+    await open("2026W");
+    // Released by now, so it is read again: from the browser's own copy, which the browser then
+    // checks behind the page.
+    await open("2026A");
+    await expect.poll(() => lists.filter((t) => t === "2026A").length).toBeGreaterThan(1);
+  });
+
+  test("answered conflicts pile up no listeners", async ({ page }, info) => {
+    await signIn(page, "student");
+    await openPlanPage(page);
+    const { a, free } = await pickPair(page);
+    const reads = /\/api\/(me|plans)$/;
+    await page.route(reads, (r) => r.abort());
+    await page.reload();
+    await showCourses(page, info);
+    await add(page, a);
+    await showPlan(page, info);
+    await page.locator("#tt-new-plan").click();
+    await showCourses(page, info);
+    await add(page, a);
+    for (const slot of [1, 2]) {
+      const put = await page.request.put(`/api/plans/2026A/${slot}`, {
+        data: { name: "", courseIds: [(free as Course).id] },
+      });
+      expect(put.ok()).toBe(true);
+    }
+    await page.unroute(reads);
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    for (const asked of [1, 2]) {
+      await expect(page.locator("#tt-conflict-text")).toContainText(`Plan ${asked}`);
+      await page.getByRole("button", { name: "Use the saved version" }).click();
+    }
+    await expect(page.locator("#tt-conflict")).toBeHidden();
+    const cdp = await page.context().newCDPSession(page);
+    for (const id of ["tt-conflict", "tt-keep-mine", "tt-use-saved"]) {
+      const { result } = await cdp.send("Runtime.evaluate", {
+        expression: `document.getElementById("${id}")`,
+      });
+      const { listeners } = await cdp.send("DOMDebugger.getEventListeners", {
+        objectId: result.objectId as string,
+      });
+      const types = listeners.map((l) => l.type);
+      expect(types, id).toEqual([...new Set(types)]);
+    }
   });
 });

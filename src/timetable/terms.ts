@@ -1,10 +1,18 @@
 import type { Day } from "./schedule.ts";
 
-const SEASON = { S: "Spring", A: "Autumn", W: "Winter" } as const;
+export const SEASON = { S: "Spring", A: "Autumn", W: "Winter" } as const;
 const ORDER = { S: 0, A: 1, W: 2 } as const;
-const DAY_NAME = { M: "Mon", TU: "Tue", W: "Wed", TH: "Thu", F: "Fri", SA: "Sat" } as const;
+export const DAY_NAME: Record<Day, string> = {
+  M: "Monday",
+  TU: "Tuesday",
+  W: "Wednesday",
+  TH: "Thursday",
+  F: "Friday",
+  SA: "Saturday",
+};
+export const shortDay = (day: Day) => DAY_NAME[day].slice(0, 3);
 
-type Letter = keyof typeof SEASON;
+export type Letter = keyof typeof SEASON;
 const split = (term: string) => ({
   year: Number(term.slice(0, 4)),
   letter: term.slice(4) as Letter,
@@ -72,4 +80,4 @@ export function formatSlots(slots: string[], practice: string[] = []) {
 const ORDINAL = ["th", "st", "nd", "rd"];
 /** "Mon 3rd period", for a grid cell. */
 export const formatPeriod = (day: Day, period: number) =>
-  `${DAY_NAME[day]} ${period}${ORDINAL[period] ?? "th"} period`;
+  `${shortDay(day)} ${period}${ORDINAL[period] ?? "th"} period`;

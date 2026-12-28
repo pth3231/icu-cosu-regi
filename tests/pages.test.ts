@@ -66,7 +66,7 @@ describe("Records in the main navigation", () => {
   }
 
   it("is not there for a guest", async () => {
-    for (const path of ["/", "/timetable", "/privacy"]) {
+    for (const path of ["/", "/privacy"]) {
       expect(await recordsLinks(path), path).toEqual([[], []]);
     }
   });
@@ -76,7 +76,7 @@ describe("Records in the main navigation", () => {
     async (role) => {
       const cookie = await cookieFor(role);
       const link = { label: "Records", current: false };
-      for (const path of ["/", "/timetable", "/account"]) {
+      for (const path of ["/", "/account"]) {
         expect(await recordsLinks(path, cookie), path).toEqual([[link], [link]]);
       }
     },

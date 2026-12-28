@@ -37,7 +37,6 @@ export type SignInOptions = {
   fetch?: Fetch;
   /** The only hosts that may receive the password. */
   loginHosts?: string[];
-  userAgent?: string;
 };
 
 const DEFAULT_LOGIN_HOSTS = ["auth.gluegent.net"];
@@ -50,14 +49,13 @@ export async function signIn(opts: SignInOptions): Promise<Session> {
   if (!user || !password) throw new SignInError("unexpected");
   const doFetch: Fetch = opts.fetch ?? ((u, i) => fetch(u, i));
   const loginHosts = opts.loginHosts ?? DEFAULT_LOGIN_HOSTS;
-  const agent = opts.userAgent ?? DEFAULT_AGENT;
   // shortcut: cookies are kept per host and ignore path and expiry, enough for one short run.
   const jar = new Map<string, Map<string, string>>();
 
   async function request(url: string, init: RequestInit = {}, redirects = 0): Promise<Page> {
     const host = new URL(url).host;
     const headers = new Headers(init.headers);
-    headers.set("user-agent", agent);
+    headers.set("user-agent", DEFAULT_AGENT);
     const cookies = [...(jar.get(host) ?? [])].map(([k, v]) => `${k}=${v}`).join("; ");
     if (cookies) headers.set("cookie", cookies);
     let res: Response;
