@@ -47,7 +47,7 @@ Not saved: name, picture, OAuth tokens, IP address, user agent. `google_sub` is 
 
 **Switching accounts.** Sign out as above, then redirect to Google with `prompt=select_account`. Two accounts at once need two browser profiles.
 
-**Admin.** The account whose email equals `ADMIN_EMAIL` becomes admin on first sign-in. It must be an ICU address, because the domain check applies to everyone.
+**Admin.** The account whose email equals `ADMIN_EMAIL` becomes admin on first sign-in. It must be an ICU address, because the domain check applies to everyone. Changing `ADMIN_EMAIL` does not demote the old admin; do that by hand: `npx wrangler d1 execute DB --remote --command "UPDATE users SET role = 'student' WHERE email = '<old address>'"`.
 
 **Local development.** A fake-login route that exists only when `ENVIRONMENT=dev`. It must never be enabled in production, and a test asserts it is absent when the variable is not `dev`.
 
