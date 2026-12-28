@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ParseError, parseCatalogs } from "../scripts/catalog/parse";
-import { academicYear, buildUpdate } from "../scripts/catalog/run";
+import { capReport } from "../scripts/catalog/report";
+import { academicYear, buildUpdate, failsRun } from "../scripts/catalog/run";
 import type { Catalog, Course } from "../src/timetable/catalog";
 import { validateCatalog } from "../src/timetable/catalog";
 
@@ -187,5 +188,26 @@ describe("buildUpdate", () => {
     expect(() =>
       buildUpdate({ prev: [], pages: [page({ html: mixed, optional })], date: DATE }),
     ).toThrow(ParseError);
+  });
+});
+
+describe("a run the owner must hear about", () => {
+  const some = [{ path: "p", content: "c" }];
+
+  it("fails when it was rejected, or needs review and has nothing to open a pull request with", () => {
+    expect(failsRun({ verdict: "reject", files: [] })).toBe(true);
+    expect(failsRun({ verdict: "review", files: [] })).toBe(true);
+    expect(failsRun({ verdict: "review", files: some })).toBe(false);
+    expect(failsRun({ verdict: "publish", files: some })).toBe(false);
+    expect(failsRun({ verdict: "unchanged", files: [] })).toBe(false);
+  });
+});
+
+describe("the pull request text", () => {
+  it("stays under GitHub's limit, cut between lines", () => {
+    expect(capReport("short\n")).toBe("short\n");
+    const long = capReport(`${"x".repeat(99)}\n`.repeat(700));
+    expect(long.length).toBeLessThan(61_000);
+    expect(long).toContain("x\n\nThe report is cut here");
   });
 });

@@ -155,7 +155,9 @@ describe("the sample catalog", () => {
   });
 
   it("covers every day, every period, super periods and the odd cases", () => {
-    const r = validateCatalog(JSON.parse(readFileSync(`${dir}/2026A.json`, "utf8")));
+    const r = validateCatalog(
+      JSON.parse(readFileSync("tests/fixtures/catalog/2026A.json", "utf8")),
+    );
     if (!r.ok) throw new Error("invalid");
     const cs = r.catalog.courses;
     const slots = cs.flatMap((c) => c.slots);

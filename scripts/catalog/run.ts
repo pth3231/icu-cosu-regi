@@ -2,7 +2,7 @@
 import type { Catalog } from "../../src/timetable/catalog.ts";
 import { ChangeListError, crossCheck, parseChangeList, renderCrossCheck } from "./changes.ts";
 import { diffCatalogs } from "./diff.ts";
-import { checkRun, foundPersonalData } from "./gates.ts";
+import { checkRun, foundPersonalData, type Verdict } from "./gates.ts";
 import { ParseError, parseCatalogs } from "./parse.ts";
 import { renderReport } from "./report.ts";
 
@@ -84,3 +84,7 @@ export function buildUpdate(input: {
   }
   return { verdict, results, report, files, skipped };
 }
+
+/** A failed job emails the owner. A run for review with nothing to write would otherwise be silent. */
+export const failsRun = (r: { verdict: Verdict; files: unknown[] }) =>
+  r.verdict === "reject" || (r.verdict === "review" && r.files.length === 0);
