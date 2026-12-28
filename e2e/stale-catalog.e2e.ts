@@ -63,4 +63,5 @@ test("an older list that cannot be read again is still shown, and removes nothin
   await expect(old.locator("#tt-error")).toBeHidden();
   await expect(old.locator(`li[data-id="${course.id}"]`)).toHaveCount(0); // still the older list
   expect(await stored(old)).toContain(`"${course.id}"`);
+  await expect(old.locator("#tt-notice")).toBeEmpty(); // nothing is reported as dropped
 });

@@ -104,13 +104,16 @@ const coursesOf = (term = state.term) => state.catalogs.get(term)?.courses ?? []
 const courseById = (id: string | undefined, term = state.term) =>
   coursesOf(term).find((c) => c.id === id);
 
+/** False when a plan holds a course the kept list lacks: the list may be older than the plan. */
+const knowsPlanned = (term: string) => termPlanned(term).every((id) => courseById(id, term));
+
 /**
- * One request per file for the visit, unless a plan holds a course the kept list lacks: the list
- * may then be older than the plan, so it is read again before anything is removed as unknown.
+ * One request per file for the visit, unless the kept list lacks a planned course: it is then
+ * read again before anything is removed as unknown.
  */
 async function loadCatalog(term: string): Promise<Catalog> {
   const cached = state.catalogs.get(term);
-  if (cached && termPlanned(term).every((id) => courseById(id, term))) return cached;
+  if (cached && knowsPlanned(term)) return cached;
   // Static assets are revalidated on every request, so this reads the list published now.
   const res = await fetch(`/catalog/${term}.json`);
   if (!res.ok) throw new Error("catalog");
@@ -296,7 +299,6 @@ function renderNotice(plan: Course[]) {
   const key = JSON.stringify([state.term, pair?.map((c) => c.id), changed.map((c) => c.id)]);
   if ((box.dataset.key ?? "") === key) return; // unchanged: not announced again, and focus stays
   box.dataset.key = key;
-  if (!pair && !changed.length) return box.replaceChildren();
   const open = (c: Course) => {
     const btn = button("tt-notice-course", c.code);
     btn.dataset.course = c.id;
@@ -1506,7 +1508,8 @@ async function start() {
     signedIn: root.dataset.signedIn === "true",
     onChange: () => {
       refreshTerms();
-      trackChanges(state.term); // a course added now is known on the next visit
+      // A course added now is known on the next visit. An older list would call it dropped.
+      if (knowsPlanned(state.term)) trackChanges(state.term);
       renderPlanBar();
     },
     onData: () => {
