@@ -2244,7 +2244,9 @@ test.describe("timetable page: visual polish (#122)", () => {
     expect(grid.x + grid.width - (items.at(-1)?.right ?? 0)).toBeLessThanOrEqual(16);
   });
 
-  test("course cards have roomy vertical padding", async ({ page }) => {
+  test("course cards are packed on a phone and roomy on a larger screen", async ({
+    page,
+  }, info) => {
     await signIn(page, "student");
     await openPlanPage(page);
     // Polled: the list is redrawn while the term loads, and a replaced card has no style.
@@ -2255,7 +2257,7 @@ test.describe("timetable page: visual polish (#122)", () => {
           .first()
           .evaluate((e) => Number.parseFloat(getComputedStyle(e).paddingTop)),
       )
-      .toBeGreaterThanOrEqual(13);
+      .toBe(info.project.name === "phone" ? 12 : 20);
   });
 
   test("the top nav is a pill tray with pill links", async ({ page }, info) => {
