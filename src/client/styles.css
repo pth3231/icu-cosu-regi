@@ -1010,11 +1010,11 @@
   .tt-grid tbody tr:last-child > :last-child .tt-cell-btn {
     border-bottom-right-radius: 1rem;
   }
-  /* The right side of the cell: full row height to stay tappable, and the cell's middle stays free. */
+  /* The right side of the cell, 44px wide where it fits; over half stays for the normal period. */
   .tt-super-btn {
     position: absolute;
-    inset: 1px 1px 1px auto;
-    width: clamp(24px, 28%, 2.25rem);
+    inset: 1px 0 1px auto;
+    width: min(44px, 49%);
     writing-mode: vertical-rl;
     border: 1px dashed color-mix(in srgb, var(--color-line) 60%, var(--color-ink-soft));
     border-radius: 0.5rem;
