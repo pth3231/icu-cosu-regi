@@ -68,7 +68,7 @@ Fewer runs never means skipping the last one. Do not report app work as done unt
 
 **Git**
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org): `type(scope): imperative summary`, where type is `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `perf` or `ci`. Breaking changes are marked `!`.
-- Small, reviewable PRs. Squash-merge into `develop` so history stays linear and readable.
+- Small, reviewable PRs. Merge with a merge commit, never squash or rebase. See CONTRIBUTION.md, "Merging".
 - Branch names: `type/issue-number-short-slug`, for example `feat/12-timetable-collision-check`.
 
 **Security**

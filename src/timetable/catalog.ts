@@ -38,35 +38,32 @@ const isText = (v: unknown): v is string => typeof v === "string" && v.length <=
 export const isStrings = (v: unknown): v is string[] =>
   Array.isArray(v) && v.length <= MAX_LIST && v.every(isText);
 
-/** Per field what it must be: the check and its words. It also gets the object the field is in. */
-type Rules<T> = Record<keyof T, [(v: unknown, of: Partial<T>) => boolean, string]>;
-const TEXT: [typeof isText, string] = [isText, `text of at most ${MAX_TEXT} characters`];
+/** Per field whether its value will do. The check also gets the object the field is in. */
+type Rules<T> = Record<keyof T, (v: unknown, of: Partial<T>) => boolean>;
 
 const TOP: Rules<Catalog> = {
-  term: [matches(/^\d{4}[SAW]$/), "like 2026A"],
-  season: [(v, { term }) => v === SEASON[String(term).slice(4) as Letter], "that of the term"],
-  updated: [matches(/^\d{4}-\d{2}-\d{2}$/), "YYYY-MM-DD"],
-  courses: [Array.isArray, "a list"],
+  term: matches(/^\d{4}[SAW]$/), // 2026A
+  season: (v, { term }) => v === SEASON[String(term).slice(4) as Letter],
+  updated: matches(/^\d{4}-\d{2}-\d{2}$/),
+  courses: Array.isArray,
 };
 const COURSE: Rules<Course> = {
-  id: [matches(/^\d{1,10}$/), "1 to 10 digits"],
-  code: [(v) => isText(v) && v !== "", `${TEXT[1]}, not empty`],
-  section: TEXT,
-  title: TEXT,
-  titleJa: TEXT,
-  lang: [(v) => ["J", "E", "O", ""].includes(v as string), "J, E, O or empty"],
-  credits: [(v) => v === null || (typeof v === "number" && v >= 0), "0 or more, or null"],
-  creditsCounted: [(v) => typeof v === "boolean", "true or false"],
-  creditsText: TEXT,
-  instructors: [isStrings, `a list of at most ${MAX_LIST} texts`],
-  slots: [(v) => isStrings(v) && v.every(parseSlot), `a list of at most ${MAX_LIST} known slots`],
-  practice: [
-    (v, { slots }) => v === undefined || (isStrings(v) && v.every((s) => slots?.includes?.(s))),
-    "some of the slots",
-  ],
-  room: TEXT,
-  mode: TEXT,
-  note: TEXT,
+  id: matches(/^\d{1,10}$/),
+  code: (v) => isText(v) && v !== "",
+  section: isText,
+  title: isText,
+  titleJa: isText,
+  lang: (v) => ["J", "E", "O", ""].includes(v as string),
+  credits: (v) => v === null || (typeof v === "number" && v >= 0),
+  creditsCounted: (v) => typeof v === "boolean",
+  creditsText: isText,
+  instructors: isStrings,
+  slots: (v) => isStrings(v) && v.every(parseSlot),
+  practice: (v, { slots }) =>
+    v === undefined || (isStrings(v) && v.every((s) => slots?.includes?.(s))),
+  room: isText,
+  mode: isText,
+  note: isText,
 };
 
 function problems<T>(v: unknown, rules: Rules<T>): string[] {
@@ -74,9 +71,7 @@ function problems<T>(v: unknown, rules: Rules<T>): string[] {
   const checks = Object.entries(rules) as [string, Rules<T>[keyof T]][];
   return [
     ...Object.keys(v).flatMap((k) => (Object.hasOwn(rules, k) ? [] : `unknown key "${k}"`)),
-    ...checks.flatMap(([k, [ok, what]]) =>
-      ok(v[k], v as Partial<T>) ? [] : `${k} must be ${what}`,
-    ),
+    ...checks.flatMap(([k, ok]) => (ok(v[k], v as Partial<T>) ? [] : `${k} is not valid`)),
   ];
 }
 
@@ -89,7 +84,7 @@ export function validateCatalog(input: unknown): Validation {
   const { courses } = (input ?? {}) as Partial<Catalog>;
   const seen = new Set<string>();
   for (const [i, c] of Array.isArray(courses) ? courses.entries() : []) {
-    const id = COURSE.id[0](c?.id, c) ? c.id : `#${i}`;
+    const id = COURSE.id(c?.id, c) ? c.id : `#${i}`;
     if (seen.has(id)) errors.push(`course ${id}: duplicate id`);
     seen.add(id);
     errors.push(...problems(c, COURSE).map((e) => `course ${id}: ${e}`));

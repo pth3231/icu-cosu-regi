@@ -4117,6 +4117,27 @@ test.describe("timetable page: one call to the Worker (#227)", () => {
     expect(used.length).toBeLessThanOrEqual(5);
   });
 
+  test("a guest's page does not jump when the server answers", async ({ page }) => {
+    await page.addInitScript(() => {
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries())
+          document.documentElement.dataset.moved = String(
+            Number(document.documentElement.dataset.moved ?? 0) +
+              (e as PerformanceEntry & { value: number }).value,
+          );
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    await page.route("**/api/me", async (route) => {
+      await expect(page.locator("#tt-count")).toHaveText("Loading…");
+      await page.waitForTimeout(300); // long enough to be drawn without the answer
+      await route.continue();
+    });
+    await openPlanPage(page);
+    await page.waitForTimeout(300);
+    const moved = await page.evaluate(() => document.documentElement.dataset.moved);
+    expect(Number(moved ?? 0)).toBeLessThan(0.1); // the usual limit for a page that feels steady
+  });
+
   test("nothing is lost by using the page before a slow server has answered", async ({
     page,
   }, info) => {
@@ -4134,15 +4155,18 @@ test.describe("timetable page: one call to the Worker (#227)", () => {
       await route.continue();
     });
     await page.goto("/timetable");
-    await expect(page.locator("#tt-count")).toHaveText("Loading courses");
+    await expect(page.locator("#tt-count")).toHaveText("Loading…");
     await page.getByLabel("Search courses").fill(a.code);
     // Setting the enrolled term changes the stored plans, which were not read yet.
     await page.evaluate(() => {
       (document.getElementById("tt-enroll-year") as HTMLInputElement).value = "2026";
       for (const id of ["tt-edit-terms", "tt-enroll-go"]) document.getElementById(id)?.click();
     });
+    const link = page.locator("header a").first();
+    await link.focus();
     arrive();
     await expect(page.locator(`li[data-id="${a.id}"] [data-add]`)).toHaveText("Remove");
+    await expect(link).toBeFocused(); // the answer did not redraw a header that stays the same
     await expect(page.locator("#tt-count")).not.toContainText(`${(await catalog(page)).length} `);
     await showPlan(page, info);
     await expect(page.locator(`[data-block="${a.id}"]`).first()).toBeVisible();

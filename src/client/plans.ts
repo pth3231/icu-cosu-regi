@@ -22,6 +22,8 @@ import {
 } from "../timetable/store";
 
 const GUEST_KEY = "icu:timetable:v1";
+const RETRY_MS = 30_000;
+const RETRY_MAX_MS = 600_000;
 
 let store: Store = emptyStore();
 let key = GUEST_KEY; // where this page keeps the plans: per account once signed in
@@ -30,10 +32,11 @@ let who: Record<string, string> = {}; // says which account this page belongs to
 let saving = false;
 let pulling = false; // one read of the account at a time: a late older answer must not win
 let again = false; // a save was asked for while one was running
-let timer = 0;
-let saves = 0; // sent since the page was opened
+let timer = 0; // a change waits for the pause to end
+let saves = 0; // answered since the page was opened
 let retryTimer = 0;
-let serverProblem = false; // the last call was refused by a server in trouble or over its daily limit
+let retryMs = RETRY_MS;
+let serverProblem = false; // the last call got a 5xx answer, or a 429: too many requests
 let ended = false; // the account refused the session: drafts stay here until the student signs in again
 let foreign = false; // the browser went to someone else, and this page holds the only copy of a plan
 let mine: string | undefined; // the account this page was opened for, none for a guest
@@ -57,6 +60,11 @@ export const synced = () => loaded;
 /** True while this page only keeps an unsaved plan for its account, and takes no edits. */
 export const takenByOther = () => foreign;
 const sig = (d: Draft) => JSON.stringify([d.name, d.courseIds, d.position ?? 0]);
+/** Why the account refused this plan as it is now. */
+const refusal = ({ term, slot }: PlanRef) => {
+  const bad = rejected.get(planKey(term, slot));
+  return bad?.sig === sig(getPlan(store, term, slot)) ? bad.message : undefined;
+};
 
 function persist() {
   try {
@@ -119,11 +127,25 @@ function forgetAccounts() {
   return waits;
 }
 
-const inTrouble = (res: Response) => res.status >= 500 || res.status === 429;
-
+/**
+ * Tries again by itself, after twice the wait each time. Every open page does this, so the waits differ,
+ * and a hidden page sends nothing until it is shown: they must not keep a server in trouble.
+ */
 function retryLater(again: () => unknown) {
   clearTimeout(retryTimer);
-  retryTimer = window.setTimeout(again, 30_000);
+  retryTimer = window.setTimeout(
+    () => {
+      retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
+      if (!document.hidden) again();
+    },
+    retryMs * (1 + Math.random() / 2),
+  );
+}
+
+function noteAnswer({ status }: Response) {
+  ended = status === 401;
+  serverProblem = status >= 500 || status === 429;
+  if (!serverProblem) retryMs = RETRY_MS;
 }
 
 // The server's date: a device clock set years ahead must not delete anyone's plans.
@@ -187,11 +209,7 @@ export function init(opts: {
   }
   if (aged.dropped.length) opts.onObsolete(aged.dropped);
   // Leaving or hiding the page: send what is waiting now, not after the delay.
-  const now = () => {
-    clearTimeout(timer);
-    void flush(true);
-  };
-  window.addEventListener("pagehide", now);
+  window.addEventListener("pagehide", () => void flush(true));
   // A sign-out ends the session before "pagehide" fires, so what is waiting goes first, for 2 s at most.
   let going = false;
   document.addEventListener("submit", (e) => {
@@ -217,8 +235,11 @@ export function init(opts: {
     if (!ended) void flush(); // else "visibilitychange" reads the account first
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) now();
-    else if (!takenOver() && ended) void pull(); // perhaps signed in again in another tab
+    if (!document.hidden && takenOver()) return;
+    if (ended && !document.hidden)
+      void pull(); // perhaps signed in again in another tab
+    // A student who looks elsewhere after every course must not cost a save each time.
+    else if (!timer || !canStore || saves < 3) void flush(document.hidden);
   });
 }
 
@@ -238,8 +259,9 @@ function flushIn(ms: number) {
 
 /**
  * Sends the change once the student pauses: for 5 s, then 20 s, 80 s and 320 s as more saves were sent,
- * so a plan costs few requests however slowly it is built. The browser keeps the draft meanwhile, and
- * leaving or hiding the page sends it at once. Without storage only this page has it: 1 s.
+ * so a plan costs few requests unless its changes are over 320 s apart. The browser keeps the draft
+ * meanwhile. Leaving the page sends it at once, and so does hiding it until 3 saves were sent.
+ * Without storage only this page has it: 1 s.
  */
 function schedule() {
   if (mine) flushIn(canStore ? 5000 * 4 ** Math.min(saves, 3) : 1000);
@@ -260,32 +282,29 @@ async function push(ref: PlanRef): Promise<"ok" | "retry" | "rejected"> {
   const url = `/api/plans/${ref.term}/${ref.slot}`;
   const base = sent.savedAt; // the copy this draft was built on: the server refuses the save if it moved
   store = markSent(store, ref.term, ref.slot);
-  saves++;
   persist();
   let res: Response;
   try {
     // keepalive: the request still arrives if the page is closed right after it leaves.
-    res = await fetch(
-      empty ? `${url}?base=${encodeURIComponent(base ?? "")}` : url,
-      empty
-        ? { method: "DELETE", keepalive: true, headers: who }
-        : {
-            method: "PUT",
-            keepalive: true,
-            headers: { ...who, "content-type": "application/json" },
-            body: JSON.stringify({
-              name: sent.name,
-              courseIds: sent.courseIds,
-              position: sent.position ?? 0,
-              base,
-            }),
-          },
-    );
+    res = await fetch(empty ? `${url}?base=${encodeURIComponent(base ?? "")}` : url, {
+      method: empty ? "DELETE" : "PUT",
+      keepalive: true,
+      headers: { ...who, "content-type": "application/json" },
+      body: empty
+        ? undefined
+        : JSON.stringify({
+            name: sent.name,
+            courseIds: sent.courseIds,
+            position: sent.position ?? 0,
+            base,
+          }),
+    });
   } catch {
     if (navigator.onLine) retryLater(flush); // offline: the "online" event tries again
     return "retry";
   }
-  ended = res.status === 401;
+  noteAnswer(res);
+  if (!serverProblem) saves++; // an outage must not make the next change wait longer
   if (await otherAccount(res)) return "retry";
   if (res.status === 409) {
     await pull(); // another device or tab saved first: reconcile, which asks or uploads
@@ -299,7 +318,6 @@ async function push(ref: PlanRef): Promise<"ok" | "retry" | "rejected"> {
     }
     return "rejected";
   }
-  serverProblem = inTrouble(res);
   if (!res.ok) return "retry"; // the session ended, or a server error
   foreign = false;
   rejected.delete(key);
@@ -330,6 +348,8 @@ async function refusalText(res: Response): Promise<string> {
 
 /** Sends every dirty plan. Stops quietly when offline; the next try is on reconnect or the next change. */
 export async function flush(leaving = false): Promise<void> {
+  clearTimeout(timer);
+  timer = 0;
   if (!mine || !navigator.onLine) return;
   if (!loaded) return pull(); // which sends what is ahead
   if (saving) {
@@ -341,10 +361,7 @@ export async function flush(leaving = false): Promise<void> {
   const sent: Promise<string>[] = [];
   try {
     for (const ref of pending(store)) {
-      const key = planKey(ref.term, ref.slot);
-      const bad = rejected.get(key);
-      if (waiting.has(key) || (bad && bad.sig === sig(getPlan(store, ref.term, ref.slot))))
-        continue;
+      if (waiting.has(planKey(ref.term, ref.slot)) || refusal(ref)) continue;
       const answer = push(ref);
       sent.push(answer);
       // On leaving, the page may be gone before the first answer: every plan goes at once.
@@ -384,9 +401,8 @@ export async function pull(given?: ServerPlan[]) {
 async function fetchPlans(): Promise<ServerPlan[] | null> {
   try {
     const res = await fetch("/api/plans", { headers: who });
+    noteAnswer(res);
     if (await otherAccount(res)) return null;
-    serverProblem = inTrouble(res);
-    ended = res.status === 401;
     if (res.ok) return ((await res.json()) as { plans: ServerPlan[] }).plans;
     if (serverProblem) retryLater(pull);
     onChange();
@@ -423,7 +439,6 @@ export type Status = {
 /** What to tell the student about the plan they are looking at. */
 export function status(ref: PlanRef): Status {
   const d = getPlan(store, ref.term, ref.slot);
-  const key = planKey(ref.term, ref.slot);
   if (!mine) {
     return {
       kind: "guest",
@@ -434,10 +449,10 @@ export function status(ref: PlanRef): Status {
     const text = "Not saved: this page is for another account. Sign in to it again";
     return { kind: "ended", text };
   }
-  if (waiting.has(key)) return { kind: "choose", text: "Choose which version to keep" };
-  const bad = rejected.get(key);
-  if (d.dirty && bad && bad.sig === sig(d))
-    return { kind: "refused", text: `Not saved: ${bad.message}` };
+  if (waiting.has(planKey(ref.term, ref.slot)))
+    return { kind: "choose", text: "Choose which version to keep" };
+  const why = refusal(ref);
+  if (d.dirty && why) return { kind: "refused", text: `Not saved: ${why}` };
   if (ended) {
     const text = !d.dirty
       ? "Signed out. Sign in again to save changes"

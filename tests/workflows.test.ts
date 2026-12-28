@@ -169,8 +169,9 @@ describe("the catalog update workflow", () => {
     );
   });
 
-  it("opens pull requests into main unless the owner sets another branch", () => {
-    expect(text).toMatch(/TARGET:\s*\$\{\{\s*vars\.CATALOG_TARGET_BRANCH \|\| 'main'\s*\}\}/);
+  // The catalog is read from main, so a pull request into another branch would undo that branch's data.
+  it("opens pull requests into main", () => {
+    expect(text).toMatch(/TARGET: main\n/);
   });
 
   it("auto-merges only a publish run into main, through the required checks", () => {

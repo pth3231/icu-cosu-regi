@@ -85,7 +85,7 @@ export const timetablePage = () => (
                 </button>
               </fieldset>
               <p id="tt-count" class="tt-count">
-                Loading courses
+                Loading…
               </p>
             </div>
           </div>

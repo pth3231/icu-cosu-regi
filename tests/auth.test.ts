@@ -6,7 +6,7 @@ import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { timetablePage } from "../src/views/timetable";
 import { noAssets } from "./helpers/assets";
-import { createTestDb } from "./helpers/db";
+import { createTestDb, noLimit } from "./helpers/db";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -29,6 +29,7 @@ beforeAll(async () => {
   env = {
     DB: db,
     SESSION_SECRET: "test-secret-test-secret-test-secret",
+    WRITES: noLimit,
     GOOGLE_CLIENT_ID: "client-1",
     GOOGLE_CLIENT_SECRET: "client-secret-1",
     ICU_EMAIL_DOMAIN: "icu.ac.jp",
@@ -106,6 +107,25 @@ describe("GET /auth/login", () => {
 });
 
 describe("GET /auth/callback", () => {
+  it("refuses a sign-in started more than 10 minutes ago, without asking Google", async () => {
+    const { url, oauth } = await startLogin();
+    const fetchMock = mockToken(
+      jwt(goodClaims(url.searchParams.get("nonce") ?? "", { exp: Date.now() / 1000 + 900 })),
+    );
+    const back = () =>
+      call(`/auth/callback?code=abc&state=${url.searchParams.get("state")}`, {
+        headers: { cookie: oauth },
+      });
+    const start = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(start + 601_000);
+    const res = await back();
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain("cancelled or expired");
+    expect(fetchMock).not.toHaveBeenCalled();
+    clock.mockReturnValue(start + 590_000);
+    expect((await back()).status).toBe(302);
+  });
+
   it("signs in a valid ICU account: creates the user, sets the session, goes home", async () => {
     const { url, oauth } = await startLogin();
     const nonce = url.searchParams.get("nonce") ?? "";
@@ -209,9 +229,12 @@ describe("GET /auth/callback", () => {
   it("answers 502 when Google's token endpoint fails, without leaking details", async () => {
     const { url, oauth } = await startLogin();
     mockToken("", 500);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const res = await call(`/auth/callback?code=abc&state=${url.searchParams.get("state")}`, {
       headers: { cookie: oauth },
     });
+    expect(log.mock.calls).toEqual([["token exchange failed: 500"]]); // the status, nothing else
+    log.mockRestore();
     expect(res.status).toBe(502);
     expect(await res.text()).not.toContain("client-secret-1");
   });

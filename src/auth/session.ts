@@ -122,3 +122,7 @@ export const guard = (refuse: (c: Context<SessionEnv>) => Response | Promise<Res
 export const requireUser = guard((c) => c.text("Sign in required", 401));
 // For pages: sends the visitor to sign in.
 export const requireUserPage = guard((c) => c.redirect("/auth/login", 302));
+
+/** False once the signed-in account has sent too many changes this minute (limit in wrangler.jsonc). */
+export const mayWrite = async (c: Context<SessionEnv>) =>
+  (await c.env.WRITES.limit({ key: String(c.get("user").id) })).success;

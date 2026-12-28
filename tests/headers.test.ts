@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { noAssets } from "./helpers/assets";
-import { createTestDb } from "./helpers/db";
+import { createTestDb, noLimit } from "./helpers/db";
 
 const ORIGIN = "http://localhost:8787";
 let env: Bindings;
@@ -28,6 +28,7 @@ beforeAll(async () => {
   dispose = t.dispose;
   env = {
     SESSION_SECRET: "test-secret-test-secret-test-secret",
+    WRITES: noLimit,
     DB: t.db,
     ASSETS: noAssets,
     ENVIRONMENT: "dev",
