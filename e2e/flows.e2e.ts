@@ -179,10 +179,39 @@ test.describe("flows", () => {
     await expect(page.getByText("You are signed in as professor")).toBeVisible();
   });
 
+  test("the admin finds every tool and what waits on one page", async ({ page }, info) => {
+    const messages: string[] = [];
+    page.on("console", (m) => messages.push(m.text()));
+    page.on("pageerror", (e) => messages.push(e.message));
+    await devLogin(page, `h-${run}-${info.project.name}@icu.ac.jp`, "admin");
+    await page
+      .locator('nav[aria-label="Main"]:visible')
+      .getByRole("link", { name: "Admin", exact: true })
+      .click();
+    await expect(page.getByRole("heading", { level: 1, name: "Admin tools" })).toBeVisible();
+    for (const name of ["Professor requests", "Reported comments", "Course reports"]) {
+      const link = page.getByRole("main").getByRole("link", { name });
+      await expect(link).toHaveAccessibleName(new RegExp(`^${name} \\d+ waiting$`));
+    }
+    const links = page.getByRole("main").getByRole("link");
+    await expect(links).toHaveCount(5);
+    for (const box of await Promise.all((await links.all()).map((l) => l.boundingBox())))
+      expect(box?.height).toBeGreaterThanOrEqual(43.5);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+    await page.getByRole("link", { name: "Period times" }).click();
+    await page.getByRole("main").getByRole("link", { name: "Admin tools" }).click();
+    await expect(page).toHaveURL("/admin");
+    expect(messages).toEqual([]);
+  });
+
   test("a student cannot open the admin page", async ({ page }, info) => {
     await devLogin(page, `n-${run}-${info.project.name}@icu.ac.jp`, "student");
-    const res = await page.goto("/admin/requests");
-    expect(res?.status()).toBe(403);
+    for (const path of ["/admin", "/admin/requests"])
+      expect((await page.goto(path))?.status(), path).toBe(403);
   });
 });
 
@@ -192,7 +221,7 @@ test.describe("admin period times", () => {
     const problems: string[] = [];
     page.on("pageerror", (e) => problems.push(e.message));
     await devLogin(page, `t-${run}-${info.project.name}@icu.ac.jp`, "admin");
-    await page.goto("/admin/requests");
+    await page.goto("/admin");
     await page.getByRole("link", { name: "Period times" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Period times" })).toBeVisible();
 

@@ -48,7 +48,7 @@ export const CapIcon = () => (
 );
 export const ShieldIcon = () => (
   <svg {...base}>
-    <title>Requests</title>
+    <title>Admin</title>
     <path d="M4 14h4l1.5 2h5l1.5-2h4v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" />
     <rect x="8" y="4" width="8" height="6" rx="1" {...solid} />
   </svg>

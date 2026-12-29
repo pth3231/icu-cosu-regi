@@ -179,7 +179,7 @@ export function dismiss(seen: Seen, term: string, catalog: Course[]): Seen;
 
 All screens: keyboard reachable, visible focus, 44 px tap targets, no meaning by colour alone, Lighthouse accessibility 100, no console messages.
 
-**Admin times (`/admin/times`).** Says whether official or edited times are in use. One group per period: a `fieldset` with legend ("Period 4", "Super 4"), two `type="time"` inputs with labels, and the official time as a hint. Laptop: two columns of groups. Phone: one. "Save times" says that saved plans may start to clash. Reset is a separate form with a required "I want the official times back" checkbox. Errors: a summary at the top linking to each group, the message tied by `aria-describedby`, typed values kept. Success: a `role="status"` line. The requests and times pages link to each other.
+**Admin times (`/admin/times`).** Says whether official or edited times are in use. One group per period: a `fieldset` with legend ("Period 4", "Super 4"), two `type="time"` inputs with labels, and the official time as a hint. Laptop: two columns of groups. Phone: one. "Save times" says that saved plans may start to clash. Reset is a separate form with a required "I want the official times back" checkbox. Errors: a summary at the top linking to each group, the message tied by `aria-describedby`, typed values kept. Success: a `role="status"` line. The admin page (`/admin`) links here, and this page links back.
 
 **Notice bar (timetable).** One compact line above the grid and list; hidden when empty. It must fit the fixed frame at 360 px wide.
 - Clash: "MAT101 and PHY201 now overlap. Remove one." Each code opens the course detail, which has Remove. Signed in, add "Changes are not saved until then."

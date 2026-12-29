@@ -101,8 +101,8 @@ describe("the admin page", () => {
     expect(main).not.toMatch(/<option value="(STAFF|TBA)">/);
   });
 
-  it("is linked from the requests page", async () => {
-    expect(await (await get("/admin/requests", root)).text()).toContain('href="/admin/professors"');
+  it("is linked from the admin page", async () => {
+    expect(await (await get("/admin", root)).text()).toContain('href="/admin/professors"');
   });
 
   it("still opens when the course list of the term is missing", async () => {

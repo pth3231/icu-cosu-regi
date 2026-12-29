@@ -339,9 +339,15 @@ export async function measureActions() {
       "/privacy",
     ];
     for (const p of paths) await open(p, ann);
-    for (const p of ["/admin/requests", "/admin/professors", "/admin/times", "/admin/moderation"])
+    for (const p of [
+      "/admin",
+      "/admin/requests",
+      "/admin/professors",
+      "/admin/times",
+      "/admin/moderation",
+      "/admin/course-reports",
+    ])
       await open(p, admin);
-    await open("/admin/course-reports", admin);
     await action("delete an account", () =>
       send("POST", "/account/delete", ann, new URLSearchParams({ user: own.user, confirm: "yes" })),
     );

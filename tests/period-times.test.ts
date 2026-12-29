@@ -183,7 +183,7 @@ describe("GET /admin/times", () => {
     expect(html.match(/type="time"/g)).toHaveLength(22);
     expect(html).toMatch(/name="n1_start"[^>]*value="08:45"/);
     expect(html).toMatch(/name="s7_end"[^>]*value="20:10"/);
-    expect(html).toContain('href="/admin/requests"');
+    expect(html).toContain('href="/admin"');
     expect(html).not.toContain('role="status"');
   });
 
@@ -203,8 +203,8 @@ describe("GET /admin/times", () => {
     expect(other).not.toContain("hello");
   });
 
-  it("is linked from the requests page", async () => {
-    const res = await call("/admin/requests", { headers: { cookie: await signInAs("admin") } });
+  it("is linked from the admin page", async () => {
+    const res = await call("/admin", { headers: { cookie: await signInAs("admin") } });
     expect(await res.text()).toContain('href="/admin/times"');
   });
 });

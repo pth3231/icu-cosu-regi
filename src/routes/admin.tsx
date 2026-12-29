@@ -5,7 +5,13 @@ import type { Child } from "hono/jsx";
 import { guard, requireUser, requireUserPage, signedOut } from "../auth/session";
 import { decideReport, listOpenReports, REPORT_KINDS } from "../db/course-reports";
 import { readTimeRows, resetTimes, saveTimes } from "../db/period-times";
-import { listForReview, type ReviewAction, type ReviewPost, reviewPost } from "../db/posts";
+import {
+  countWaiting,
+  listForReview,
+  type ReviewAction,
+  type ReviewPost,
+  reviewPost,
+} from "../db/posts";
 import { listProfessors, setName } from "../db/professor-names";
 import { decide, listPending } from "../db/professor-requests";
 import type { Env } from "../env";
@@ -43,13 +49,50 @@ const adminOnly = createMiddleware<Env>(async (c, next) => {
 
 export const admin = new Hono<Env>();
 
+const BackHome = () => (
+  <a href="/admin" class="btn btn-quiet mt-3">
+    Admin tools
+  </a>
+);
+
+const Tool = ({ href, name, waiting }: { href: string; name: string; waiting?: number }) => (
+  <li>
+    <a href={href} class="btn btn-quiet w-full justify-between gap-3">
+      {name}
+      {waiting !== undefined && <span class="font-normal text-ink-soft">{waiting} waiting</span>}
+    </a>
+  </li>
+);
+
+// Every admin page is linked from here; tests/admin-home.test.ts fails for one that is not.
+admin.get("/", requireUserPage, adminOnly, async (c) => {
+  const { requests, comments, reports } = await countWaiting(c.env.DB);
+  return c.html(
+    <Layout title="Admin tools" user={c.get("user")} tab="role">
+      <h1 class="text-2xl font-bold tracking-tight">Admin tools</h1>
+      <h2 class="mt-6 text-lg font-bold">To review</h2>
+      <ul class="mt-3 grid gap-3 md:grid-cols-3">
+        <Tool href="/admin/requests" name="Professor requests" waiting={requests} />
+        <Tool href="/admin/moderation" name="Reported comments" waiting={comments} />
+        <Tool href="/admin/course-reports" name="Course reports" waiting={reports} />
+      </ul>
+      <h2 class="mt-8 text-lg font-bold">Settings</h2>
+      <ul class="mt-3 grid gap-3 md:grid-cols-3">
+        <Tool href="/admin/professors" name="Professor names" />
+        <Tool href="/admin/times" name="Period times" />
+      </ul>
+    </Layout>,
+  );
+});
+
 admin.get("/requests", requireUserPage, adminOnly, async (c) => {
   const pending = await listPending(c.env.DB);
   return c.html(
     <Layout title="Professor requests" user={c.get("user")} tab="role">
       <h1 class="text-2xl font-bold tracking-tight">Professor requests</h1>
+      <BackHome />
       {pending.length === 0 ? (
-        <p class="mt-2 text-ink-soft">No pending requests.</p>
+        <p class="mt-4 text-ink-soft">No pending requests.</p>
       ) : (
         <ul class="mt-4 grid gap-4 md:grid-cols-2">
           {pending.map((r) => (
@@ -72,20 +115,6 @@ admin.get("/requests", requireUserPage, adminOnly, async (c) => {
           ))}
         </ul>
       )}
-      <div class="mt-6 flex flex-wrap gap-3">
-        <a href="/admin/moderation" class="btn btn-quiet">
-          Reported comments
-        </a>
-        <a href="/admin/course-reports" class="btn btn-quiet">
-          Course reports
-        </a>
-        <a href="/admin/professors" class="btn btn-quiet">
-          Professor names
-        </a>
-        <a href="/admin/times" class="btn btn-quiet">
-          Period times
-        </a>
-      </div>
     </Layout>,
   );
 });
@@ -198,9 +227,7 @@ const TimesPage = ({
     ) : (
       <SignInAgain />
     )}
-    <a href="/admin/requests" class="btn btn-quiet mt-3">
-      Professor requests
-    </a>
+    <BackHome />
     {errors.length > 0 && (
       <div role="alert" class="tt-error" tabindex={-1} autofocus>
         <h2 class="text-lg font-bold">Nothing was saved. Fix these times:</h2>
@@ -347,9 +374,7 @@ admin.get("/professors", requireUserPage, adminOnly, async (c) => {
         Check who a professor is before you link a name. A professor with a name can choose to show
         it on a reply.
       </p>
-      <a href="/admin/requests" class="btn btn-quiet mt-3">
-        Professor requests
-      </a>
+      <BackHome />
       {professors.length === 0 ? (
         <p class="mt-4 text-ink-soft">No professors yet.</p>
       ) : (
@@ -525,9 +550,7 @@ admin.get("/moderation", requireUserPage, adminOnly, async (c) => {
         Hiding takes the text off every page. Dismissing keeps it, and the same people cannot report
         it again.
       </p>
-      <a href="/admin/requests" class="btn btn-quiet mt-3">
-        Professor requests
-      </a>
+      <BackHome />
       {reported.length + hidden.length === 0 && <p class="panel mt-4">Nothing to review</p>}
       {reported.length > 0 && (
         <ReviewList title="Reported" posts={reported}>
@@ -601,9 +624,7 @@ admin.get("/course-reports", requireUserPage, adminOnly, async (c) => {
           {done}
         </p>
       )}
-      <a href="/admin/requests" class="btn btn-quiet mt-3">
-        Professor requests
-      </a>
+      <BackHome />
       {open.length === 0 ? (
         <p class="panel mt-4">Nothing to review</p>
       ) : (

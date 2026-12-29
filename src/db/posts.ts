@@ -255,6 +255,22 @@ export async function listForReview(
   return { reported: reported?.results ?? [], hidden: hidden?.results ?? [] };
 }
 
+/** How much waits for the admin, by the rules of each review page but without its limit of 50. */
+export const countWaiting = async (db: D1Database) =>
+  (await db
+    .prepare(
+      `SELECT
+         (SELECT count(*) FROM professor_requests WHERE status = 'pending') AS requests,
+         (SELECT count(*) FROM posts WHERE ${VISIBLE}
+            AND id IN (SELECT post_id FROM post_flags WHERE resolved_at IS NULL)) AS comments,
+         (SELECT count(*) FROM course_reports WHERE status = 'open') AS reports`,
+    )
+    .first<{ requests: number; comments: number; reports: number }>()) ?? {
+    requests: 0,
+    comments: 0,
+    reports: 0,
+  };
+
 const SETTLE = `UPDATE post_flags SET resolved_at = datetime('now')
   WHERE post_id = ? AND resolved_at IS NULL`;
 const REVIEW = {
