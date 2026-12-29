@@ -246,7 +246,7 @@ describe("reviewing reports", () => {
     expect((await get(`${QUEUE}?done=nonsense`, root)).html).not.toContain('role="status"');
   });
 
-  it("is linked from the admin's requests page", async () => {
-    expect((await get("/admin/requests", root)).html).toContain(`href="${QUEUE}"`);
+  it("is linked from the admin page", async () => {
+    expect((await get("/admin", root)).html).toContain(`href="${QUEUE}"`);
   });
 });

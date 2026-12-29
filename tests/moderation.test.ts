@@ -216,7 +216,7 @@ describe("the admin page", () => {
   });
 
   it("is linked from the requests page", async () => {
-    expect((await get("/admin/requests", root)).html).toContain('href="/admin/moderation"');
+    expect((await get("/admin", root)).html).toContain('href="/admin/moderation"');
   });
 
   it("shows the reported and the hidden posts with their authors, and no other post", async () => {

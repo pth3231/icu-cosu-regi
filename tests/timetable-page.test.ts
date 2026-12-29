@@ -95,7 +95,7 @@ describe("the timetable page", () => {
     ["professor", ["/", "/timetable", "/records", "/account"], ["/", "/timetable", "/records"]],
     [
       "admin",
-      ["/", "/timetable", "/records", "/admin/requests", "/account"],
+      ["/", "/timetable", "/records", "/admin", "/account"],
       ["/", "/timetable", "/records"],
     ],
   ])("holds the header and tab bar of a %s", (visitor, header, tabs) => {

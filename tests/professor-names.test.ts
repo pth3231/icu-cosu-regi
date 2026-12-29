@@ -102,7 +102,7 @@ describe("the admin page", () => {
   });
 
   it("is linked from the requests page", async () => {
-    expect(await (await get("/admin/requests", root)).text()).toContain('href="/admin/professors"');
+    expect(await (await get("/admin", root)).text()).toContain('href="/admin/professors"');
   });
 
   it("still opens when the course list of the term is missing", async () => {

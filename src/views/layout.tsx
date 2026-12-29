@@ -24,7 +24,7 @@ const link = (look: "nav-link" | "tab", open: boolean) => ({
 
 const roleLink = (user: Viewer) =>
   user?.role === "admin"
-    ? { label: "Requests", href: "/admin/requests" }
+    ? { label: "Admin", href: "/admin" }
     : { label: "Professor", href: "/professor" };
 
 // A sign-in from the timetable returns there: its script sends the plans that wait in the browser.

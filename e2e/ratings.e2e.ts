@@ -239,7 +239,7 @@ test("the admin links a professor to a name, who shows it on one reply until it 
   await expect(student).toHaveURL(/#p\d+$/);
   const thread = `[id="${new URL(student.url()).hash.slice(1)}"]`;
 
-  await admin.goto("/admin/requests");
+  await admin.goto("/admin");
   await admin.getByRole("link", { name: "Professor names" }).click();
   const card = admin
     .getByRole("listitem")
@@ -319,7 +319,7 @@ test("a student reports a comment, and the admin hides it, shows it again and di
   };
   await report(student);
 
-  await admin.goto("/admin/requests");
+  await admin.goto("/admin");
   await admin.getByRole("link", { name: "Reported comments" }).click();
   const card = admin.getByRole("listitem").filter({ hasText: `Rude ${run} ${info.project.name}` });
   await expect(card).toContainText(`rude-${run}-${info.project.name}@icu.ac.jp`);
@@ -451,7 +451,7 @@ test("a student reports a change in a course and the admin accepts it", async ({
   const admin = await adminContext.newPage();
   listen(admin);
   await devLogin(admin, `boss-${run}-${info.project.name}@icu.ac.jp`, "admin");
-  await admin.goto("/admin/requests");
+  await admin.goto("/admin");
   await admin.getByRole("link", { name: "Course reports" })[press]();
   const card = admin.getByRole("listitem").filter({ hasText: detail });
   await expect(card).toContainText(code);

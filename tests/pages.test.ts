@@ -100,7 +100,7 @@ describe("no footer", () => {
 
   it.each([
     ["student", "/professor"],
-    ["admin", "/admin/requests"],
+    ["admin", "/admin"],
   ])("marks the role link of the %s as the current page", async (role, path) => {
     const html = await page(path, await cookieFor(role));
     const link = new RegExp(`<a href="${path}"[^>]*aria-current="page"`, "g");

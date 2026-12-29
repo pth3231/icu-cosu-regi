@@ -4186,7 +4186,7 @@ test.describe("timetable page: one call to the Worker (#227)", () => {
   for (const [role, link] of [
     ["student", "Professor"],
     ["professor", null],
-    ["admin", "Requests"],
+    ["admin", "Admin"],
   ] as const)
     test(`the header and tab bar are those of a ${role}`, async ({ page }, info) => {
       await signIn(page, role);
