@@ -3,11 +3,11 @@ import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { fixtureAssets } from "./helpers/assets";
 import { createTestDb } from "./helpers/db";
+import { type Account, devSignIn } from "./helpers/sign-in";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
 let env: Bindings;
-type Account = { cookie: string; id: number };
 let root: Account;
 let ann: Account;
 let pat: Account; // a professor
@@ -39,12 +39,7 @@ const firstId = async () => Number((await rows())[0]?.id);
 const counted = () =>
   db.prepare("SELECT course_reports FROM write_quota WHERE user_id = ?").bind(ann.id).first();
 
-async function signInAs(email: string, role = "student"): Promise<Account> {
-  const res = await post("/dev/login", new URLSearchParams({ email, role }).toString(), nobody);
-  const session = res.headers.getSetCookie().find((c) => c.startsWith("__Host-session="));
-  const id = await db.prepare("SELECT id FROM users WHERE email = ?").bind(email).first("id");
-  return { cookie: session?.split(";")[0] ?? "", id: Number(id) };
-}
+const signInAs = (email: string, role?: string) => devSignIn(env, email, role);
 
 beforeAll(async () => {
   ({ db, dispose } = await createTestDb());

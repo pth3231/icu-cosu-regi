@@ -1,20 +1,21 @@
 import type { User } from "./users";
 
 export type RequestStatus = "pending" | "approved" | "rejected";
-export type ProfessorRequest = { status: RequestStatus; note: string | null };
+/** `mayAsk`: 1 once a rejected user may send a new request. */
+export type ProfessorRequest = { status: RequestStatus; mayAsk: 0 | 1 };
 
-const COOLDOWN_HOURS = 24;
+const MAY_ASK = "status = 'rejected' AND decided_at <= datetime('now', '-24 hours')";
 const NOTE_MAX = 500;
 
 export async function getRequest(db: D1Database, userId: number): Promise<ProfessorRequest | null> {
   const row = await db
-    .prepare("SELECT status, note FROM professor_requests WHERE user_id = ?")
+    .prepare(`SELECT status, ${MAY_ASK} AS mayAsk FROM professor_requests WHERE user_id = ?`)
     .bind(userId)
     .first<ProfessorRequest>();
   return row;
 }
 
-// At most one request is ever pending, and a rejected user waits COOLDOWN_HOURS: this is the
+// At most one request is ever pending, and a rejected user waits 24 hours: this is the
 // endpoint's rate limit, enforced by the database so it holds across every Worker instance.
 export async function requestProfessorRole(
   db: D1Database,
@@ -29,9 +30,9 @@ export async function requestProfessorRole(
       `INSERT INTO professor_requests (user_id, note) VALUES (?1, ?2)
        ON CONFLICT (user_id) DO UPDATE
          SET status = 'pending', note = ?2, created_at = datetime('now'), decided_at = NULL
-         WHERE status = 'rejected' AND decided_at <= datetime('now', ?3)`,
+         WHERE ${MAY_ASK}`,
     )
-    .bind(user.id, cleaned, `-${COOLDOWN_HOURS} hours`)
+    .bind(user.id, cleaned)
     .run();
   if (result.meta.changes > 0) return { ok: true };
   const existing = await getRequest(db, user.id);

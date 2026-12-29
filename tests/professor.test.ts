@@ -3,6 +3,7 @@ import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { noAssets } from "./helpers/assets";
 import { createTestDb, noLimit } from "./helpers/db";
+import { devSignIn } from "./helpers/sign-in";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -16,13 +17,7 @@ const formInit = (cookie: string, fields: Record<string, string> = {}) => ({
 });
 const call = (path: string, init: RequestInit = {}) => app.request(`${ORIGIN}${path}`, init, env);
 
-async function signInAs(email: string, role: string) {
-  const res = await call("/dev/login", formInit("", { email, role }));
-  return (
-    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
-    ""
-  );
-}
+const signInAs = async (email: string, role: string) => (await devSignIn(env, email, role)).cookie;
 /** Sends the form as that user's own page does: it names the account. */
 const ask = (cookie: string, fields: Record<string, string> = {}) => {
   const user = String(/"id":(\d+)/.exec(decodeURIComponent(cookie))?.[1]);
@@ -139,10 +134,16 @@ describe("professor role request", () => {
     await db
       .prepare("UPDATE professor_requests SET status = 'rejected', decided_at = datetime('now')")
       .run();
-    expect((await ask(cookie)).status).toBe(429);
+    const page = async () => (await call("/professor", { headers: { cookie } })).text();
+    expect(await page()).toContain("You can ask again a day after");
+    expect(await page()).not.toContain('action="/professor/request"');
+    const early = await ask(cookie); // from a page opened before the decision
+    expect(early.status).toBe(429);
+    expect(await early.text()).toContain('<a href="/professor"');
     await db
       .prepare("UPDATE professor_requests SET decided_at = datetime('now', '-25 hours')")
       .run();
+    expect(await page()).toContain('action="/professor/request"');
     expect((await ask(cookie, { note: "again" })).status).toBe(303);
     expect(await requests()).toEqual([{ status: "pending", note: "again", decided_at: null }]);
   });

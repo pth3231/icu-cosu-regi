@@ -3,6 +3,7 @@ import { deleteCookie, getCookie, getSignedCookie, setCookie, setSignedCookie } 
 import { createMiddleware } from "hono/factory";
 import { findUserById, type Role, replaceSessionKey, type User } from "../db/users";
 import type { Bindings, Env } from "../env";
+import { MessagePage } from "../views/message";
 
 export type Session = { id: number; key: string; role: Role; start: number; exp: number };
 export type SessionEnv = Env;
@@ -120,8 +121,18 @@ export const guard = (refuse: (c: Context<SessionEnv>) => Response | Promise<Res
     await next();
   });
 
-// For routes that write: answers 401. A form with typed text uses guard() and gives the text back.
-export const requireUser = guard((c) => c.text("Sign in required", 401));
+export const signedOut = (c: Context<SessionEnv>) =>
+  c.html(
+    MessagePage({
+      title: "You are signed out",
+      // Also the answer to a second tap on a button that ended the session, so it speaks of this form only.
+      text: "This form came after the sign-out, so it changed nothing. Sign in, then open the page again to retry.",
+      link: { href: "/auth/login", text: "Sign in" },
+    }),
+    401,
+  );
+// For forms: answers 401. A form with typed text uses guard() and gives the text back.
+export const requireUser = guard(signedOut);
 // For pages: sends the visitor to sign in.
 export const requireUserPage = guard((c) => c.redirect("/auth/login", 302));
 

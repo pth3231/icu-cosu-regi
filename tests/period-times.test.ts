@@ -5,6 +5,7 @@ import app from "../src/index";
 import { OFFICIAL, type Times, timeRows, timesFrom } from "../src/timetable/schedule";
 import { noAssets } from "./helpers/assets";
 import { createTestDb, noLimit } from "./helpers/db";
+import { devSignIn } from "./helpers/sign-in";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -20,14 +21,7 @@ const post = (path: string, cookie: string, body: string, headers: Record<string
     body,
   });
 
-async function signInAs(role: string) {
-  const body = new URLSearchParams({ email: `${role}@icu.ac.jp`, role }).toString();
-  const res = await post("/dev/login", "", body);
-  return (
-    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
-    ""
-  );
-}
+const signInAs = async (role: string) => (await devSignIn(env, `${role}@icu.ac.jp`, role)).cookie;
 
 const hhmm = (m: number) =>
   `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;

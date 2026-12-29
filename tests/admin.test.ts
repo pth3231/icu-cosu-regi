@@ -4,6 +4,7 @@ import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { noAssets } from "./helpers/assets";
 import { createTestDb, noLimit } from "./helpers/db";
+import { devSignIn } from "./helpers/sign-in";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -17,13 +18,7 @@ const formInit = (cookie: string, fields: Record<string, string> = {}) => ({
 });
 const call = (path: string, init: RequestInit = {}) => app.request(`${ORIGIN}${path}`, init, env);
 
-async function signInAs(email: string, role: string) {
-  const res = await call("/dev/login", formInit("", { email, role }));
-  return (
-    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
-    ""
-  );
-}
+const signInAs = async (email: string, role: string) => (await devSignIn(env, email, role)).cookie;
 const idOf = async (email: string) =>
   (await db.prepare("SELECT id FROM users WHERE email = ?").bind(email).first<{ id: number }>())
     ?.id;
@@ -176,6 +171,15 @@ describe("admin pages", () => {
     await call(`/admin/requests/${id}/reject`, formInit(admin));
     expect((await call(`/admin/requests/${id}/approve`, formInit(admin))).status).toBe(404);
     expect(await roleOf("prof@icu.ac.jp")).toBe("student");
-    expect((await call("/admin/requests/9999/approve", formInit(admin))).status).toBe(404);
+    const gone = await call("/admin/requests/9999/approve", formInit(admin));
+    expect(gone.status).toBe(404);
+    expect(await gone.text()).toMatch(/<main.*<a href="\/admin\/requests"/s);
+  });
+
+  it("approving an old request of the admin leaves them admin", async () => {
+    const id = await pendingRequest("admin@icu.ac.jp");
+    const admin = await signInAs("admin@icu.ac.jp", "admin");
+    await call(`/admin/requests/${id}/approve`, formInit(admin));
+    expect(await roleOf("admin@icu.ac.jp")).toBe("admin");
   });
 });

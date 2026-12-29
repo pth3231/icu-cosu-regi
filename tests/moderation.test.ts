@@ -4,11 +4,11 @@ import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { fixtureAssets } from "./helpers/assets";
 import { createTestDb } from "./helpers/db";
+import { type Account, devSignIn } from "./helpers/sign-in";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
 let env: Bindings;
-type Account = { cookie: string; id: number };
 let root: Account;
 let ann: Account; // wrote the comment
 let bob: Account;
@@ -43,12 +43,7 @@ const queue = async () => (await get("/admin/moderation", root)).html;
 const card = async (text: string) =>
   (await queue()).split("<li ").find((item) => item.includes(text)) ?? "";
 
-async function signInAs(email: string, role = "student"): Promise<Account> {
-  const res = await post("/dev/login", new URLSearchParams({ email, role }).toString(), nobody);
-  const session = res.headers.getSetCookie().find((c) => c.startsWith("__Host-session="));
-  const id = await db.prepare("SELECT id FROM users WHERE email = ?").bind(email).first("id");
-  return { cookie: session?.split(";")[0] ?? "", id: Number(id) };
-}
+const signInAs = (email: string, role?: string) => devSignIn(env, email, role);
 
 const insert = (id: number, who: Account, body: string, parent: number | null = null) =>
   db

@@ -3,6 +3,7 @@ import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { fixtureAssets } from "./helpers/assets";
 import { createTestDb } from "./helpers/db";
+import { devSignIn } from "./helpers/sign-in";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -40,14 +41,7 @@ const rate = (over: Record<string, string> = {}, cookie = ann.cookie) =>
 const remove = (p: Record<string, string> = LISTED, cookie = ann.cookie) =>
   post("/ratings/pairing/delete", { user: String(ann.id), ...p }, cookie);
 
-async function signInAs(email: string, role = "student") {
-  const res = await post("/dev/login", { email, role }, "");
-  const cookie =
-    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
-    "";
-  const id = await db.prepare("SELECT id FROM users WHERE email = ?").bind(email).first("id");
-  return { cookie, id: Number(id) };
-}
+const signInAs = (email: string, role?: string) => devSignIn(env, email, role);
 
 const insert = (userId: number, p: Pairing, scores: (number | null)[]) =>
   db
@@ -128,6 +122,10 @@ describe("who may rate", () => {
     expect(page.headers.get("location")).toBe("/auth/login");
     expect((await rate({}, "")).status).toBe(401);
     expect((await remove(LISTED, "")).status).toBe(401);
+    // A page, so that a session that ended is no dead end.
+    expect(await (await rate({}, "")).text()).toMatch(
+      /changed nothing.*<a href="\/auth\/login"[^>]*>Sign in<\/a>/s,
+    );
     expect(await stored()).toEqual([]);
   });
 

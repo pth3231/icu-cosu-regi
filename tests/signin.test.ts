@@ -186,6 +186,30 @@ describe("signIn", () => {
     expect(sent).toEqual([]);
   });
 
+  it("never posts the signed answer to another site", async () => {
+    const w = fakeWorld("ok");
+    const sent: string[] = [];
+    const fetchFn = async (url: string, init: RequestInit = {}) => {
+      if (String(init.body ?? "").includes("SAMLResponse=")) sent.push(url);
+      const res = await w.fetchFn(url, init);
+      const text = await res.text();
+      const headers = new Headers(res.headers);
+      return new Response(
+        res.status === 200 ? text.replace(`${SP}/saml/acs`, "https://evil.test/acs") : null,
+        { status: res.status, headers },
+      );
+    };
+    const p = signIn({
+      fetch: fetchFn,
+      start: START,
+      user: USER,
+      password: PASS,
+      loginHosts: ["idp.test"],
+    });
+    await expect(p).rejects.toMatchObject({ code: "unexpected" });
+    expect(sent).toEqual([]);
+  });
+
   it("refuses to start without a login", async () => {
     await expect(run("ok", { user: "" }).p).rejects.toMatchObject({ code: "unexpected" });
     await expect(run("ok", { password: "" }).p).rejects.toMatchObject({ code: "unexpected" });

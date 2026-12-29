@@ -3,6 +3,7 @@ import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { fixtureAssets } from "./helpers/assets";
 import { createTestDb } from "./helpers/db";
+import { devSignIn } from "./helpers/sign-in";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -19,16 +20,6 @@ const GONE = "GONE, Taro";
 
 const get = (path: string, cookie = ann.cookie) =>
   app.request(`${ORIGIN}${path}`, { headers: { cookie } }, env);
-const post = (path: string, fields: Record<string, string>, cookie = "") =>
-  app.request(
-    `${ORIGIN}${path}`,
-    {
-      method: "POST",
-      headers: { cookie, origin: ORIGIN, "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams(fields).toString(),
-    },
-    env,
-  );
 const course = (code: string, cookie = ann.cookie, term = TERM) =>
   get(`/ratings/course/${code}?term=${term}`, cookie);
 const professor = (name: string, cookie = ann.cookie, term = TERM) =>
@@ -39,14 +30,7 @@ const link = (code: string, name: string, term?: string) =>
     "&amp;",
   );
 
-async function signInAs(email: string, role = "student") {
-  const res = await post("/dev/login", { email, role });
-  const cookie =
-    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
-    "";
-  const id = await db.prepare("SELECT id FROM users WHERE email = ?").bind(email).first("id");
-  return { cookie, id: Number(id) };
-}
+const signInAs = (email: string, role?: string) => devSignIn(env, email, role);
 
 const insert = (id: number, code: string, name: string, scores: (number | null)[]) =>
   db.prepare("INSERT INTO ratings VALUES (?, ?, ?, ?, ?, ?)").bind(id, code, name, ...scores);

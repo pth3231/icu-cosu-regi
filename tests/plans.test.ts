@@ -6,6 +6,7 @@ import app from "../src/index";
 import { OFFICIAL } from "../src/timetable/schedule";
 import { fixtureAssets } from "./helpers/assets";
 import { createTestDb, noLimit } from "./helpers/db";
+import { devSignIn } from "./helpers/sign-in";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -25,17 +26,7 @@ const json = (
 });
 const get = (cookie: string) => ({ headers: { cookie } });
 
-async function signInAs(email: string, role: string) {
-  const res = await call("/dev/login", {
-    method: "POST",
-    headers: { origin: ORIGIN, "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ email, role }).toString(),
-  });
-  return (
-    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
-    ""
-  );
-}
+const signInAs = async (email: string, role: string) => (await devSignIn(env, email, role)).cookie;
 const put = (cookie: string, term: string, slot: string | number, body: unknown) =>
   call(`/api/plans/${term}/${slot}`, json("PUT", cookie, body));
 const list = async (cookie: string) =>
@@ -81,7 +72,9 @@ beforeEach(async () => {
 
 describe("signed out", () => {
   it("is refused everywhere", async () => {
-    expect((await call("/api/plans")).status).toBe(401);
+    const refused = await call("/api/plans");
+    expect(refused.status).toBe(401);
+    expect(await refused.json()).toEqual({ error: "signed_out" });
     expect(
       (await call("/api/plans/2026A/1", json("PUT", "", { name: "", courseIds: [] }))).status,
     ).toBe(401);

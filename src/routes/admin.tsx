@@ -2,7 +2,7 @@ import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
 import type { Child } from "hono/jsx";
-import { guard, requireUser, requireUserPage } from "../auth/session";
+import { guard, requireUser, requireUserPage, signedOut } from "../auth/session";
 import { decideReport, listOpenReports, REPORT_KINDS } from "../db/course-reports";
 import { readTimeRows, resetTimes, saveTimes } from "../db/period-times";
 import { listForReview, type ReviewAction, type ReviewPost, reviewPost } from "../db/posts";
@@ -93,7 +93,17 @@ admin.get("/requests", requireUserPage, adminOnly, async (c) => {
 admin.post("/requests/:id/:decision{approve|reject}", requireUser, adminOnly, async (c) => {
   const decision = c.req.param("decision") === "approve" ? "approved" : "rejected";
   const done = await decide(c.env.DB, Number(c.req.param("id")), decision);
-  return done ? c.redirect("/admin/requests", 303) : c.text("No pending request", 404);
+  if (done) return c.redirect("/admin/requests", 303);
+  return c.html(
+    <MessagePage
+      title="Nothing was changed"
+      text="This request was already decided or is gone."
+      user={c.get("user")}
+      tab="role"
+      link={{ href: "/admin/requests", text: "Back to professor requests" }}
+    />,
+    404,
+  );
 });
 
 const MAX_TIMES = 2048;
@@ -282,9 +292,7 @@ admin.get("/times", requireUserPage, adminOnly, async (c) => {
 
 const requireUserKeepTyped = guard(async (c) => {
   const form = await readForm(c, TIME_FIELDS, MAX_TIMES);
-  return form instanceof Response
-    ? c.text("Sign in required", 401)
-    : c.html(<TimesPage form={form} />, 401);
+  return form instanceof Response ? signedOut(c) : c.html(<TimesPage form={form} />, 401);
 });
 const timesLimit = bodyLimit({ maxSize: MAX_TIMES, onError: (c) => c.text("Too large", 413) });
 

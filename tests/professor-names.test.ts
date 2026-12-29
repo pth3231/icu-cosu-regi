@@ -4,11 +4,11 @@ import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { fixtureAssets } from "./helpers/assets";
 import { createTestDb } from "./helpers/db";
+import { type Account, devSignIn } from "./helpers/sign-in";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
 let env: Bindings;
-type Account = { cookie: string; id: number };
 let root: Account;
 let ann: Account;
 let pat: Account;
@@ -45,16 +45,7 @@ const page = async (who = ann) => {
 };
 const admins = async () => (await get("/admin/professors", root)).text();
 
-async function signInAs(email: string, role = "student"): Promise<Account> {
-  const res = await post("/dev/login", { email, role }, "");
-  const cookie =
-    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
-    "";
-  const id = Number(
-    await db.prepare("SELECT id FROM users WHERE email = ?").bind(email).first("id"),
-  );
-  return { cookie, id };
-}
+const signInAs = (email: string, role?: string) => devSignIn(env, email, role);
 
 const links = async () =>
   (await db.prepare("SELECT * FROM professor_names ORDER BY user_id").all()).results;

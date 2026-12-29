@@ -3,6 +3,7 @@ import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { fixtureAssets } from "./helpers/assets";
 import { createTestDb, noLimit } from "./helpers/db";
+import { devSignIn } from "./helpers/sign-in";
 
 const ORIGIN = "http://localhost:8787";
 let env: Bindings;
@@ -19,18 +20,7 @@ beforeAll(async () => {
     WRITES: noLimit,
     ENVIRONMENT: "dev",
   } as Bindings;
-  const res = await app.request(
-    `${ORIGIN}/dev/login`,
-    {
-      method: "POST",
-      headers: { origin: ORIGIN, "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ email: "err@icu.ac.jp", role: "student" }).toString(),
-    },
-    env,
-  );
-  cookie =
-    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
-    "";
+  ({ cookie } = await devSignIn(env, "err@icu.ac.jp"));
 });
 afterAll(() => dispose());
 

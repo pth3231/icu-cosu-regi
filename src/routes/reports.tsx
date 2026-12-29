@@ -2,7 +2,7 @@ import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { Child } from "hono/jsx";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { guard, requireUserPage } from "../auth/session";
+import { guard, requireUserPage, signedOut } from "../auth/session";
 import { addReport, hasOpenReport, REPORT_KINDS, type ReportKind } from "../db/course-reports";
 import type { User } from "../db/users";
 import type { Env } from "../env";
@@ -152,7 +152,7 @@ async function reportFields(c: Context<Env>): Promise<Typed | null> {
 
 const requireUserReport = guard(async (c) => {
   const typed = await reportFields(c);
-  if (!typed) return c.text("Sign in required", 401);
+  if (!typed) return signedOut(c);
   return page(
     c,
     401,

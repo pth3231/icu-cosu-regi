@@ -2,7 +2,7 @@
 
 A separate app that upgrades the course-registration experience of [ICUrriculum](https://icu-courses.com/course-registration.html) with a working graduation check, clear term records, and trustworthy course and professor ratings. It does not replace the existing site.
 
-> **Status:** live and in active development. Sign-in and the interactive timetable work. The graduation check, term records and ratings are planned.
+> **Status:** live and in active development. Sign-in, the interactive timetable, term records and ratings work. The graduation check is in progress.
 
 ## What works now
 
@@ -10,6 +10,9 @@ A separate app that upgrades the course-registration experience of [ICUrriculum]
 - **Interactive timetable:** pick courses to fill the calendar, or pick a time slot to see what fits. Drag and drop works too. Courses that overlap are refused.
 - **Plans:** up to 3 per term. They are kept in the browser and, once signed in, saved to the account. Planning works without signing in.
 - **Course catalog:** the full academic year, updated weekly from ICUMap. Every update passes safety checks before it is published.
+- **Calendar export:** a plan as a calendar file, and a sheet for registration day. The page tells when a planned course changed.
+- **Term records:** the courses and credits of past terms, seen only by the student.
+- **Ratings:** scores for a course as taught by one professor, shown from 5 ratings on, with comments and replies. Students can report bad comments and course changes to the admin.
 
 ## Roadmap
 
@@ -18,11 +21,11 @@ A separate app that upgrades the course-registration experience of [ICUrriculum]
 | 1. Auth and verification | Sign-in, professor requests, admin approval | Done |
 | 2. Catalog and timetable | Automated catalog update, interactive timetable | Done |
 | 3. Timetable depth | Safer saving, managing terms and plans, catalog updates across academic years | Done |
-| 4. Calendar export | Period times an admin can adjust, a plan on a calendar, notices when a planned course changes, registration-day sheet | Planned |
-| 5. Past-term records | Completed courses and credits | Planned |
-| 6. Optimization and hardening | Fewer requests, writes and code for the same features, security testing and fixes, a new home page, icons and look | Planned |
-| 7. Graduation check | Major, Major-Minor and Double Major, driven by rules stored as data | Planned |
-| 8. Ratings and replies | Anonymous 1–10 ratings with discussion, professor replies, moderation, course change reports | Planned |
+| 4. Calendar export | Period times an admin can adjust, a plan on a calendar, notices when a planned course changes, registration-day sheet | Done |
+| 5. Past-term records | Completed courses and credits | Done |
+| 6. Optimization and hardening | Fewer requests, writes and code for the same features, security testing and fixes, a new home page, icons and look | Done |
+| 7. Graduation check | Major, Major-Minor and Double Major, driven by rules stored as data | In progress |
+| 8. Ratings and replies | Anonymous 1–10 ratings with discussion, professor replies, moderation, course change reports | Done |
 | 9. Admin tools | One place for every admin task, manual corrections to course schedules | Planned |
 
 Full scope: [docs/ideas/1-overview-ideas.md](docs/ideas/1-overview-ideas.md).
@@ -55,6 +58,9 @@ src/routes/        Pages and the plans API
 src/auth/          Google sign-in checks and session cookies
 src/db/            Database queries
 src/timetable/     Catalog, plan and time rules, shared by the browser and the Worker
+src/records/       Record rules
+src/ratings/       Rating rules
+src/grad/          Graduation check rules
 src/views/         Layout, icons and the timetable page (built into a static file)
 src/client/        Browser code and Tailwind entry (built into public/assets/)
 public/catalog/    Course catalog, written by the update job
