@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { flagPost } from "../src/db/posts";
 import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { fixtureAssets } from "./helpers/assets";
@@ -151,11 +152,24 @@ describe("reporting a post", () => {
   it("refuses a post that is not visible", async () => {
     expect((await flag(99)).status).toBe(404);
     await act("hide", REPLY);
+    expect((await get(PAGE, bob)).html).not.toContain(`/ratings/posts/${REPLY}/flag`);
     expect((await flag(REPLY)).status).toBe(404);
     await wipe(COMMENT);
     expect((await flag(COMMENT)).status).toBe(404);
     expect(await flags()).toEqual([]);
     expect(await quota()).toBeNull();
+  });
+
+  it("writes no report when the post is hidden between the check and the write", async () => {
+    const late = {
+      prepare: (sql: string) => db.prepare(sql),
+      batch: async (writes: D1PreparedStatement[]) => {
+        await act("hide");
+        return db.batch(writes);
+      },
+    } as D1Database;
+    await flagPost(late, bob.id, COMMENT, "abuse");
+    expect(await flags()).toEqual([]);
   });
 
   it("refuses a form that is not ours, and a visitor who is signed out", async () => {
@@ -169,6 +183,7 @@ describe("reporting a post", () => {
     ]) {
       expect((await post(path, body, bob)).status, body).toBe(400);
     }
+    expect((await post(path, `reason=${"a".repeat(16 * 1024)}`, bob)).status).toBe(413);
     expect((await post("/ratings/posts/x/flag", "reason=abuse", bob)).status).toBe(400);
     expect((await flag(COMMENT, nobody)).status).toBe(401);
     expect((await post(path, "reason=abuse", bob, "https://evil.example")).status).toBe(403);
@@ -250,6 +265,16 @@ describe("the admin page", () => {
     const shown = [...(await queue()).matchAll(/post (\d+)\./g)].map((m) => Number(m[1]));
     expect(shown).toHaveLength(50);
     expect(shown[0]).toBe(150);
+  });
+
+  it("lists the 50 posts that were hidden last, newest first, and none that its author removed", async () => {
+    const ids = Array.from({ length: 52 }, (_, i) => 100 + i);
+    await db.batch(ids.map((id) => insert(id, ann, `post ${id}.`)));
+    await db.prepare("UPDATE posts SET hidden_at = 'day ' || id WHERE id >= 100").run();
+    await wipe(151);
+    const cards = (await queue()).split("<li ").filter((item) => item.includes("ann@icu.ac.jp"));
+    const shown = cards.map((item) => Number(/post (\d+)\./.exec(item)?.[1]));
+    expect(shown).toEqual(Array.from({ length: 50 }, (_, i) => 150 - i));
   });
 });
 
