@@ -8,6 +8,7 @@ import type { Env } from "./env";
 import { admin } from "./routes/admin";
 import { auth } from "./routes/auth";
 import { dev } from "./routes/dev";
+import { graduation } from "./routes/graduation";
 import { account, home } from "./routes/home";
 import { me } from "./routes/me";
 import { plans } from "./routes/plans";
@@ -55,6 +56,7 @@ for (const path of [
   "/account/*",
   "/admin/*",
   "/api/*",
+  "/graduation/*",
   "/professor/*",
   "/ratings/*",
   "/records/*",
@@ -93,6 +95,7 @@ app.use(
 app.route("/admin", admin);
 app.route("/auth", auth);
 app.route("/dev", dev);
+app.route("/graduation", graduation);
 app.route("/api/me", me);
 app.route("/api/plans", plans);
 app.route("/privacy", privacy);

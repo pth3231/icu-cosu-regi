@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { getPlatformProxy } from "wrangler";
+import { deleteRules, saveRules } from "../src/db/grad-rules";
 import { listPlans, savePlan } from "../src/db/plans";
 import { listRecords, saveTerm } from "../src/db/records";
 import * as released from "./helpers/previous-release/plans";
@@ -81,6 +82,9 @@ it("brings back every row, and both releases can go on", { timeout: 60_000 }, as
       [{ ...entry, code: "A1", title: 'Quotes " \\', credits: 1 / 3 }],
       "",
     );
+    // The migration adds the rules of 2025 and 2026. The admin's changes to them must come back.
+    await saveRules(db, 2025, '{"edited":true}', "https://example.com/rules");
+    await deleteRules(db, 2026);
     await db.batch(
       [
         "INSERT INTO plan_courses_old VALUES (1, '2026A', 1, '30001')",
@@ -96,7 +100,7 @@ it("brings back every row, and both releases can go on", { timeout: 60_000 }, as
   const file = join(dir, "backup.sql");
   d1("live", "export", "DB", "--no-schema", "--output", file);
   d1("fresh", "migrations", "apply", "DB");
-  d1("fresh", "execute", "DB", "--command", "DELETE FROM d1_migrations");
+  d1("fresh", "execute", "DB", "--command", "DELETE FROM d1_migrations; DELETE FROM grad_rules");
   d1("fresh", "execute", "DB", "--file", file);
 
   expect(d1("fresh", "migrations", "list", "DB")).toContain("No migrations to apply");

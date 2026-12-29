@@ -58,6 +58,15 @@ describe("/privacy", () => {
     expect(html).toMatch(/other devices .* up to 30 days/);
   });
 
+  it("says the choices of the graduation check stay in the browser", async () => {
+    const html = await (await app.request("/privacy", {}, env)).text();
+    expect(html).toContain("Your choices on the graduation check stay in your browser.");
+    // The same rule as the timetable's copy, which also covers a shared computer.
+    expect(html.replace(/\s+/g, " ")).toContain(
+      "Your timetable is also kept in the browser, and so are your choices on the graduation check. After you press Sign out in this browser, those copies go",
+    );
+  });
+
   it("is not contradicted by the home page", async () => {
     const html = await (await app.request("/", {}, env)).text();
     expect(html).not.toContain("nothing else");

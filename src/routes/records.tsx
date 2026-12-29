@@ -206,6 +206,9 @@ records.get("/", requireUserPage, async (c) => {
           <a href="/records/other" class="btn btn-quiet">
             Add transfer or other credits
           </a>
+          <a href="/graduation" class="btn btn-quiet">
+            Graduation check
+          </a>
           <a href="/timetable" class="btn btn-quiet">
             Plan the next term
           </a>

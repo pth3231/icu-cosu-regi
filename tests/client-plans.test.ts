@@ -649,3 +649,30 @@ describe("saving while the server cannot answer", () => {
     expect(plans.status(REF).text).toBe("Saved");
   });
 });
+
+describe("a signed-out timetable", () => {
+  it("removes the graduation choices of accounts, except of one whose session only ended", () => {
+    const methods = {
+      getItem: (k: string) => storage[k] ?? null,
+      setItem: (k: string, v: string) => {
+        storage[k] = v;
+      },
+      removeItem: (k: string) => delete storage[k],
+    };
+    const storage: Record<string, string> = Object.create(methods); // like a browser, lists only the keys
+    storage["icu:graduation:v1:u1"] = "{}";
+    storage["icu:graduation:v1:u2"] = "{}";
+    vi.stubGlobal("localStorage", storage);
+    Object.assign(page, { getElementById: () => ({ dataset: { today: "2026-10-01" } }) });
+    const none = () => {};
+    plans.init({
+      onChange: none,
+      onData: none,
+      ask: async () => "mine",
+      onWaiting: none,
+      onObsolete: none,
+      onRefused,
+    });
+    expect(Object.keys(storage)).toEqual(["icu:graduation:v1:u1"]);
+  });
+});

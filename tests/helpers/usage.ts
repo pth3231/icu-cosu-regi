@@ -291,6 +291,7 @@ export async function measureActions() {
       "/account",
       "/records",
       "/records/2025A",
+      "/graduation",
       "/professor",
       "/ratings",
       `/ratings/course/${pairing.code}?term=${TERM}`,
