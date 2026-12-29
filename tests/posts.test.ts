@@ -101,6 +101,7 @@ beforeAll(async () => {
 });
 afterAll(() => dispose());
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-01T03:00:00Z") }); // in TERM
   await db.batch(["posts", "users"].map((table) => db.prepare(`DELETE FROM ${table}`)));
   // Ids that are easy to spot in a page.
   await db.prepare("INSERT INTO users (id, email, google_sub) VALUES (7654300, 'x', 'x')").run();

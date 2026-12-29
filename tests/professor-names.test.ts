@@ -313,6 +313,20 @@ describe("a reply under a name", () => {
     expect(await shown()).toEqual({ "from Pat": null, "from Kim": null });
   });
 
+  it("can be deleted, and leaves no trace on the page", async () => {
+    await link(pat, NAME);
+    await reply(pat, { showName: "yes" });
+    const { id } = (await db.prepare("SELECT id FROM posts WHERE depth = 1").first()) as {
+      id: number;
+    };
+    expect(
+      (await post(`/ratings/posts/${id}/delete`, { user: String(pat.id) }, pat.cookie)).status,
+    ).toBe(303);
+    const html = await page();
+    for (const gone of [NAME, TEXT, "Removed by its author", 'aria-label="Replies"'])
+      expect(html).not.toContain(gone);
+  });
+
   it("is anonymous when the name goes between the check and the write", async () => {
     for (const who of [pat, ann]) await addReply(db, who.id, 1, `by ${who.id}`, true);
     expect(await shown()).toEqual({ [`by ${pat.id}`]: null, [`by ${ann.id}`]: null });
