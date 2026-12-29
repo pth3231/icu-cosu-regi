@@ -16,9 +16,11 @@ import {
 export type Viewer = { role: Role } | null;
 export type Tab = "home" | "timetable" | "records" | "role" | "account";
 
-const navLink = (active: boolean) => `nav-link${active ? " nav-link-on" : ""}`;
-
-const tabLink = (active: boolean) => `tab${active ? " tab-on" : ""}`;
+/** What a link of the header (`nav-link`) or the tab bar (`tab`) needs to show whether it is the open page. */
+const link = (look: "nav-link" | "tab", open: boolean) => ({
+  class: open ? `${look} ${look}-on` : look,
+  "aria-current": open ? ("page" as const) : undefined,
+});
 
 const roleLink = (user: Viewer) =>
   user?.role === "admin"
@@ -43,47 +45,31 @@ export const Header = ({ user, tab, fixed }: Nav & { fixed: boolean }) => (
       <nav class="hidden items-center gap-3 md:flex" aria-label="Main">
         <div class="nav-tray">
           {user && (
-            <a
-              href="/"
-              class={navLink(tab === "home")}
-              aria-current={tab === "home" ? "page" : undefined}
-            >
+            <a href="/" {...link("nav-link", tab === "home")}>
               Home
             </a>
           )}
-          <a
-            href="/timetable"
-            class={navLink(tab === "timetable")}
-            aria-current={tab === "timetable" ? "page" : undefined}
-          >
+          <a href="/timetable" {...link("nav-link", tab === "timetable")}>
             Timetable
           </a>
           {user && (
-            <a
-              href="/records"
-              class={navLink(tab === "records")}
-              aria-current={tab === "records" ? "page" : undefined}
-            >
+            <a href="/records" {...link("nav-link", tab === "records")}>
               Records
             </a>
           )}
           {user && user.role !== "professor" && (
-            <a href={roleLink(user).href} class={navLink(tab === "role")}>
+            <a href={roleLink(user).href} {...link("nav-link", tab === "role")}>
               {roleLink(user).label}
             </a>
           )}
           {user && (
-            <a
-              href="/account"
-              class={navLink(tab === "account")}
-              aria-current={tab === "account" ? "page" : undefined}
-            >
+            <a href="/account" {...link("nav-link", tab === "account")}>
               Account
             </a>
           )}
           {user && (
             <form method="post" action="/auth/switch" class="max-lg:hidden">
-              <button type="submit" class={navLink(false)}>
+              <button type="submit" class="nav-link">
                 Switch account
               </button>
             </form>
@@ -107,28 +93,20 @@ export const Header = ({ user, tab, fixed }: Nav & { fixed: boolean }) => (
 
 export const TabBar = ({ user, tab }: Nav) => (
   <nav class="tabbar md:hidden" aria-label="Main">
-    <a href="/" class={tabLink(tab === "home")} aria-current={tab === "home" ? "page" : undefined}>
+    <a href="/" {...link("tab", tab === "home")}>
       <span class="tab-ico">
         <HomeIcon />
       </span>
       Home
     </a>
-    <a
-      href="/timetable"
-      class={tabLink(tab === "timetable")}
-      aria-current={tab === "timetable" ? "page" : undefined}
-    >
+    <a href="/timetable" {...link("tab", tab === "timetable")}>
       <span class="tab-ico">
         <CalendarIcon />
       </span>
       Timetable
     </a>
     {user && (
-      <a
-        href="/records"
-        class={tabLink(tab === "records")}
-        aria-current={tab === "records" ? "page" : undefined}
-      >
+      <a href="/records" {...link("tab", tab === "records")}>
         <span class="tab-ico">
           <RecordsIcon />
         </span>
@@ -136,16 +114,12 @@ export const TabBar = ({ user, tab }: Nav) => (
       </a>
     )}
     {user && user.role !== "professor" && (
-      <a href={roleLink(user).href} class={tabLink(tab === "role")}>
+      <a href={roleLink(user).href} {...link("tab", tab === "role")}>
         <span class="tab-ico">{user.role === "admin" ? <ShieldIcon /> : <CapIcon />}</span>
         {roleLink(user).label}
       </a>
     )}
-    <a
-      href={user ? "/account" : signInHref(tab)}
-      class={tabLink(tab === "account")}
-      aria-current={tab === "account" ? "page" : undefined}
-    >
+    <a href={user ? "/account" : signInHref(tab)} {...link("tab", tab === "account")}>
       <span class="tab-ico">
         <UserIcon />
       </span>

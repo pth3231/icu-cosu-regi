@@ -4,6 +4,7 @@ import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { noAssets } from "./helpers/assets";
 import { createTestDb, noLimit } from "./helpers/db";
+import { devSignIn } from "./helpers/sign-in";
 
 const ORIGIN = "http://localhost:8787";
 let env: Bindings;
@@ -33,8 +34,7 @@ beforeAll(async () => {
     ASSETS: noAssets,
     ENVIRONMENT: "dev",
   } as Bindings;
-  const res = await post("/dev/login", "", ORIGIN, { email: "admin@icu.ac.jp", role: "admin" });
-  admin = res.headers.getSetCookie()[0]?.split(";")[0] ?? "";
+  admin = (await devSignIn(env, "admin@icu.ac.jp", "admin")).cookie;
 });
 afterAll(() => dispose());
 

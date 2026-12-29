@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
-import { mayWrite, requireUser } from "../auth/session";
+import { guard, mayWrite } from "../auth/session";
 import { readTimeRows } from "../db/period-times";
 import { deletePlan, findPlan, listPlans, purgePlansBefore, savePlan } from "../db/plans";
 import type { Env } from "../env";
@@ -15,7 +15,7 @@ const NAME_MAX = 24;
 export const plans = new Hono<Env>();
 
 // Plans belong to the signed-in account, whatever its role: an admin is also a student.
-plans.use(requireUser);
+plans.use(guard((c) => c.json({ error: "signed_out" }, 401)));
 
 // The page says whose it is. After another account signs in, an open page must not read or write it.
 plans.use(async (c, next) => {

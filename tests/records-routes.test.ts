@@ -7,6 +7,7 @@ import type { Entry } from "../src/records/rules";
 import { currentTerm, jstDate } from "../src/timetable/terms";
 import { fixtureAssets } from "./helpers/assets";
 import { createTestDb, noLimit } from "./helpers/db";
+import { devSignIn } from "./helpers/sign-in";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -29,14 +30,7 @@ const post = (
   });
 const get = (path: string, cookie = ann.cookie) => call(path, { headers: { cookie } });
 
-async function signInAs(email: string, role = "student") {
-  const res = await post("/dev/login", "", { email, role });
-  const cookie =
-    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
-    "";
-  const row = await db.prepare("SELECT id FROM users WHERE email = ?").bind(email).first("id");
-  return { cookie, id: Number(row) };
-}
+const signInAs = (email: string, role?: string) => devSignIn(env, email, role);
 
 const entry = (over: Partial<Entry> = {}): Entry => ({
   code: "GEX001",

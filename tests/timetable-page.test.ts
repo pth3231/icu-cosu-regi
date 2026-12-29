@@ -8,6 +8,7 @@ import { jstDate } from "../src/timetable/terms";
 import { timetablePage } from "../src/views/timetable";
 import { noAssets } from "./helpers/assets";
 import { createTestDb, noLimit } from "./helpers/db";
+import { devSignIn } from "./helpers/sign-in";
 
 const ORIGIN = "http://localhost:8787";
 let env: Bindings;
@@ -27,17 +28,7 @@ beforeAll(async () => {
 afterAll(() => dispose());
 
 const call = (path: string, init: RequestInit = {}) => app.request(`${ORIGIN}${path}`, init, env);
-async function cookieFor(role: string) {
-  const res = await call("/dev/login", {
-    method: "POST",
-    headers: { origin: ORIGIN, "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ email: `${role}@icu.ac.jp`, role }).toString(),
-  });
-  return (
-    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
-    ""
-  );
-}
+const cookieFor = async (role: string) => (await devSignIn(env, `${role}@icu.ac.jp`, role)).cookie;
 
 describe("the timetable page", () => {
   const html = String(timetablePage());

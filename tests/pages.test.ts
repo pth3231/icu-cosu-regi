@@ -3,6 +3,7 @@ import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { noAssets } from "./helpers/assets";
 import { createTestDb } from "./helpers/db";
+import { devSignIn } from "./helpers/sign-in";
 
 const env = { SESSION_SECRET: "test-secret-test-secret-test-secret" } as Bindings;
 const ORIGIN = "http://localhost:8787";
@@ -16,21 +17,8 @@ beforeAll(async () => {
 });
 afterAll(() => dispose());
 
-async function cookieFor(role: string) {
-  const res = await app.request(
-    `${ORIGIN}/dev/login`,
-    {
-      method: "POST",
-      headers: { origin: ORIGIN, "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ email: `${role}@icu.ac.jp`, role }).toString(),
-    },
-    signedIn,
-  );
-  return (
-    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
-    ""
-  );
-}
+const cookieFor = async (role: string) =>
+  (await devSignIn(signedIn, `${role}@icu.ac.jp`, role)).cookie;
 
 describe("page basics", () => {
   it("starts every page with a doctype so browsers avoid quirks mode", async () => {
@@ -108,6 +96,15 @@ describe("no footer", () => {
     const main = /<main[^>]*>(.*?)<\/main>/s.exec(html)?.[1];
     expect(main).toContain("ICU Course Registration");
     expect(main).toContain('href="/privacy"');
+  });
+
+  it.each([
+    ["student", "/professor"],
+    ["admin", "/admin/requests"],
+  ])("marks the role link of the %s as the current page", async (role, path) => {
+    const html = await page(path, await cookieFor(role));
+    const link = new RegExp(`<a href="${path}"[^>]*aria-current="page"`, "g");
+    expect(html.match(link)).toHaveLength(2);
   });
 
   it("marks the profile as the current page in the header and tab bar", async () => {

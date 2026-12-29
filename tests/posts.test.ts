@@ -4,6 +4,7 @@ import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { fixtureAssets } from "./helpers/assets";
 import { createTestDb } from "./helpers/db";
+import { devSignIn } from "./helpers/sign-in";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -49,16 +50,10 @@ const reply = (id: number, body = "I agree.", cookie = bob.cookie) =>
 const remove = (id: number, cookie = ann.cookie) =>
   post(`/ratings/posts/${id}/delete`, by(cookie), cookie);
 
-async function signInAs(email: string, role = "student") {
-  const res = await post("/dev/login", { email, role }, "");
-  const cookie =
-    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
-    "";
-  const id = Number(
-    await db.prepare("SELECT id FROM users WHERE email = ?").bind(email).first("id"),
-  );
-  accounts.set(cookie, id);
-  return { cookie, id };
+async function signInAs(email: string, role?: string) {
+  const account = await devSignIn(env, email, role);
+  accounts.set(account.cookie, account.id);
+  return account;
 }
 
 type Row = Record<string, string | number | null>;
@@ -450,6 +445,9 @@ describe("deleting a post", () => {
     expect(html).not.toContain(TEXT);
     expect(html).not.toContain(`action="/ratings/posts/${id}/`);
     expect((await reply(id)).status).toBe(404);
+    // With the last reply gone nothing is left to hold.
+    await db.prepare("UPDATE posts SET body = '', deleted_at = 'x' WHERE depth = 1").run();
+    expect(await view()).toContain("No comments yet");
   });
 
   it("lets a professor delete a comment from before the approval", async () => {

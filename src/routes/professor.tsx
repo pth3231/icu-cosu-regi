@@ -4,6 +4,7 @@ import { guard, requireUserPage } from "../auth/session";
 import { getRequest, requestProfessorRole } from "../db/professor-requests";
 import type { Env } from "../env";
 import { Layout } from "../views/layout";
+import { MessagePage } from "../views/message";
 import { SignInAgain } from "../views/sign-in-again";
 
 const MAX_BODY = 8 * 1024; // a note of 500 characters, each at most 9 bytes once encoded
@@ -50,10 +51,11 @@ professor.get("/", requireUserPage, async (c) => {
         <>
           {request?.status === "rejected" && (
             <p class="mt-3 max-w-prose">
-              Your last request was rejected. You can ask again after a day.
+              Your last request was rejected.
+              {!request.mayAsk && " You can ask again a day after the decision."}
             </p>
           )}
-          <RequestForm user={String(user.id)} />
+          {(!request || request.mayAsk === 1) && <RequestForm user={String(user.id)} />}
         </>
       )}
     </Layout>,
@@ -75,12 +77,20 @@ professor.post("/request", limit, requireUserKeepTyped, async (c) => {
   const result = await requestProfessorRole(c.env.DB, c.get("user"), note);
   if ("ok" in result) return c.redirect("/professor", 303);
   const status = { not_student: 403, pending: 409, cooldown: 429 }[result.error] as 403 | 409 | 429;
-  return c.text(
-    {
-      not_student: "Only students can ask for the professor role.",
-      pending: "You already have a pending request.",
-      cooldown: "Please wait a day after a rejection before asking again.",
-    }[result.error],
+  return c.html(
+    <MessagePage
+      title="Nothing was sent"
+      text={
+        {
+          not_student: "Only students can ask for the professor role.",
+          pending: "You already have a pending request.",
+          cooldown: "Your last request was rejected. You can ask again a day after the decision.",
+        }[result.error]
+      }
+      user={c.get("user")}
+      tab="role"
+      link={{ href: "/professor", text: "Back to the professor role" }}
+    />,
     status,
   );
 });

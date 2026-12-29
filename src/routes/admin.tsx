@@ -93,7 +93,17 @@ admin.get("/requests", requireUserPage, adminOnly, async (c) => {
 admin.post("/requests/:id/:decision{approve|reject}", requireUser, adminOnly, async (c) => {
   const decision = c.req.param("decision") === "approve" ? "approved" : "rejected";
   const done = await decide(c.env.DB, Number(c.req.param("id")), decision);
-  return done ? c.redirect("/admin/requests", 303) : c.text("No pending request", 404);
+  if (done) return c.redirect("/admin/requests", 303);
+  return c.html(
+    <MessagePage
+      title="Nothing was changed"
+      text="This request was already decided or is gone."
+      user={c.get("user")}
+      tab="role"
+      link={{ href: "/admin/requests", text: "Back to professor requests" }}
+    />,
+    404,
+  );
 });
 
 const MAX_TIMES = 2048;

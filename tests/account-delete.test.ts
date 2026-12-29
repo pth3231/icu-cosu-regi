@@ -4,11 +4,11 @@ import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { fixtureAssets } from "./helpers/assets";
 import { createTestDb } from "./helpers/db";
+import { type Account, devSignIn } from "./helpers/sign-in";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
 let env: Bindings;
-type Account = { cookie: string; id: number };
 let ann: Account; // deletes her account
 let bob: Account;
 
@@ -28,12 +28,7 @@ const post = (path: string, fields: Record<string, string>, who: Account, origin
 const remove = (who: Account, over: Record<string, string> = {}, origin = ORIGIN) =>
   post("/account/delete", { user: String(who.id), confirm: "yes", ...over }, who, origin);
 
-async function signInAs(email: string, role = "student"): Promise<Account> {
-  const res = await post("/dev/login", { email, role }, nobody);
-  const session = res.headers.getSetCookie().find((c) => c.startsWith("__Host-session="));
-  const id = await db.prepare("SELECT id FROM users WHERE email = ?").bind(email).first("id");
-  return { cookie: session?.split(";")[0] ?? "", id: Number(id) };
-}
+const signInAs = (email: string, role?: string) => devSignIn(env, email, role);
 
 const addPost = (id: number, who: Account, body: string, parent: number | null = null) =>
   db
