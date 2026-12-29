@@ -56,10 +56,14 @@ const endSession = (c: Context<SessionEnv>) => {
   deleteCookie(c, COOKIE, HOST_COOKIE);
 };
 
-/** Signs this browser out, then ends the account's sessions everywhere else (one row written). */
-export async function signOut(c: Context<SessionEnv>) {
+export function signOutHere(c: Context<SessionEnv>) {
   endSession(c);
   noteUser(c, 0);
+}
+
+/** Signs this browser out, then ends the account's sessions everywhere else (one row written). */
+export async function signOut(c: Context<SessionEnv>) {
+  signOutHere(c);
   const session = c.get("session");
   if (session) await replaceSessionKey(c.env.DB, session.id, session.key);
 }
@@ -97,8 +101,7 @@ export const sessionMiddleware = createMiddleware<SessionEnv>(async (c, next) =>
   await next();
 });
 
-// Reloads the user row, so an ended session and a deleted or demoted user are blocked at once. The
-// key is random for each account, so a row id that SQLite reuses after a delete does not match.
+// Reloads the user row, so an ended session and a deleted or demoted user are blocked at once.
 export const guard = (refuse: (c: Context<SessionEnv>) => Response | Promise<Response>) =>
   createMiddleware<SessionEnv>(async (c, next) => {
     const session = c.get("session");

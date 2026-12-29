@@ -29,7 +29,7 @@ Do not start a step until the one before it works.
 
 | Table | Columns |
 |---|---|
-| `users` | `id`, `email` (unique, case-insensitive), `google_sub` (unique), `role`, `session_key` (random, replaced at sign-out), `created_at` |
+| `users` | `id` (random, never given twice), `email` (unique, case-insensitive), `google_sub` (unique), `role`, `session_key` (random, replaced at sign-out), `created_at` |
 | `professor_requests` | `user_id`, `status`, `note` (optional), `created_at`, `decided_at` |
 
 Not saved: name, picture, OAuth tokens, IP address. The user agent is not in the database, but the host keeps it for up to 7 days in the traces of 1 in 10 requests. Its log entry for each request, which can hold the headers and with them the IP address, is turned off (`invocation_logs` in `wrangler.jsonc`). `google_sub` is Google's stable ID, so it survives email renames.
@@ -62,7 +62,9 @@ Not saved: name, picture, OAuth tokens, IP address. The user agent is not in the
 | Manual professor approval | Safe with one admin | Depends on the admin responding. One pending request per user, rate-limited |
 | `google_sub` stored | Robust identity | One more identifier than "only the email" |
 
-**Open.** The real ICU email domain. How deleted accounts' ratings are handled (decide at the ratings milestone).
+**Deleting an account.** The user does it on the account page. Everything the account owns goes with its row, its comments and replies become blank, and its sessions end. The admin account cannot be deleted there.
+
+**Open.** The real ICU email domain.
 
 ## Setup: Google Cloud Console
 
@@ -165,7 +167,8 @@ To restore, in this order:
 2. Create the tables: `npx wrangler d1 migrations apply DB --remote`.
 3. Empty the list of applied migrations, which the export brings along: `npx wrangler d1 execute DB --remote --command "DELETE FROM d1_migrations"`.
 4. Import: `npx wrangler d1 execute DB --remote --file <file>`.
-5. `npx wrangler d1 migrations list DB --remote` must say there is nothing to apply. Compare a few row counts, then deploy.
+5. `npx wrangler d1 migrations list DB --remote` must say there is nothing to apply. Compare a few row counts.
+6. Accounts that their users deleted after the export are back. If the old database can still be read, compare its `users.id` with the new one and delete every account that only the new one has, posts first, as `deleteUser` in `src/db/users.ts` does. Then deploy.
 
 `tests/restore.test.ts` runs steps 2 to 5 on local databases. Restore an export of the preview database once by hand before relying on this, because the remote export is a different program. Never restore from `plan_courses_old` or `records_old`: they hold the state of one moment, not later saves.
 

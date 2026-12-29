@@ -252,7 +252,11 @@ describe("rating a pairing", () => {
     expect((await rate(STAFF)).status).toBe(400);
     const only = { user: String(ann.id), ...STAFF, term: TERM, difficulty: "10" };
     expect((await post("/ratings/pairing", only)).status).toBe(303);
-    expect((await stored())[0]).toMatchObject({ teaching: null, attitude: null, difficulty: 10 });
+    expect((await stored()).find((r) => r.user_id === ann.id)).toMatchObject({
+      teaching: null,
+      attitude: null,
+      difficulty: 10,
+    });
   });
 
   it.each([

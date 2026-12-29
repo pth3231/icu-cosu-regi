@@ -1,3 +1,5 @@
+import { randomId } from "./random-id";
+
 export type Role = "student" | "professor" | "admin";
 export type User = {
   id: number;
@@ -44,15 +46,23 @@ export async function findOrCreateUser(
   const existing = await findBySub(db, input.googleSub);
   if (existing) return { user: existing };
 
+  const user: User = {
+    // Not the next free number: that one is given again once the last account is deleted, and browsers
+    // keep unsaved plans under it.
+    id: randomId(),
+    email: input.email.trim().toLowerCase(),
+    googleSub: input.googleSub,
+    role: "student",
+    sessionKey: newKey(),
+  };
   try {
-    const created = await db
+    await db
       .prepare(
-        `INSERT INTO users (email, google_sub, session_key) VALUES (?, ?, ?) RETURNING ${COLUMNS}`,
+        "INSERT INTO users (id, email, google_sub, role, session_key) VALUES (?, ?, ?, ?, ?)",
       )
-      .bind(input.email.trim().toLowerCase(), input.googleSub, newKey())
-      .first<Row>();
-    if (!created) throw new Error("insert returned no row");
-    return { user: toUser(created) };
+      .bind(user.id, user.email, user.googleSub, user.role, user.sessionKey)
+      .run();
+    return { user };
   } catch (err) {
     // The unique index is the authority, so a race between two sign-ins cannot create two accounts.
     if (!String(err).includes("UNIQUE")) throw err;
@@ -73,6 +83,20 @@ export async function replaceSessionKey(db: D1Database, id: number, current: str
     .prepare("UPDATE users SET session_key = ? WHERE id = ? AND session_key = ?")
     .bind(newKey(), id, current)
     .run();
+}
+
+/** Deletes the account and all it owns. Its posts stay as blank rows, to hold the replies of others. */
+// shortcut: reads every report of a post, as post_flags has no index by user. Add one past 100,000 reports.
+export async function deleteUser(db: D1Database, id: number) {
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE posts SET body = '', shown_name = NULL, deleted_at = datetime('now')
+         WHERE author_id = ? AND deleted_at IS NULL`,
+      )
+      .bind(id),
+    db.prepare("DELETE FROM users WHERE id = ?").bind(id), // the foreign keys take the rest along
+  ]);
 }
 
 // The account whose email is ADMIN_EMAIL becomes admin when it signs in.

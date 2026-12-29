@@ -52,6 +52,16 @@ describe("/privacy", () => {
     expect(html).toContain("not who reported it");
   });
 
+  it("says how to delete an account, what goes and what stays", async () => {
+    const html = (await (await app.request("/privacy", {}, env)).text()).replace(/\s+/g, " ");
+    expect(html).toMatch(/You can delete your account .* href="\/account"/);
+    expect(html).toContain("timetables, records, ratings, requests and reports");
+    expect(html).toContain("Your comments and replies become blank");
+    expect(html).toContain("Your browsers are not cleared");
+    expect(html).toContain("A backup made before that still holds your data");
+    expect(html).not.toContain("To delete your account and its data, contact the admin");
+  });
+
   it("says how long a sign-in lasts and what stays in the browser", async () => {
     const html = (await (await app.request("/privacy", {}, env)).text()).replace(/\s+/g, " ");
     expect(html).toContain("7 days");

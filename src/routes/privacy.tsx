@@ -78,8 +78,22 @@ privacy.get("/", (c) =>
         </p>
         <h2 class="mt-8 text-lg font-bold">Deleting your data</h2>
         <p class="mt-2 leading-relaxed">
-          To delete your account and its data, contact the admin through the project's GitHub
-          repository.
+          You can delete your account on your account page. Your email address, timetables, records,
+          ratings, requests and reports are deleted at once. Your comments and replies become blank
+          and are no longer linked to you. The replies of others stay. If you sign in again, you
+          start with an empty account.
+        </p>
+        <a href="/account" class="flex min-h-11 w-fit items-center underline underline-offset-4">
+          Open your account page
+        </a>
+        <p class="mt-2 leading-relaxed">
+          A backup made before that still holds your data until the backup is deleted. Your browsers
+          are not cleared: the timetables in them stay or go as after a sign-out, see "In your
+          browser" above.
+        </p>
+        <p class="mt-2 leading-relaxed">
+          The admin account cannot be deleted this way. For anything else about your data, contact
+          the admin through the project's GitHub repository.
         </p>
       </article>
     </Layout>,
