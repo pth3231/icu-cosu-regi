@@ -147,7 +147,7 @@ function row(l: LineResult) {
   );
 }
 
-/** What the counts of the lines leave out. It belongs in the summary, or that could read as complete. */
+/** What the counts leave out: open choices and required courses. In the summary, or that could read as complete. */
 function gaps(rules: Rules, profile: Profile, missing: string[]) {
   const track = rules.tracks.find((t) => t.id === profile.track);
   const open = [
@@ -163,9 +163,8 @@ function gaps(rules: Rules, profile: Profile, missing: string[]) {
     out.push("Credits that depend on the language program are not checked for this choice.");
   }
   if (rules.required.length === 0) out.push("Required courses are not checked.");
-  else if (missing.length > 0) {
-    out.push(`Required and not in your passed courses: ${missing.join(", ")}.`);
-  }
+  else if (missing.length === 0) out.push("Required courses: all passed.");
+  else out.push(`Required and not in your passed courses: ${missing.join(", ")}.`);
   return out;
 }
 

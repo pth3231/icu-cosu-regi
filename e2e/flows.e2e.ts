@@ -391,6 +391,7 @@ test.describe("graduation check", () => {
 
     const check = async () => {
       await expect(status).toContainText("5 of 130 credits");
+      await expect(status).toContainText("Required courses: all passed.");
       await expect(line(page, "Total")).toContainText("125 more");
       await expect(line(page, "Health and Physical Education")).toContainText("2 of 2 creditsMet");
       await expect(line(page, "General Education")).toContainText("3 of 18 credits15 more");
@@ -432,9 +433,10 @@ test.describe("graduation check", () => {
       ["BIO201", "Area course", "1/3"],
     ]);
     await serve(page, (data) => {
-      const again = (code: string) =>
-        data.passed.push({ code, title: "Again", term: "2025A", credits: 3, counted: true });
-      for (const code of ["BIO201", "STH391", "STH391"]) again(code);
+      const again = (code: string, term = "2025A") =>
+        data.passed.push({ code, title: "Again", term, credits: 3, counted: true });
+      for (const code of ["STH391", "STH391"]) again(code);
+      again("BIO201", "other");
       editRules(data, (rules) => {
         for (const m of rules.majors) {
           m.foundation = [m.id === "biology" ? "BIO101" : "CHM101"];
@@ -453,6 +455,10 @@ test.describe("graduation check", () => {
     await expect(line(page, "Area, Biology")).toContainText("3 1/3 of 21 credits17 2/3 more");
     await line(page, "Foundation, Biology").locator("summary").click();
     await expect(line(page, "Foundation, Biology")).toContainText(title);
+    await line(page, "Area, Biology").locator("summary").click();
+    await expect(line(page, "Area, Biology")).toContainText(
+      "BIO201 Again, transfer and other credits, 3 credits",
+    );
     const notes = page.locator("#grad-notes");
     await expect(notes).toContainText("Passed more than once and counted each time: BIO201.");
     await expect(notes).not.toContainText("STH391");
