@@ -25,6 +25,7 @@ privacy.get("/", (c) =>
           <li>Your course ratings: the course, the professor and your scores.</li>
           <li>The comments and replies you write, and when you sent them.</li>
           <li>The comments and replies you report, and the reason.</li>
+          <li>The course changes you report: the course, the term and what you wrote.</li>
           <li>For a professor: their name in the course list, if the admin links it.</li>
         </ul>
         <h2 class="mt-8 text-lg font-bold">What we do not store</h2>

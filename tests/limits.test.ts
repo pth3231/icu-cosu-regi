@@ -48,6 +48,10 @@ const ROWS: Record<string, [number, number]> = {
   "admin: show it again": [3, 2],
   "admin: dismiss 2 reports": [9, 2],
   "delete an account": [236, 10], // 2 for each of the 102 reports, 1 written for each row it owns
+  "open the report form": [1, 0],
+  // The report, its 3 indexes and the day's count.
+  "report a course change": [6, 5],
+  "admin: accept a course report": [3, 2], // with 100 reports waiting
   "admin: save period times": [4, 22],
   "open the timetable, edited period times": [11, 0],
   "change an 8-course plan, edited period times": [15, 1],
@@ -70,6 +74,7 @@ const ROWS: Record<string, [number, number]> = {
   "open /admin/professors": [106, 0], // 1 for each of the 102 accounts
   "open /admin/times": [2, 0],
   "open /admin/moderation": [484, 0], // 51 posts with about 100 reports, and 10 hidden posts
+  "open /admin/course-reports": [51, 0], // the 50 oldest of 100 waiting
 };
 
 // Worker requests for one plan, from opening the page to the last save.

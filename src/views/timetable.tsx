@@ -4,6 +4,7 @@ import { DotsIcon } from "./icons";
 import { Header, Layout, TabBar } from "./layout";
 
 const VISITORS: (Role | "guest")[] = ["guest", "student", "professor", "admin"];
+const detailLink = "flex min-h-11 items-center font-medium underline underline-offset-4";
 
 /**
  * The timetable page. It is built once into a static file (`npm run build:html`), so it opens without
@@ -317,13 +318,14 @@ export const timetablePage = () => (
           </button>
         </div>
         {/* A link, so nothing is asked of the server until it is followed. openDetail points it at the course. */}
-        <a
-          id="tt-detail-ratings"
-          href="/ratings"
-          class="mt-2 flex min-h-11 items-center justify-center font-medium underline underline-offset-4"
-        >
-          Ratings of this course
-        </a>
+        <div class="mt-2 flex flex-wrap justify-center gap-x-6">
+          <a id="tt-detail-ratings" href="/ratings" class={detailLink}>
+            Ratings of this course
+          </a>
+          <a id="tt-detail-report" href="/reports/new" class={detailLink}>
+            Report a change
+          </a>
+        </div>
       </dialog>
       <dialog id="tt-terms-dialog" class="tt-dialog" aria-labelledby="tt-terms-title">
         <h2 id="tt-terms-title" class="text-lg font-bold">

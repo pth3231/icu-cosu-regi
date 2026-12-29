@@ -3,6 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
 import type { Child } from "hono/jsx";
 import { guard, requireUser, requireUserPage } from "../auth/session";
+import { decideReport, listOpenReports, REPORT_KINDS } from "../db/course-reports";
 import { readTimeRows, resetTimes, saveTimes } from "../db/period-times";
 import { listForReview, type ReviewAction, type ReviewPost, reviewPost } from "../db/posts";
 import { listProfessors, setName } from "../db/professor-names";
@@ -21,7 +22,7 @@ import {
   timeRows,
   timesFrom,
 } from "../timetable/schedule";
-import { currentTerm, jstDate, TERM } from "../timetable/terms";
+import { currentTerm, jstDate, TERM, termLabel } from "../timetable/terms";
 import { Layout } from "../views/layout";
 import { MessagePage } from "../views/message";
 import { SignInAgain } from "../views/sign-in-again";
@@ -74,6 +75,9 @@ admin.get("/requests", requireUserPage, adminOnly, async (c) => {
       <div class="mt-6 flex flex-wrap gap-3">
         <a href="/admin/moderation" class="btn btn-quiet">
           Reported comments
+        </a>
+        <a href="/admin/course-reports" class="btn btn-quiet">
+          Course reports
         </a>
         <a href="/admin/professors" class="btn btn-quiet">
           Professor names
@@ -560,6 +564,88 @@ admin.post(
         user={c.get("user")}
         tab="role"
         link={{ href: "/admin/moderation", text: "Back to reported comments" }}
+      />,
+      404,
+    );
+  },
+);
+
+const DECIDED = new Map([
+  [
+    "accepted",
+    "Accepted. The course list is not changed yet: run the catalog update job with dry run off.",
+  ],
+  ["rejected", "Rejected."],
+]);
+
+admin.get("/course-reports", requireUserPage, adminOnly, async (c) => {
+  const open = await listOpenReports(c.env.DB);
+  const done = DECIDED.get(c.req.query("done") ?? "");
+  return c.html(
+    <Layout title="Course reports" user={c.get("user")} tab="role">
+      <h1 class="text-2xl font-bold tracking-tight">Course reports</h1>
+      <p class="mt-2 max-w-prose text-ink-soft">
+        Accepting only records your decision. The course list changes when the catalog update job
+        reads ICUMap again, so run it by hand after you accept.
+      </p>
+      {done && (
+        <p role="status" class="mt-4 rounded-2xl bg-sunken px-4 py-3 font-medium">
+          {done}
+        </p>
+      )}
+      <a href="/admin/requests" class="btn btn-quiet mt-3">
+        Professor requests
+      </a>
+      {open.length === 0 ? (
+        <p class="panel mt-4">Nothing to review</p>
+      ) : (
+        <ul class="mt-4 grid gap-4 md:grid-cols-2">
+          {open.map((r) => {
+            const about = `report of ${r.code}, ${termLabel(r.term)}`;
+            return (
+              <li class="panel min-w-0">
+                <p class="font-medium wrap-anywhere">
+                  {r.code}, {termLabel(r.term)} ({r.term}), no. {r.courseId}
+                </p>
+                <p class="mt-1 text-sm text-ink-soft">{REPORT_KINDS[r.kind]}</p>
+                <p class="mt-3 whitespace-pre-wrap wrap-anywhere">{r.detail}</p>
+                <div class="mt-3 flex flex-wrap gap-3">
+                  <form method="post" action={`/admin/course-reports/${r.id}/accept`}>
+                    <button type="submit" class="btn btn-primary" aria-label={`Accept ${about}`}>
+                      Accept
+                    </button>
+                  </form>
+                  <form method="post" action={`/admin/course-reports/${r.id}/reject`}>
+                    <button type="submit" class="btn btn-quiet" aria-label={`Reject ${about}`}>
+                      Reject
+                    </button>
+                  </form>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Layout>,
+  );
+});
+
+admin.post(
+  "/course-reports/:id{[0-9]{1,16}}/:decision{accept|reject}",
+  requireUser,
+  adminOnly,
+  async (c) => {
+    const decision = c.req.param("decision") === "accept" ? "accepted" : "rejected";
+    if (await decideReport(c.env.DB, Number(c.req.param("id")), decision)) {
+      return c.redirect(`/admin/course-reports?done=${decision}`, 303);
+    }
+    return c.html(
+      <MessagePage
+        title="Nothing was changed"
+        text="This report was already decided or is gone."
+        user={c.get("user")}
+        tab="role"
+        link={{ href: "/admin/course-reports", text: "Back to course reports" }}
       />,
       404,
     );

@@ -50,6 +50,10 @@ async function fill(db: D1Database) {
       `INSERT INTO posts (id, author_id, course_code, instructor, depth, body, hidden_at)
        SELECT id + 2000, id, 'HIDE1', 'HIDE, Hana', 0, 'text', 'x' FROM users WHERE id <= 1010`,
       `INSERT INTO professor_requests (user_id) SELECT id FROM users WHERE id <= 1005`,
+      // A decided and a waiting report from each of them.
+      `INSERT INTO course_reports (user_id, term, course_id, course_code, kind, detail, status)
+       SELECT id, '${TERM}', '30001', 'GEX001', 'room', 'text', 'accepted' FROM users UNION ALL
+       SELECT id, '${TERM}', '30001', 'GEX001', 'room', 'text', 'open' FROM users`,
     ].map((sql) => db.prepare(sql)),
   );
 }
@@ -285,6 +289,17 @@ export async function measureActions() {
     await action("admin: dismiss 2 reports", () =>
       send("POST", "/admin/posts/1005/dismiss", admin),
     );
+    // By the admin: deleting Ann's account below is measured without reports of her own, and one more
+    // account would change what the pages that list accounts read.
+    const reportPath = `/reports/new?term=${TERM}&id=30001`;
+    await action("open the report form", () => send("GET", reportPath, admin));
+    await action("report a course change", () => {
+      const form = new URLSearchParams({ term: TERM, id: "30001", kind: "room", detail: "text" });
+      return send("POST", "/reports", admin, form);
+    });
+    await action("admin: accept a course report", () =>
+      send("POST", "/admin/course-reports/101/accept", admin),
+    );
     const two = (n: number) => String(n).padStart(2, "0");
     const clock = (m: number) => `${two(Math.floor(m / 60))}:${two(m % 60)}`;
     const times = new URLSearchParams(
@@ -326,6 +341,7 @@ export async function measureActions() {
     for (const p of paths) await open(p, ann);
     for (const p of ["/admin/requests", "/admin/professors", "/admin/times", "/admin/moderation"])
       await open(p, admin);
+    await open("/admin/course-reports", admin);
     await action("delete an account", () =>
       send("POST", "/account/delete", ann, new URLSearchParams({ user: own.user, confirm: "yes" })),
     );

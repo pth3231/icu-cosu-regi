@@ -35,6 +35,9 @@ describe("/privacy", () => {
     expect(html).toContain(
       "For a professor: their name in the course list, if the admin links it.",
     );
+    expect(html).toContain(
+      "The course changes you report: the course, the term and what you wrote.",
+    );
   });
 
   it("says who can learn the writer of a rating or a post, and what gives a writer away", async () => {

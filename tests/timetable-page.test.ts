@@ -74,6 +74,11 @@ describe("the timetable page", () => {
     );
   });
 
+  it("has a link to report a change in the course details (#171)", () => {
+    const dialog = /<dialog id="tt-detail".*?<\/dialog>/s.exec(html)?.[0] ?? "";
+    expect(dialog).toMatch(/<a id="tt-detail-report" href="\/reports\/new"[^>]*>Report a change</);
+  });
+
   it("says nothing about its visitor", () => {
     expect(html).not.toMatch(/data-(user|signed-in|today|times)/);
   });

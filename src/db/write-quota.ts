@@ -2,7 +2,7 @@
 export async function countedWrite(
   db: D1Database,
   userId: number,
-  kind: "ratings" | "posts" | "flags",
+  kind: "ratings" | "posts" | "flags" | "course_reports",
   write: D1PreparedStatement,
 ): Promise<boolean> {
   try {
