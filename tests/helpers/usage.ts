@@ -253,9 +253,16 @@ export async function measureActions() {
     await action("admin: approve a request", () =>
       send("POST", "/admin/requests/1001/approve", admin),
     );
+    // Ids are random, and a search in an index reads one row more when a higher id follows. The highest
+    // id for Pat keeps the counts the same on every run.
+    const patId = String(Number.MAX_SAFE_INTEGER);
+    await db
+      .prepare(
+        "INSERT INTO users (id, email, google_sub, role) VALUES (?1, 'pat@icu.ac.jp', 'google:pat@icu.ac.jp', 'professor')",
+      )
+      .bind(patId)
+      .run();
     const pat = await signIn("pat@icu.ac.jp");
-    const patId = String(await idOf("pat@icu.ac.jp"));
-    await db.prepare("UPDATE users SET role = 'professor' WHERE id = ?").bind(patId).run();
     const setName = (name: string) => {
       const form = new URLSearchParams({ name, term: TERM });
       return send("POST", `/admin/professors/${patId}/name`, admin, form);
@@ -320,6 +327,9 @@ export async function measureActions() {
     for (const p of paths) await open(p, ann);
     for (const p of ["/admin/requests", "/admin/professors", "/admin/times", "/admin/moderation"])
       await open(p, admin);
+    await action("delete an account", () =>
+      send("POST", "/account/delete", ann, new URLSearchParams({ user: own.user, confirm: "yes" })),
+    );
     return { actions, pages };
   } finally {
     await dispose();

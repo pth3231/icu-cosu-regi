@@ -29,7 +29,7 @@ Do not start a step until the one before it works.
 
 | Table | Columns |
 |---|---|
-| `users` | `id`, `email` (unique, case-insensitive), `google_sub` (unique), `role`, `session_key` (random, replaced at sign-out), `created_at` |
+| `users` | `id` (random, never given twice), `email` (unique, case-insensitive), `google_sub` (unique), `role`, `session_key` (random, replaced at sign-out), `created_at` |
 | `professor_requests` | `user_id`, `status`, `note` (optional), `created_at`, `decided_at` |
 
 Not saved: name, picture, OAuth tokens, IP address. The user agent is not in the database, but the host keeps it for up to 7 days in the traces of 1 in 10 requests. Its log entry for each request, which can hold the headers and with them the IP address, is turned off (`invocation_logs` in `wrangler.jsonc`). `google_sub` is Google's stable ID, so it survives email renames.
@@ -62,7 +62,9 @@ Not saved: name, picture, OAuth tokens, IP address. The user agent is not in the
 | Manual professor approval | Safe with one admin | Depends on the admin responding. One pending request per user, rate-limited |
 | `google_sub` stored | Robust identity | One more identifier than "only the email" |
 
-**Open.** The real ICU email domain. How deleted accounts' ratings are handled (decide at the ratings milestone).
+**Deleting an account.** The user does it on the account page. Everything the account owns goes with its row, its comments and replies become blank, and its sessions end. The admin account cannot be deleted there.
+
+**Open.** The real ICU email domain.
 
 ## Setup: Google Cloud Console
 

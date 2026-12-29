@@ -49,6 +49,7 @@ const ROWS: Record<string, [number, number]> = {
   "admin: hide a post with 2 reports": [10, 4],
   "admin: show it again": [3, 2],
   "admin: dismiss 2 reports": [9, 2],
+  "delete an account": [236, 10], // 2 for each of the 102 reports, 1 written for each row it owns
   "admin: save period times": [4, 22],
   "open the timetable, edited period times": [11, 0],
   "change an 8-course plan, edited period times": [15, 1],

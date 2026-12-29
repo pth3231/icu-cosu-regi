@@ -201,7 +201,7 @@ GET pages use `requireUserPage` (signed out: 302 to sign-in). POST routes use `r
 | POST `/reports` | student, admin | term, id, kind, detail | 303. 400, 403, 404, 409 already open, 429 |
 | GET `/admin/course-reports` | admin | none | 200: up to 50 open reports, oldest first. 403 |
 | POST `/admin/course-reports/:id/:decision` | admin | `accept` or `reject` | 303. 403, 404 not open |
-| POST `/account/delete` | signed in | `confirm` = `yes` | 303 to `/`, cookie cleared. 400, 403 for the admin |
+| POST `/account/delete` | signed in | user, `confirm` = `yes` | 303 to `/?deleted=yes`, cookie cleared. 400, 403 for the admin |
 
 Notes:
 
@@ -211,7 +211,7 @@ Notes:
 - A post that the viewer reported says so instead of offering the form. A second report by the same user is not counted for the day. The admin sees how many reports a post has and their reasons, not who sent them. Most reports come first, and hidden posts by when they were hidden, newest first.
 - `hide` sets `hidden_at` and resolves the post's open flags, `dismiss` only resolves them, `unhide` clears `hidden_at`. 404 when the post does not exist or its author removed it. Removed posts are not listed for moderation. Replies under a hidden or removed comment stay visible.
 - Unlinking or changing a professor name also clears `shown_name` on that user's posts, in the same batch. Linking the same name again keeps them. A hidden reply shows no name.
-- Account deletion is one batch: blank that user's posts (`body = ''`, `shown_name = NULL`, `deleted_at`), then delete the user. The constraints refuse a delete that skips the first step.
+- Account deletion is one batch: blank that user's posts (`body = ''`, `shown_name = NULL`, `deleted_at`), then delete the user. The constraints refuse a delete that skips the first step. Account ids are random: a number given again would open the unsaved plans that a browser keeps under it.
 - `/ratings`, `/reports`, `/admin` and `/account` send `Cache-Control: private, no-store`. All other headers are the app-wide ones of [the hardening plan](6-hardening.md).
 
 ## Pure functions

@@ -56,10 +56,14 @@ const endSession = (c: Context<SessionEnv>) => {
   deleteCookie(c, COOKIE, HOST_COOKIE);
 };
 
-/** Signs this browser out, then ends the account's sessions everywhere else (one row written). */
-export async function signOut(c: Context<SessionEnv>) {
+export function signOutHere(c: Context<SessionEnv>) {
   endSession(c);
   noteUser(c, 0);
+}
+
+/** Signs this browser out, then ends the account's sessions everywhere else (one row written). */
+export async function signOut(c: Context<SessionEnv>) {
+  signOutHere(c);
   const session = c.get("session");
   if (session) await replaceSessionKey(c.env.DB, session.id, session.key);
 }

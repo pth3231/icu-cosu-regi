@@ -1,4 +1,5 @@
 import type { FlagReason } from "../ratings/rules";
+import { randomId } from "./random-id";
 import type { Group } from "./ratings";
 import { countedWrite } from "./write-quota";
 
@@ -109,12 +110,6 @@ export async function discussedPairings(
   );
 }
 
-/** Random, so that ids give away neither the order of posts nor who wrote two in a row. */
-function randomId(): number {
-  const [high = 0, low = 0] = crypto.getRandomValues(new Uint32Array(2));
-  return (high >>> 11) * 2 ** 32 + low; // 53 bits, the most a number holds exactly
-}
-
 /** The id of the new comment, or "limit" when the daily limit is reached. */
 export async function addComment(
   db: D1Database,
@@ -122,7 +117,7 @@ export async function addComment(
   { code, name }: { code: string; name: string },
   body: string,
 ): Promise<number | "limit"> {
-  const id = randomId();
+  const id = randomId(); // ids give away neither the order of posts nor who wrote two in a row
   // The role comes from the table, so the database refuses a professor.
   const insert = db
     .prepare(

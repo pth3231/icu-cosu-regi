@@ -46,7 +46,8 @@ test.describe("layout", () => {
         [...document.querySelectorAll("a, button, input, select, textarea")]
           .filter((el) => {
             const r = el.getBoundingClientRect();
-            return r.width > 0 && r.height > 0;
+            // A closed disclosure still gives its content a size.
+            return r.width > 0 && r.height > 0 && el.checkVisibility();
           })
           .filter((el) => el.getBoundingClientRect().height < 43.5)
           .map((el) => `${el.tagName} ${el.textContent?.trim().slice(0, 20)}`),
@@ -284,6 +285,47 @@ test.describe("leaving an account", () => {
     await page.goForward().catch(() => undefined);
     await expect(page).not.toHaveURL("/timetable");
     await expect(page.getByText(email)).toHaveCount(0);
+  });
+
+  test("a student deletes the account by keyboard, and signs in to an empty one", async ({
+    page,
+  }, info) => {
+    const messages: string[] = [];
+    page.on("console", (m) => messages.push(m.text()));
+    page.on("pageerror", (e) => messages.push(e.message));
+    const email = `gone-${run}-${info.project.name}@icu.ac.jp`;
+    await devLogin(page, email, "student");
+    await page.goto("/account");
+    const remove = page.getByRole("button", { name: "Delete your account now" });
+    await expect(remove).toBeHidden();
+    await page.getByText("Delete your account", { exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(remove).toBeVisible();
+    const user = await page.locator('form[action="/account/delete"] [name="user"]').inputValue();
+    const sizes = await page.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      small: [...document.querySelectorAll("details :is(summary, label, button)")].filter(
+        (el) => el.getBoundingClientRect().height < 43.5,
+      ).length,
+    }));
+    expect(sizes).toEqual({ overflow: 0, small: 0 });
+
+    await remove.click(); // not confirmed: the browser asks for the tick and sends nothing
+    await expect(page.getByLabel("Delete my account and its data")).toBeFocused();
+    await expect(page).toHaveURL("/account");
+    await page.keyboard.press("Space");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("status")).toContainText("Your account is deleted.");
+    await expect(page.getByRole("link", { name: "Sign in with Google" }).first()).toBeVisible();
+
+    await devLogin(page, email, "student");
+    await page.goto("/account");
+    await expect(page.getByText(email)).toBeVisible();
+    await expect(page.locator('form[action="/account/delete"] [name="user"]')).not.toHaveValue(
+      user,
+    );
+    expect(messages).toEqual([]);
   });
 });
 
