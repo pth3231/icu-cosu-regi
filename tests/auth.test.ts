@@ -238,6 +238,28 @@ describe("GET /auth/callback", () => {
     expect(res.status).toBe(502);
     expect(await res.text()).not.toContain("client-secret-1");
   });
+
+  it.each([
+    ["does not answer in time", "TimeoutError"],
+    ["cannot be reached", "TypeError"],
+  ])("offers to try again when Google %s", async (_, cause) => {
+    const { url, oauth } = await startLogin();
+    const late = AbortSignal.abort(new DOMException("too late", "TimeoutError"));
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(late);
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      if (cause === "TypeError") throw new TypeError("connection lost to client-secret-1");
+      init?.signal?.throwIfAborted();
+      throw new Error("asked without a time limit");
+    });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await call(`/auth/callback?code=abc&state=${url.searchParams.get("state")}`, {
+      headers: { cookie: oauth },
+    });
+    expect(log.mock.calls).toEqual([[`token exchange failed: ${cause}`]]);
+    expect(res.status).toBe(502);
+    expect(await res.text()).toContain("Try again");
+    expect(cookieOf(res, "__Host-session")).toBe("");
+  });
 });
 
 describe("where a sign-in ends", () => {

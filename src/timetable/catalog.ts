@@ -1,5 +1,5 @@
 import { parseSlot } from "./schedule.ts";
-import { type Letter, SEASON } from "./terms.ts";
+import { type Letter, SEASON, TERM } from "./terms.ts";
 
 export type Lang = "J" | "E" | "O" | "";
 
@@ -42,7 +42,7 @@ export const isStrings = (v: unknown): v is string[] =>
 type Rules<T> = Record<keyof T, (v: unknown, of: Partial<T>) => boolean>;
 
 const TOP: Rules<Catalog> = {
-  term: matches(/^\d{4}[SAW]$/), // 2026A
+  term: matches(TERM),
   season: (v, { term }) => v === SEASON[String(term).slice(4) as Letter],
   updated: matches(/^\d{4}-\d{2}-\d{2}$/),
   courses: Array.isArray,

@@ -7,10 +7,8 @@ import type { Env } from "../env";
 import { loadCatalog } from "../timetable/load";
 import { validatePlan } from "../timetable/plan";
 import { timesFrom } from "../timetable/schedule";
+import { currentTerm, jstDate, KEEP_YEARS, TERM, termAge } from "../timetable/terms";
 
-import { currentTerm, jstDate, KEEP_YEARS, termAge } from "../timetable/terms";
-
-const TERM = /^\d{4}[SAW]$/;
 const MAX_BODY = 4096;
 const NAME_MAX = 24;
 

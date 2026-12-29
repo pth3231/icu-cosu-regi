@@ -1,4 +1,3 @@
-import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import type { Bindings } from "../../src/env";
@@ -336,22 +335,11 @@ export async function measureActions() {
   }
 }
 
-/** Runs the project's own build steps, with their output in `dir` instead of `public`. */
-export function buildInto(dir: string) {
-  const { scripts } = JSON.parse(readFileSync("package.json", "utf8")) as {
-    scripts: Record<string, string>;
-  };
-  for (const [name, command] of Object.entries(scripts)) {
-    if (!name.startsWith("build:")) continue;
-    execSync(command.replaceAll("public/", `${dir}/`), { stdio: "pipe" });
-  }
-}
-
-/** Gzip bytes of the scripts and styles a page loads. `dir` holds the built files. */
-export function weigh(html: string, dir: string) {
+/** Gzip bytes of the scripts and styles a page loads, from the last build. */
+export function weigh(html: string) {
   const size = (pattern: RegExp) =>
     [...html.matchAll(pattern)].reduce(
-      (sum, m) => sum + gzipSync(readFileSync(`${dir}${m[1]}`)).length,
+      (sum, m) => sum + gzipSync(readFileSync(`public${m[1]}`)).length,
       0,
     );
   return {

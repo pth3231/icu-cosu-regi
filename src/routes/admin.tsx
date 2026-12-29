@@ -21,7 +21,7 @@ import {
   timeRows,
   timesFrom,
 } from "../timetable/schedule";
-import { currentTerm, jstDate } from "../timetable/terms";
+import { currentTerm, jstDate, TERM } from "../timetable/terms";
 import { Layout } from "../views/layout";
 import { MessagePage } from "../views/message";
 import { SignInAgain } from "../views/sign-in-again";
@@ -317,7 +317,6 @@ admin.post("/times/reset", requireUser, adminOnly, async (c) => {
 });
 
 const MAX_NAME = 2048; // a name of 100 characters, each at most 9 bytes once encoded
-const TERM = /^\d{4}[SAW]$/;
 
 /** Every person the term lists as an instructor, sorted. */
 const peopleOf = ({ courses }: Catalog) =>
@@ -391,7 +390,7 @@ admin.get("/professors", requireUserPage, adminOnly, async (c) => {
                       name="term"
                       value={term}
                       required
-                      pattern="[0-9]{4}[SAW]"
+                      pattern={TERM.source}
                       title="For example 2026A"
                       class="field mt-1 font-normal"
                     />
