@@ -122,7 +122,9 @@ describe("who may use /admin/rules", () => {
     for (const path of PAGES) {
       const res = await call(path, { headers: { cookie } });
       expect(res.status, path).toBe(403);
-      expect(await res.text()).toBe("Admins only");
+      expect(await res.text()).toContain(
+        '<h1 class="text-2xl font-bold tracking-tight">Admins only</h1>',
+      );
     }
     for (const fields of [save(), { intent: "delete", confirm: "yes" }]) {
       expect((await post("/admin/rules/2025", cookie, fields)).status).toBe(403);
@@ -288,7 +290,8 @@ describe("saving", () => {
     const res = await post("/admin/rules/2025", await signInAs("admin"), fields);
     expect(res.status).toBe(422);
     const html = await res.text();
-    expect(html).toContain('role="alert"');
+    // It takes the focus, so a screen reader starts at the problem.
+    expect(html).toMatch(/role="alert"[^>]* autofocus/);
     expect(html).toContain("Nothing was saved");
     expect(typed(html)).toBe(fields.body);
     expect(sourceOf(html)).toBe(fields.source);
@@ -469,12 +472,14 @@ describe("adding a major's courses", () => {
   it("offers it only when the file can be used", async () => {
     const cookie = await signInAs("admin");
     const page = async () => (await call("/admin/rules/2025", { headers: { cookie } })).text();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await page()).not.toContain('value="add-major"');
+    expect(log).not.toHaveBeenCalled(); // no file is normal, a broken one is not
     withMajors();
     const html = await page();
     expect(html).toContain('value="add-major"');
     expect(html).toContain("Biology (import)");
     expect(html).toContain('value="media-communication-culture"');
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     for (const text of ["{}", "not json"]) {
       withMajors(text);
       expect(await page()).not.toContain('value="add-major"');
@@ -489,7 +494,7 @@ describe("adding a major's courses", () => {
     const biology = rules.majors.find((m) => m.id === "biology");
     if (!biology) throw new Error("no biology");
     biology.foundation = ["OWN100", "BIO102"];
-    biology.area = ["OWN400"];
+    biology.area = ["OWN400", "BIO201"];
     const res = await post(
       "/admin/rules/2025",
       await signInAs("admin"),
@@ -502,7 +507,7 @@ describe("adding a major's courses", () => {
     expect(rulesOf(typed(html))).toEqual(rules);
     expect(typed(html)).toContain('"foundation": ["OWN100","BIO102","BIO101"]');
     expect(sourceOf(html)).toBe("typed");
-    expect(html).toMatch(/role="status"[^>]*>Added 3 courses to Biology\. Not saved yet/);
+    expect(html).toMatch(/role="status"[^>]*>Added 2 courses to Biology\. Not saved yet/);
     expect(await contents()).toEqual(seeded());
   });
 
@@ -573,6 +578,7 @@ describe("a database that cannot be read or written", () => {
       const res = await post("/admin/rules/2025", cookie, fields);
       expect(res.status).toBe(500);
       const html = await res.text();
+      expect(html).toMatch(/role="alert"[^>]* autofocus/);
       expect(html).toContain("Nothing was saved");
       expect(typed(html)).toBe(fields.body);
       expect(sourceOf(html)).toBe(SOURCE);

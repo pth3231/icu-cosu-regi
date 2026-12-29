@@ -8,6 +8,7 @@ import { type Line, type Part, parseRules, type Rules } from "../grad/rules";
 import { codesOfMajor, type Majors, validateMajors } from "../timetable/majors";
 import { currentTerm, jstDate } from "../timetable/terms";
 import { Layout } from "../views/layout";
+import { MessagePage } from "../views/message";
 import { SignInAgain } from "../views/sign-in-again";
 import { adminOnly } from "./admin";
 
@@ -28,13 +29,13 @@ export const adminRules = new Hono<Env>();
 /** A short page for a request that cannot be answered. */
 const refuse = (c: Context<Env>, status: ContentfulStatusCode, title: string, text: string) =>
   c.html(
-    <Layout title={title} user={c.get("user")} tab="role">
-      <h1 class="text-2xl font-bold tracking-tight">{title}</h1>
-      <p class="mt-2 text-ink-soft">{text}</p>
-      <a href="/admin/rules" class="btn btn-primary mt-5">
-        Back to graduation rules
-      </a>
-    </Layout>,
+    <MessagePage
+      title={title}
+      text={text}
+      user={c.get("session")}
+      tab="role"
+      link={{ href: "/admin/rules", text: "Back to graduation rules" }}
+    />,
     status,
   );
 
@@ -64,7 +65,7 @@ adminRules.get("/", requireUserPage, adminOnly, async (c) => {
             {rows.map((r) => (
               <li class="panel flex items-center justify-between gap-4">
                 <div class="min-w-0">
-                  <h2 class="font-semibold">{r.entryYear}</h2>
+                  <h2 class="text-lg font-bold">{r.entryYear}</h2>
                   <p class="text-sm text-ink-soft">Saved on {savedOn(r)}</p>
                   <a href={r.sourceUrl} class="wrap-anywhere block py-3 text-sm underline">
                     <span class="sr-only">Source: </span>
@@ -79,7 +80,7 @@ adminRules.get("/", requireUserPage, adminOnly, async (c) => {
           </ul>
         )}
         <form action="/admin/rules/open" class="panel flex flex-col gap-4">
-          <h2 class="text-lg font-semibold">Add a year</h2>
+          <h2 class="text-lg font-bold">Add a year</h2>
           <label class="font-medium">
             Entry year
             <input
@@ -215,13 +216,13 @@ const editor = (
       {done && <Done text={done} />}
       {signedOut && <SignInAgain />}
       {failed && (
-        <p role="alert" class="tt-error">
+        <p role="alert" class="tt-error" tabindex={-1} autofocus>
           Nothing was saved. The server had a problem. Your text is still here: try again in a
           moment.
         </p>
       )}
       {errors.length > 0 && (
-        <div role="alert" id="errors" class="tt-error">
+        <div role="alert" id="errors" class="tt-error" tabindex={-1} autofocus>
           <p>Nothing was saved. Correct this:</p>
           <ul>
             {errors.slice(0, MAX_SHOWN).map((e) => (
@@ -276,7 +277,7 @@ const editor = (
           </button>
           {majors && targets && targets.length > 0 && (
             <fieldset class="mt-4 flex min-w-0 flex-col gap-4">
-              <legend class="text-lg font-semibold">Add the courses of a major</legend>
+              <legend class="text-lg font-bold">Add the courses of a major</legend>
               <p id="add-hint" class="text-ink-soft">
                 Adds 100-level courses to foundation, and 200 and 300-level courses to area, in the
                 text above. Nothing is removed or saved. Course list of {majors.updated}.
@@ -318,7 +319,7 @@ const editor = (
         {saved && (
           <div class="flex min-w-0 flex-col gap-6">
             <section class="panel">
-              <h2 class="text-lg font-semibold">Saved rules</h2>
+              <h2 class="text-lg font-bold">Saved rules</h2>
               <p class="mb-3 text-sm text-ink-soft">Saved on {savedOn(saved)}</p>
               {savedRules?.ok ? (
                 <Summary rules={savedRules.rules} />
@@ -329,7 +330,7 @@ const editor = (
               )}
             </section>
             <form method="post" action={`/admin/rules/${year}`} class="panel">
-              <h2 class="text-lg font-semibold">Delete</h2>
+              <h2 class="text-lg font-bold">Delete</h2>
               <p class="mt-1 text-ink-soft">
                 Students of this year then see no result. This cannot be undone.
               </p>
@@ -339,7 +340,7 @@ const editor = (
                   name="confirm"
                   value="yes"
                   required
-                  class="size-5 flex-none"
+                  class="size-5 flex-none accent-ink"
                 />
                 Yes, delete the rules for {year}
               </label>
