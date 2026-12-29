@@ -411,3 +411,54 @@ test("a student opens ratings from the home page and from the details of a cours
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(other);
   expect(messages).toEqual([]);
 });
+
+test("a student reports a change in a course and the admin accepts it", async ({
+  page,
+  browser,
+  context,
+}, info) => {
+  const messages: string[] = [];
+  const listen = (p: Page) => {
+    p.on("console", (m) => messages.push(m.text()));
+    p.on("pageerror", (e) => messages.push(e.message));
+  };
+  listen(page);
+  const press = info.project.name === "phone" ? "tap" : "click";
+  const detail = `Moved to another room ${run} ${info.project.name}`;
+
+  await setTestDay(context);
+  await devLogin(page, `report-${run}-${info.project.name}@icu.ac.jp`);
+  await page.goto("/timetable");
+  const details = page
+    .locator("#tt-list li")
+    .first()
+    .getByRole("button", { name: /^Details/ });
+  const code = (await details.getAttribute("aria-label"))?.split(" ")[1] ?? "";
+  await details[press]();
+  const link = page.getByRole("link", { name: "Report a change" });
+  // Polled: the dialog scales up as it opens.
+  await expect.poll(async () => (await link.boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
+  await link[press]();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Report a change");
+  await expectGoodLayout(page);
+  await page.getByLabel("What is wrong or has changed").selectOption("room");
+  await page.getByLabel("Details").fill(detail);
+  await page.getByRole("button", { name: "Send report" })[press]();
+  await expect(page.getByText("waiting for the admin")).toBeVisible();
+  await expectGoodLayout(page);
+
+  const adminContext = await browser.newContext(info.project.use);
+  const admin = await adminContext.newPage();
+  listen(admin);
+  await devLogin(admin, `boss-${run}-${info.project.name}@icu.ac.jp`, "admin");
+  await admin.goto("/admin/requests");
+  await admin.getByRole("link", { name: "Course reports" })[press]();
+  const card = admin.getByRole("listitem").filter({ hasText: detail });
+  await expect(card).toContainText(code);
+  await expectGoodLayout(admin);
+  await card.getByRole("button", { name: /^Accept/ })[press]();
+  await expect(admin.getByRole("status")).toContainText("catalog update job");
+  await expect(card).toHaveCount(0);
+  await adminContext.close();
+  expect(messages).toEqual([]);
+});

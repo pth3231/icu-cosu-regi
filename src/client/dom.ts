@@ -17,7 +17,7 @@ export const fail = () => {
 export const el = (tag: string, cls = "", text = "") => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
-  if (text) e.textContent = text;
+  e.textContent = text;
   return e;
 };
 

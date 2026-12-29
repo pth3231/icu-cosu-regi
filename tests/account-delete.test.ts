@@ -55,6 +55,7 @@ const own = ({ id }: Account) =>
     "INSERT INTO professor_names (user_id, instructor) VALUES (?1, 'NAME ' || ?1)",
     "INSERT INTO write_quota (user_id, day, ratings) VALUES (?, '2026-10-01', 40)",
     "INSERT INTO post_flags (post_id, user_id, reason) VALUES (2, ?, 'abuse')",
+    "INSERT INTO course_reports (user_id, term, course_id, course_code, kind, detail) VALUES (?, '2026A', '30001', 'GEX001', 'room', 'text')",
   ].map((sql) => db.prepare(sql).bind(id));
 
 /** How many rows of each table name the account. Asks the database for its tables, so a new one counts. */

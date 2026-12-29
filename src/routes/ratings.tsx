@@ -98,7 +98,7 @@ function parsePairing({ code, name, term }: Fields): Pairing | null {
 }
 
 /** The fields of a form post, or null when it is not a form or holds a field that is not allowed. */
-async function formFields(c: Context<Env>, allowed: string[]): Promise<Fields | null> {
+export async function formFields(c: Context<Env>, allowed: string[]): Promise<Fields | null> {
   if (!FORM.test(c.req.header("content-type") ?? "")) return null;
   // `all` turns a repeated field into a list, which no check accepts.
   const fields = await c.req.parseBody({ all: true });

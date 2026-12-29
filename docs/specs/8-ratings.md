@@ -150,6 +150,7 @@ CREATE TABLE course_reports (
 );
 CREATE UNIQUE INDEX course_reports_one_open ON course_reports (user_id, term, course_id) WHERE status = 'open';
 CREATE INDEX course_reports_status ON course_reports (status, id);
+CREATE INDEX course_reports_user ON course_reports (user_id); -- so deleting an account reads only its own
 ```
 
 **Post ids.** 53 random bits from `crypto.getRandomValues`, so they fit a JavaScript number. Comments are ordered by Japan-time month, newest first, then by id. `created_at` never leaves the server.

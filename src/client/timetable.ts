@@ -1,4 +1,5 @@
 // The script of the timetable page: connects the controls and starts it.
+import type { Course } from "../timetable/catalog";
 import type { Day } from "../timetable/schedule";
 import { jstDate, KEEP_YEARS, openingTerm, sortTerms } from "../timetable/terms";
 import * as seen from "./changes";
@@ -39,6 +40,8 @@ import {
   unknown,
 } from "./terms";
 
+const toggle = (c: Course) => (planIds().includes(c.id) ? removeCourse : addCourse)(c);
+
 function wire() {
   wireDrag();
   // The grid fits the room it has: redraw when that changes (window resize, view switch on a phone).
@@ -77,9 +80,7 @@ function wire() {
       return;
     }
     const c = courseById(b.dataset.add);
-    if (!c) return;
-    if (planIds().includes(c.id)) removeCourse(c);
-    else addCourse(c);
+    if (c) toggle(c);
   });
   onClick("timetable", (e) => {
     const cell = (e.target as HTMLElement).closest<HTMLElement>("[data-period]");
@@ -121,15 +122,14 @@ function wire() {
   });
   onDismiss(changesDlg, closeChanges);
   const dlg = $<HTMLDialogElement>("tt-detail");
-  onClick("tt-detail-close", () => closeDialog(dlg));
+  const closeDetail = () => closeDialog(dlg);
+  onClick("tt-detail-close", closeDetail);
   onClick("tt-detail-remove", () => {
     const c = courseById(dlg.dataset.id);
     closeDialog(dlg, rescueFocus); // it may close before or after the block is gone
-    if (!c) return;
-    if (planIds().includes(c.id)) removeCourse(c);
-    else addCourse(c);
+    if (c) toggle(c);
   });
-  onDismiss(dlg, () => closeDialog(dlg));
+  onDismiss(dlg, closeDetail);
   onClick("tt-edit-terms", openTerms);
   onClick("tt-add-go", addFromTerms);
   onClick("tt-remove", removeFromTerms);

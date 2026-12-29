@@ -15,6 +15,7 @@ import { privacy } from "./routes/privacy";
 import { professor } from "./routes/professor";
 import { ratings } from "./routes/ratings";
 import { records } from "./routes/records";
+import { reports } from "./routes/reports";
 import { HOME, MessagePage } from "./views/message";
 
 const MAX_BODY = 64 * 1024; // a record term of 30 long titles fits; the other routes allow less
@@ -58,6 +59,7 @@ for (const path of [
   "/professor/*",
   "/ratings/*",
   "/records/*",
+  "/reports/*",
 ]) {
   app.use(path, async (c, next) => {
     await next();
@@ -99,6 +101,7 @@ app.route("/privacy", privacy);
 app.route("/professor", professor);
 app.route("/ratings", ratings);
 app.route("/records", records);
+app.route("/reports", reports);
 app.route("/account", account);
 app.route("/", home);
 
