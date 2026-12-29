@@ -24,6 +24,7 @@ privacy.get("/", (c) =>
           </li>
           <li>Your course ratings: the course, the professor and your scores.</li>
           <li>The comments and replies you write, and when you sent them.</li>
+          <li>The comments and replies you report, and the reason.</li>
           <li>For a professor: their name in the course list, if the admin links it.</li>
         </ul>
         <h2 class="mt-8 text-lg font-bold">What we do not store</h2>
@@ -38,7 +39,9 @@ privacy.get("/", (c) =>
         <p class="mt-2 leading-relaxed">
           No page shows who wrote a rating, a comment or a reply. Comments and replies show only the
           month, and a reply by a professor shows a Professor badge. Only the site admin can find
-          out who wrote something, to deal with abuse.
+          out who wrote something, to deal with abuse. The admin page shows the email address of a
+          writer only when a post is reported or hidden. It shows how often and why a post was
+          reported, not who reported it.
         </p>
         <p class="mt-2 leading-relaxed">
           The one exception is a professor who chooses to show their name on a reply. The admin

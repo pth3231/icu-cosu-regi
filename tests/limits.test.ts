@@ -45,6 +45,10 @@ const ROWS: Record<string, [number, number]> = {
   "reply under a name": [15, 7],
   "open a class with 50 comments as a professor": [65, 0], // as a student below, and the linked name
   "admin: remove a name shown on 1 reply": [4, 2],
+  "report a comment": [61, 4], // on a class with 50 comments
+  "admin: hide a post with 2 reports": [10, 4],
+  "admin: show it again": [3, 2],
+  "admin: dismiss 2 reports": [9, 2],
   "admin: save period times": [4, 22],
   "open the timetable, edited period times": [11, 0],
   "change an 8-course plan, edited period times": [15, 1],
@@ -70,6 +74,7 @@ const ROWS: Record<string, [number, number]> = {
   "open /admin/times": [2, 0],
   "open /admin/rules": [3, 0],
   "open /admin/rules/2025": [3, 0],
+  "open /admin/moderation": [484, 0], // 51 posts with about 100 reports, and 10 hidden posts
 };
 
 // Worker requests for one plan, from opening the page to the last save.

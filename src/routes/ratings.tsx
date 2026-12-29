@@ -10,6 +10,7 @@ import {
   type Comment,
   deletePost,
   discussedPairings,
+  flagPost,
   listComments,
   type Post,
   placeOf,
@@ -28,6 +29,8 @@ import type { Env } from "../env";
 import {
   type Criterion,
   cleanBody,
+  FLAG_REASONS,
+  type FlagReason,
   instructorsOf,
   isKnownInCatalog,
   isPerson,
@@ -359,6 +362,32 @@ const monthText = (month: string) =>
     timeZone: "UTC",
   });
 
+const Report = ({ post, kind }: { post: Post; kind: string }) =>
+  post.reported ? (
+    <p class="py-3 text-sm text-ink-soft">You reported this {kind}</p>
+  ) : (
+    <details>
+      <summary class="w-fit py-3 font-medium">Report this {kind}</summary>
+      <form method="post" action={`/ratings/posts/${post.id}/flag`} class="grid gap-3">
+        <p class="text-ink-soft">
+          The admin decides whether to hide it. No one is told who reported it.
+        </p>
+        <label class="font-medium">
+          Reason
+          <select name="reason" required class="field mt-1 font-normal">
+            <option value="">Choose a reason</option>
+            {Object.entries(FLAG_REASONS).map(([value, text]) => (
+              <option value={value}>{text}</option>
+            ))}
+          </select>
+        </label>
+        <button type="submit" class="btn btn-quiet">
+          Report this {kind} now
+        </button>
+      </form>
+    </details>
+  );
+
 const PostText = ({ post, user }: { post: Post; user: number }) => {
   const kind = post.parentId === null ? "comment" : "reply";
   if (post.state === "removed") return <p class="text-ink-soft">Removed by its author</p>;
@@ -393,6 +422,7 @@ const PostText = ({ post, user }: { post: Post; user: number }) => {
           </form>
         </details>
       )}
+      {post.mine === 0 && post.state === "visible" && <Report post={post} kind={kind} />}
     </>
   );
 };
@@ -772,4 +802,25 @@ ratings.post("/posts/:id/delete", requireUser, limitBody, async (c) => {
   // Without this post an old pairing may be gone, and its page with it.
   const gone = (await findPairing(c, { code, name })) instanceof Response;
   return c.redirect(gone ? "/ratings" : `${pairingUrl({ code, name }, page)}#p${commentId}`, 303);
+});
+
+const isReason = (v: unknown): v is FlagReason =>
+  typeof v === "string" && Object.hasOwn(FLAG_REASONS, v);
+
+ratings.post("/posts/:id/flag", requireUser, limitBody, async (c) => {
+  const fields = await formFields(c, ["reason"]);
+  const id = postId(c);
+  if (id === null || !isReason(fields?.reason)) return badRequest(c);
+  const done = await flagPost(c.env.DB, c.get("user").id, id, fields.reason);
+  const place = await placeOf(c.env.DB, id);
+  if (done === "missing" || !place) {
+    return refuse(c, 404, "Not found", "This comment or reply is no longer shown.");
+  }
+  const { code, name, page, commentId } = place;
+  const href = `${pairingUrl({ code, name }, page)}#p${commentId}`;
+  if (done === "limit") {
+    const text = "You have reached the daily limit for reports. Try again tomorrow.";
+    return refuse(c, 429, "Nothing was sent", text, { href, text: `Back to ${code}` });
+  }
+  return c.redirect(href, 303);
 });

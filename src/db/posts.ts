@@ -1,3 +1,4 @@
+import type { FlagReason } from "../ratings/rules";
 import type { Group } from "./ratings";
 import { countedWrite } from "./write-quota";
 
@@ -13,10 +14,11 @@ const LISTED = `depth = 0 AND (deleted_at IS NULL OR EXISTS
   (SELECT 1 FROM posts r WHERE r.parent_id = posts.id AND r.deleted_at IS NULL))`;
 const TAKES_REPLIES = `posts.id = ? AND depth = 0 AND ${VISIBLE}
   AND (SELECT count(*) FROM posts r WHERE r.parent_id = posts.id) < ${MAX_REPLIES}`;
-// Never the writer, the exact time, or the text and the name of a hidden post.
+// Never the writer, the exact time, or the text and the name of a hidden post. ?1 is the viewer.
 const COLUMNS = `id, parent_id AS parentId, ${MONTH} AS month, as_professor AS asProfessor,
   CASE WHEN hidden_at IS NULL THEN body ELSE '' END AS body,
-  CASE WHEN hidden_at IS NULL THEN shown_name END AS shownName, author_id IS ? AS mine,
+  CASE WHEN hidden_at IS NULL THEN shown_name END AS shownName, author_id IS ?1 AS mine,
+  EXISTS (SELECT 1 FROM post_flags WHERE post_id = posts.id AND user_id = ?1) AS reported,
   CASE WHEN deleted_at IS NOT NULL THEN 'removed' WHEN hidden_at IS NOT NULL THEN 'hidden'
     ELSE 'visible' END AS state`;
 
@@ -31,6 +33,8 @@ export type Post = {
   body: string;
   /** Whether the viewer wrote it. */
   mine: 0 | 1;
+  /** Whether the viewer reported it. */
+  reported: 0 | 1;
   state: "visible" | "hidden" | "removed";
 };
 export type Comment = Post & { replies: Post[]; takesReplies: boolean };
@@ -192,4 +196,91 @@ export async function placeOf(db: D1Database, id: number) {
     .bind(id)
     .first<{ code: string; name: string; commentId: number; before: number }>();
   return place && { ...place, page: Math.floor(place.before / PAGE_SIZE) + 1 };
+}
+
+/** Reports a post to the admin. A second report by the same user changes nothing and is not counted. */
+export async function flagPost(
+  db: D1Database,
+  userId: number,
+  id: number,
+  reason: FlagReason,
+): Promise<"done" | "missing" | "limit"> {
+  const post = await db
+    .prepare(
+      `SELECT EXISTS (SELECT 1 FROM post_flags WHERE post_id = posts.id AND user_id = ?) AS reported
+       FROM posts WHERE id = ? AND ${VISIBLE}`,
+    )
+    .bind(userId, id)
+    .first<{ reported: 0 | 1 }>();
+  if (!post) return "missing";
+  if (post.reported) return "done";
+  const insert = db
+    .prepare(
+      `INSERT INTO post_flags (post_id, user_id, reason)
+       SELECT id, ?, ? FROM posts WHERE id = ? AND ${VISIBLE} ON CONFLICT DO NOTHING`,
+    )
+    .bind(userId, reason, id);
+  return (await countedWrite(db, userId, "flags", insert)) ? "done" : "limit";
+}
+
+/** For the admin only: it names the writer. */
+export type ReviewPost = {
+  id: number;
+  kind: "comment" | "reply";
+  code: string;
+  name: string;
+  body: string;
+  email: string;
+  reports: number;
+  /** Each reason once, with commas between. Null when nobody reported it. */
+  reasons: string | null;
+};
+
+/** Up to 50 posts with open reports (most reports first), and the 50 that were hidden last. */
+export async function listForReview(
+  db: D1Database,
+): Promise<{ reported: ReviewPost[]; hidden: ReviewPost[] }> {
+  const columns = `posts.id, CASE depth WHEN 0 THEN 'comment' ELSE 'reply' END AS kind,
+    course_code AS code, posts.instructor AS name, body, email, count(post_id) AS reports,
+    group_concat(DISTINCT reason) AS reasons`;
+  const [reported, hidden] = await db.batch<ReviewPost>([
+    db.prepare(
+      `SELECT ${columns} FROM post_flags JOIN posts ON posts.id = post_id
+         JOIN users ON users.id = author_id
+       WHERE resolved_at IS NULL AND ${VISIBLE}
+       GROUP BY post_id ORDER BY reports DESC, post_id LIMIT 50`,
+    ),
+    db.prepare(
+      `SELECT ${columns} FROM posts JOIN users ON users.id = author_id
+         LEFT JOIN post_flags ON post_id = posts.id
+       WHERE hidden_at IS NOT NULL AND deleted_at IS NULL
+       GROUP BY posts.id ORDER BY hidden_at DESC, posts.id LIMIT 50`,
+    ),
+  ]);
+  return { reported: reported?.results ?? [], hidden: hidden?.results ?? [] };
+}
+
+const SETTLE = `UPDATE post_flags SET resolved_at = datetime('now')
+  WHERE post_id = ? AND resolved_at IS NULL`;
+const REVIEW = {
+  hide: [
+    "UPDATE posts SET hidden_at = datetime('now') WHERE id = ? AND deleted_at IS NULL",
+    SETTLE,
+  ],
+  unhide: ["UPDATE posts SET hidden_at = NULL WHERE id = ? AND deleted_at IS NULL"],
+  dismiss: [SETTLE],
+};
+export type ReviewAction = keyof typeof REVIEW;
+
+/** False when there is no such post or its author removed it. */
+export async function reviewPost(
+  db: D1Database,
+  id: number,
+  action: ReviewAction,
+): Promise<boolean> {
+  const exists = "SELECT 1 FROM posts WHERE id = ? AND deleted_at IS NULL";
+  const [found] = await db.batch(
+    [exists, ...REVIEW[action]].map((sql) => db.prepare(sql).bind(id)),
+  );
+  return found?.results.length === 1;
 }

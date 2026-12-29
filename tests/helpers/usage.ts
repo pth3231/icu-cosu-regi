@@ -44,6 +44,12 @@ async function fill(db: D1Database) {
       `INSERT INTO posts (id, author_id, course_code, instructor, depth, parent_id, parent_depth, body)
        SELECT i + 1000, i, course_code, instructor, 1, id, 0, 'text' FROM
          (SELECT value AS i FROM json_each('[1001,1002,1003,1004,1005,1006,1007,1008,1009,1010]')), posts WHERE id = 1002`,
+      // Two reports of each of the other fifty posts, and ten hidden posts.
+      `INSERT INTO post_flags (post_id, user_id, reason)
+       SELECT id, 1001, 'other' FROM posts WHERE course_code <> 'TALK1' UNION ALL
+       SELECT id, 1002, 'other' FROM posts WHERE course_code <> 'TALK1'`,
+      `INSERT INTO posts (id, author_id, course_code, instructor, depth, body, hidden_at)
+       SELECT id + 2000, id, 'HIDE1', 'HIDE, Hana', 0, 'text', 'x' FROM users WHERE id <= 1010`,
       `INSERT INTO professor_requests (user_id) SELECT id FROM users WHERE id <= 1005`,
     ].map((sql) => db.prepare(sql)),
   );
@@ -263,6 +269,16 @@ export async function measureActions() {
       send("GET", `/ratings/pairing?${new URLSearchParams(talk)}`, pat),
     );
     await action("admin: remove a name shown on 1 reply", () => setName(""));
+    await action("report a comment", () =>
+      send("POST", "/ratings/posts/1002/flag", pat, new URLSearchParams({ reason: "abuse" })),
+    );
+    await action("admin: hide a post with 2 reports", () =>
+      send("POST", "/admin/posts/1003/hide", admin),
+    );
+    await action("admin: show it again", () => send("POST", "/admin/posts/1003/unhide", admin));
+    await action("admin: dismiss 2 reports", () =>
+      send("POST", "/admin/posts/1005/dismiss", admin),
+    );
     const two = (n: number) => String(n).padStart(2, "0");
     const clock = (m: number) => `${two(Math.floor(m / 60))}:${two(m % 60)}`;
     const times = new URLSearchParams(
@@ -315,6 +331,7 @@ export async function measureActions() {
       "/admin/requests",
       "/admin/professors",
       "/admin/times",
+      "/admin/moderation",
       "/admin/rules",
       "/admin/rules/2025",
     ];
