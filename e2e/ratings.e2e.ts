@@ -389,9 +389,18 @@ test("a student opens ratings from the home page and from the details of a cours
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(code);
   await expect(page).toHaveURL(`/ratings/course/${code}?term=2026W`);
 
-  await page.goBack();
-  // The dialog of another course gets that course's link.
+  // The dialog of another course gets that course's link, whatever its code holds.
+  await page.route("**/catalog/2026W.json", async (route) => {
+    const response = await route.fetch();
+    const list = await response.json();
+    list.courses[2].code = "A/B?#%";
+    await route.fulfill({ response, json: list });
+  });
   await page.goto("/timetable");
+  await page.getByRole("button", { name: "Details A/B?#%" })[press]();
+  await expect(link).toHaveAttribute("href", "/ratings/course/A%2FB%3F%23%25?term=2026W");
+  await page.keyboard.press("Escape");
+  await expect(link).toBeHidden();
   const next = page
     .locator("#tt-list li")
     .nth(1)
