@@ -1,9 +1,11 @@
 import { Hono } from "hono";
 import catalog from "../../public/catalog/index.json";
-import { requireUserPage } from "../auth/session";
+import { requireUser, requireUserPage, signOutHere } from "../auth/session";
+import { deleteUser } from "../db/users";
 import type { Env } from "../env";
 import { WeekPreview } from "../views/icons";
 import { Layout } from "../views/layout";
+import { MessagePage } from "../views/message";
 
 export const home = new Hono<Env>();
 export const account = new Hono<Env>();
@@ -30,6 +32,12 @@ home.get("/", (c) => {
   const user = session && { role: session.role };
   return c.html(
     <Layout title="ICU Course Registration" user={user} tab="home">
+      {!user && c.req.query("deleted") && (
+        <p role="status" class="mb-4 rounded-2xl bg-sunken px-4 py-3 font-medium">
+          Your account is deleted. Timetables kept on this device may stay on it: clear the site
+          data to remove them.
+        </p>
+      )}
       {user ? (
         <div class="grid gap-6 md:grid-cols-[1.4fr_1fr]">
           <section class="panel self-start">
@@ -103,6 +111,9 @@ home.get("/", (c) => {
   );
 });
 
+const ADMIN_STAYS =
+  "The admin account cannot be deleted here, because the site needs its admin to handle requests and reports.";
+
 // The profile page: the phone's account tab and the header's Account link lead here.
 account.get("/", requireUserPage, (c) => {
   const user = c.get("user");
@@ -132,6 +143,66 @@ account.get("/", requireUserPage, (c) => {
           </a>
         </p>
       </div>
+      <section class="panel mt-4 max-w-md">
+        {user.role === "admin" ? (
+          <p class="text-sm text-ink-soft">{ADMIN_STAYS}</p>
+        ) : (
+          <details>
+            <summary class="w-fit py-3 font-medium">Delete your account</summary>
+            <form method="post" action="/account/delete" class="grid gap-3">
+              <input type="hidden" name="user" value={String(user.id)} />
+              <p>
+                Your timetables, records, ratings, requests and reports are deleted. Your comments
+                and replies become blank, and the replies of others stay. This cannot be undone.
+              </p>
+              {user.role === "professor" && (
+                <p>If you sign in again, you must ask for the professor role again.</p>
+              )}
+              <label class="flex min-h-11 items-center gap-3 font-medium">
+                <input
+                  type="checkbox"
+                  name="confirm"
+                  value="yes"
+                  required
+                  autocomplete="off"
+                  class="size-5 accent-ink"
+                />
+                Delete my account and its data
+              </label>
+              <button type="submit" class="btn btn-quiet">
+                Delete your account now
+              </button>
+            </form>
+          </details>
+        )}
+      </section>
     </Layout>,
   );
+});
+
+account.post("/delete", requireUser, async (c) => {
+  const user = c.get("user");
+  const refuse = (status: 400 | 403, text: string) =>
+    c.html(
+      <MessagePage
+        title="Nothing was deleted"
+        text={text}
+        user={user}
+        tab="account"
+        link={{ href: "/account", text: "Back to your account" }}
+      />,
+      status,
+    );
+  if (user.role === "admin") return refuse(403, ADMIN_STAYS);
+  const { user: owner, confirm, ...extra } = await c.req.parseBody();
+  if (confirm !== "yes" || Object.keys(extra).length > 0) {
+    return refuse(400, "Tick the box to confirm, then try again.");
+  }
+  // An open page must not delete the account of whoever has signed in since.
+  if (owner !== String(user.id)) {
+    return refuse(403, "This form was opened by another account. Open the page again and retry.");
+  }
+  await deleteUser(c.env.DB, user.id);
+  signOutHere(c);
+  return c.redirect("/?deleted=yes", 303);
 });

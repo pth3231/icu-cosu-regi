@@ -74,9 +74,11 @@ export default defineConfig({
       },
     },
   ],
-  // A private database and fake settings, so nothing here touches .dev.vars or real data.
+  // A private database and fake settings, so nothing here touches .dev.vars or real data. It starts
+  // empty, as in CI: comments left by earlier runs push new ones off the first page.
   webServer: {
     command: [
+      "rm -rf .wrangler/e2e",
       "npx wrangler d1 migrations apply DB --local --persist-to .wrangler/e2e",
       "npm run build",
       `npx wrangler dev --port ${PORT} --inspector-port 9330 --persist-to .wrangler/e2e --var ENVIRONMENT:dev --var SESSION_SECRET:e2e-secret-e2e-secret-e2e-secret --var GOOGLE_CLIENT_ID:e2e --var GOOGLE_CLIENT_SECRET:e2e --var ADMIN_EMAIL:`,
