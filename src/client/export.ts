@@ -7,12 +7,12 @@ import { $, closeDialog, el, root } from "./dom";
 import * as plans from "./plans";
 import { coursesOf, me, planCourses, planIds, slotNo, state, times } from "./state";
 
-/** Saves text as a file the browser downloads. No request is made. */
-export function downloadFile(name: string, text: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+/** Saves the calendar as a file the browser downloads. No request is made. */
+export function downloadCalendar() {
+  const url = URL.createObjectURL(new Blob([calendarText], { type: "text/calendar" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = name;
+  link.download = `icu-${state.term}-plan${slotNo()}.ics`;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000); // some browsers need the link a while
 }
@@ -31,7 +31,7 @@ export function setView(view: "courses" | "plan") {
 }
 
 // The Calendar dialog: the plan as a calendar file. The file is built when the dialog opens.
-export let calendarText = "";
+let calendarText = "";
 
 export function openCalendar() {
   const dates = TERM_DATES[state.term];

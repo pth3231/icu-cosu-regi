@@ -81,6 +81,8 @@ describe("the draft store", () => {
         "2026A/2": { name: "x".repeat(40), courseIds: [], savedAt: null, dirty: false },
         "2026A/3": { name: "", courseIds: [5], savedAt: null, dirty: false },
         "bad/1": { name: "", courseIds: [], savedAt: null, dirty: false },
+        "2026X/1": { name: "", courseIds: [], savedAt: null, dirty: false },
+        "2026S/1": { name: "", courseIds: Array(21).fill("1"), savedAt: null, dirty: false },
       },
     };
     const s = parseStore(JSON.stringify(bad));
