@@ -70,7 +70,7 @@ const ROWS: Record<string, [number, number]> = {
   "open /ratings/professor?name=TALK%2C+Taro": [106, 0], // 2 for each of the 51 courses with comments
   "open /ratings/pairing?code=TALK1&name=TALK%2C+Taro": [64, 0], // 21 of the 50 comments and 10 replies
   "open /privacy": [0, 0],
-  // Only what waits is read: here 100 course reports and 100 reports of 50 posts.
+  // What waits (here 100 course reports and 100 reports of 50 posts) and every professor request.
   "open /admin": [302, 0],
   "open /admin/requests": [17, 0],
   "open /admin/professors": [106, 0], // 1 for each of the 102 accounts
