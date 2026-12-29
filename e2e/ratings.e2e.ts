@@ -1,5 +1,5 @@
 import type { Course } from "../src/timetable/catalog";
-import { expect, type Page, test } from "./test";
+import { expect, type Page, setTestDay, test } from "./test";
 
 const run = Math.random().toString(36).slice(2, 8);
 
@@ -340,5 +340,74 @@ test("a student reports a comment, and the admin hides it, shows it again and di
   await expect(card).toHaveCount(0);
   await student.reload();
   await expect(student.locator(thread)).toContainText(`Rude ${run} ${info.project.name}`);
+  expect(messages).toEqual([]);
+});
+
+test("a student opens ratings from the home page and from the details of a course", async ({
+  page,
+  context,
+}, info) => {
+  const messages: string[] = [];
+  const requests: string[] = [];
+  page.on("console", (m) => messages.push(m.text()));
+  page.on("pageerror", (e) => messages.push(e.message));
+  page.on("request", (r) => requests.push(new URL(r.url()).pathname));
+  const press = info.project.name === "phone" ? "tap" : "click";
+
+  await setTestDay(context);
+  await devLogin(page, `entry-${run}-${info.project.name}@icu.ac.jp`);
+  await expectGoodLayout(page);
+  expect(requests.filter((path) => path.startsWith("/ratings"))).toEqual([]);
+  await page.getByRole("link", { name: /^Ratings/ })[press]();
+  await expect(page).toHaveURL("/ratings");
+
+  await page.goto("/timetable");
+  // Not the term the page opens on: the link is for whichever term is open.
+  const term = page.getByRole("button", { name: "2026 Winter" });
+  await term[press]();
+  await expect(term).toHaveAttribute("aria-pressed", "true");
+  const details = page
+    .locator("#tt-list li")
+    .first()
+    .getByRole("button", { name: /^Details/ });
+  await expect(details).toBeVisible();
+  const code = (await details.getAttribute("aria-label"))?.split(" ")[1] ?? "";
+  await page.waitForLoadState("networkidle");
+  const before = requests.length;
+
+  await details.focus();
+  await page.keyboard.press("Enter");
+  const link = page.getByRole("link", { name: "Ratings of this course" });
+  await expect(link).toHaveAttribute("href", `/ratings/course/${code}?term=2026W`);
+  // Polled: the dialog scales up as it opens.
+  await expect.poll(async () => (await link.boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(link).toBeFocused();
+  expect(requests.slice(before)).toEqual([]);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(code);
+  await expect(page).toHaveURL(`/ratings/course/${code}?term=2026W`);
+
+  // The dialog of another course gets that course's link, whatever its code holds.
+  await page.route("**/catalog/2026W.json", async (route) => {
+    const response = await route.fetch();
+    const list = await response.json();
+    list.courses[2].code = "A/B?#%";
+    await route.fulfill({ response, json: list });
+  });
+  await page.goto("/timetable");
+  await page.getByRole("button", { name: "Details A/B?#%" })[press]();
+  await expect(link).toHaveAttribute("href", "/ratings/course/A%2FB%3F%23%25?term=2026W");
+  await page.keyboard.press("Escape");
+  await expect(link).toBeHidden();
+  const next = page
+    .locator("#tt-list li")
+    .nth(1)
+    .getByRole("button", { name: /^Details/ });
+  await next[press]();
+  const other = (await next.getAttribute("aria-label"))?.split(" ")[1] ?? "";
+  await link[press]();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(other);
   expect(messages).toEqual([]);
 });

@@ -316,6 +316,14 @@ export const timetablePage = () => (
             Close
           </button>
         </div>
+        {/* A link, so nothing is asked of the server until it is followed. openDetail points it at the course. */}
+        <a
+          id="tt-detail-ratings"
+          href="/ratings"
+          class="mt-2 flex min-h-11 items-center justify-center font-medium underline underline-offset-4"
+        >
+          Ratings of this course
+        </a>
       </dialog>
       <dialog id="tt-terms-dialog" class="tt-dialog" aria-labelledby="tt-terms-title">
         <h2 id="tt-terms-title" class="text-lg font-bold">

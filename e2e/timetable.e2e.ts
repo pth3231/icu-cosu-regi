@@ -5,24 +5,10 @@ import { blocksOf } from "../src/timetable/grid";
 import { canAdd, clashes, formatCredits, totalCredits } from "../src/timetable/plan";
 import { type Day, OFFICIAL, slotRange, type Times, timeRows } from "../src/timetable/schedule";
 import { formatSlots } from "../src/timetable/terms";
-import { type BrowserContext, expect, type Page, type TestInfo, test } from "./test";
+import { expect, type Page, setTestDay, type TestInfo, test } from "./test";
 
 const run = Math.random().toString(36).slice(2, 8);
 
-/** The tests use 2026A, so it has to stay the current term: every answer the page takes the date from says so. */
-const setTestDay = (context: BrowserContext) =>
-  context.addInitScript(() => {
-    const real = window.fetch;
-    window.fetch = async (...args) => {
-      const res = await real(...args);
-      if (args[0] === "/api/me" && res.ok)
-        return Response.json({ ...(await res.json()), today: "2026-10-01" });
-      if (args[0] !== "/catalog/index.json") return res;
-      const headers = new Headers(res.headers);
-      headers.set("date", "Thu, 01 Oct 2026 03:00:00 GMT");
-      return new Response(res.body, { status: res.status, headers });
-    };
-  });
 test.beforeEach(({ context }) => setTestDay(context));
 
 // Real catalog files are static assets. Tests read what is there and never rely on particular courses.

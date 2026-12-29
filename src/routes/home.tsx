@@ -58,6 +58,9 @@ home.get("/", (c) => {
             <a href="/records" class="btn btn-quiet justify-start">
               Records: the courses you have taken
             </a>
+            <a href="/ratings" class="btn btn-quiet justify-start">
+              Ratings: courses and instructors
+            </a>
             {user.role === "student" && (
               <a href="/professor" class="btn btn-quiet justify-start">
                 Teach at ICU? Request the professor role

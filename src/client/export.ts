@@ -10,10 +10,8 @@ import { coursesOf, me, planCourses, planIds, slotNo, state, times } from "./sta
 /** Saves the calendar as a file the browser downloads. No request is made. */
 export function downloadCalendar() {
   const url = URL.createObjectURL(new Blob([calendarText], { type: "text/calendar" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `icu-${state.term}-plan${slotNo()}.ics`;
-  link.click();
+  const download = `icu-${state.term}-plan${slotNo()}.ics`;
+  Object.assign(el("a"), { href: url, download }).click();
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000); // some browsers need the link a while
 }
 
@@ -95,7 +93,7 @@ export function renderSheet() {
           td.replaceChildren(...(text.match(/[^,]+,?/g) ?? []).flatMap((s) => [s, el("wbr")]));
         else td.textContent = text;
         td.dataset.label = label;
-        tr.appendChild(td);
+        tr.append(td);
       }
       return tr;
     }),

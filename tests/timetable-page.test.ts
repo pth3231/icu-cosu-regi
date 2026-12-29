@@ -66,6 +66,14 @@ describe("the timetable page", () => {
     );
   });
 
+  // Its script points it at the course that is open (e2e/ratings.e2e.ts).
+  it("has a ratings link in the course details (#209)", () => {
+    const dialog = /<dialog id="tt-detail".*?<\/dialog>/s.exec(html)?.[0] ?? "";
+    expect(dialog).toMatch(
+      /<a id="tt-detail-ratings" href="\/ratings"[^>]*>Ratings of this course</,
+    );
+  });
+
   it("says nothing about its visitor", () => {
     expect(html).not.toMatch(/data-(user|signed-in|today|times)/);
   });

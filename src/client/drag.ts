@@ -1,6 +1,6 @@
 import type { Course } from "../timetable/catalog";
 import { canAdd } from "../timetable/plan";
-import { $, root } from "./dom";
+import { $, el, root } from "./dom";
 import { renderPlan, setDragging } from "./grid";
 import { addCourse, clashTimer, removeCourse } from "./plan-ui";
 import { courseById, planCourses, times } from "./state";
@@ -69,13 +69,12 @@ function makeDraggable(root: HTMLElement, o: DragOptions) {
         for (const k of Object.keys(n.dataset)) delete n.dataset[k];
       }
       copy.style.cssText = "position:static;margin:0;width:100%;height:100%;";
-      ghost = document.createElement("div");
-      ghost.className = "tt-ghost-drag";
+      ghost = el("div", "tt-ghost-drag");
       ghost.ariaHidden = "true";
       ghost.style.width = `${r.width}px`;
       ghost.style.height = `${r.height}px`;
-      ghost.appendChild(copy);
-      document.body.appendChild(ghost);
+      ghost.append(copy);
+      document.body.append(ghost);
       ghost.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`;
       item.classList.add("tt-dragging");
     }
