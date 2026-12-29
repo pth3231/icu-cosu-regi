@@ -124,7 +124,7 @@ describe("who may rate", () => {
     expect((await remove(LISTED, "")).status).toBe(401);
     // A page, so that a session that ended is no dead end.
     expect(await (await rate({}, "")).text()).toMatch(
-      /Nothing was changed.*<a href="\/auth\/login"[^>]*>Sign in<\/a>/s,
+      /changed nothing.*<a href="\/auth\/login"[^>]*>Sign in<\/a>/s,
     );
     expect(await stored()).toEqual([]);
   });

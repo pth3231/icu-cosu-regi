@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { Child } from "hono/jsx";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { guard, requireUser, requireUserPage } from "../auth/session";
+import { guard, requireUser, requireUserPage, signedOut } from "../auth/session";
 import {
   addComment,
   addReply,
@@ -715,7 +715,7 @@ async function commentFields(c: Context<Env>) {
 }
 const requireUserComment = guard(async (c) => {
   const sent = await commentFields(c);
-  if (!sent) return c.text("Sign in required", 401);
+  if (!sent) return signedOut(c);
   return keepTyped(c, 401, <SignInAgain />, <CommentForm {...sent} />);
 });
 
@@ -759,7 +759,7 @@ async function replyFields(c: Context<Env>) {
 }
 const requireUserReply = guard(async (c) => {
   const sent = await replyFields(c);
-  if (!sent) return c.text("Sign in required", 401);
+  if (!sent) return signedOut(c);
   return keepTyped(c, 401, <SignInAgain />, <ReplyForm {...sent} />);
 });
 
