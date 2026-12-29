@@ -1,12 +1,10 @@
 // What the app may cost. Lower a limit when a change makes something cheaper; raising one needs a reason.
 // `npm run measure` prints the current numbers.
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import type { Use } from "./helpers/rows";
-import { buildInto, measureActions, weigh } from "./helpers/usage";
+import { measureActions, weigh } from "./helpers/usage";
 
 // D1 rows per action: [read, written]. The free plan has 5 million and 100,000 a day.
 const ROWS: Record<string, [number, number]> = {
@@ -86,14 +84,10 @@ const MAJORS_SCRIPT = 2_100; // loaded after the page, and only when there are m
 
 let actions: Record<string, Use>;
 let pages: Record<string, string>;
-let dir: string;
 
 beforeAll(async () => {
-  dir = mkdtempSync(join(tmpdir(), "limits-"));
-  buildInto(dir); // CI runs the tests before the build, so public/ may be empty or old
   ({ actions, pages } = await measureActions());
 }, 60_000);
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe("D1 rows", () => {
   it("has a limit for every measured action", () => {
@@ -115,25 +109,25 @@ describe("Worker requests", () => {
 describe("page size", () => {
   it("finds the files a page loads", () => {
     // Otherwise a page would pass every limit with 0 bytes.
-    expect(weigh(pages["/timetable"] ?? "", dir).script).toBeGreaterThan(1000);
-    expect(weigh(pages["/timetable"] ?? "", dir).style).toBeGreaterThan(1000);
+    expect(weigh(pages["/timetable"] ?? "").script).toBeGreaterThan(1000);
+    expect(weigh(pages["/timetable"] ?? "").style).toBeGreaterThan(1000);
   });
 
   it("takes styles from the app source only", () => {
     // This file names a class the app does not use. Text outside src must not change the stylesheet.
     const [, name = ""] = /href="(\/assets\/[^"]+\.css)"/.exec(pages["/"] ?? "") ?? [];
-    const css = readFileSync(join(dir, name), "utf8");
+    const css = readFileSync(`public${name}`, "utf8");
     expect(css).not.toContain("mt-\\[1234px\\]"); // mt-[1234px]
     expect(css).toContain(".text-ink-soft");
   });
 
   it("stays within the limits", () => {
     for (const [path, html] of Object.entries(pages)) {
-      const { script, style } = weigh(html, dir);
+      const { script, style } = weigh(html);
       expect(script, `script on ${path}`).toBeLessThanOrEqual(SCRIPT[path] ?? 0);
       expect(style, `style on ${path}`).toBeLessThanOrEqual(STYLE);
     }
     const [, majors = ""] = /data-majors="([^"]+)"/.exec(pages["/timetable"] ?? "") ?? [];
-    expect(gzipSync(readFileSync(join(dir, majors))).length).toBeLessThanOrEqual(MAJORS_SCRIPT);
+    expect(gzipSync(readFileSync(`public${majors}`)).length).toBeLessThanOrEqual(MAJORS_SCRIPT);
   });
 });
