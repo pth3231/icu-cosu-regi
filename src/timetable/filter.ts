@@ -10,10 +10,6 @@ export type Query = {
   /** With `super`, only the super classes of that time count. */
   slot?: (Range & { super?: boolean }) | null;
   plan?: Course[];
-  /** Major ids; with any picked, a course must belong to one of them. */
-  majors?: string[];
-  /** Major ids of each course, by course code. */
-  majorsOf?: Record<string, string[]>;
 };
 
 const fold = (s: string) => s.normalize("NFKC").toLowerCase();
@@ -29,12 +25,9 @@ export function searchCourses(courses: Course[], q: Query, times: Times): Course
   const words = fold(q.text ?? "")
     .split(/\s+/)
     .filter(Boolean);
-  const picked = q.majors ?? [];
   return courses
     .filter((c) => {
       if (q.lang && c.lang !== q.lang) return false;
-      if (picked.length && !(q.majorsOf?.[c.code] ?? []).some((m) => picked.includes(m)))
-        return false;
       if (q.slot && !(meets(c, q.slot, times) && canAdd(q.plan ?? [], c, times).ok)) return false;
       const hay = fold([c.code, c.section, c.title, c.titleJa, ...c.instructors].join(" "));
       return words.every((w) => hay.includes(w));
@@ -45,4 +38,15 @@ export function searchCourses(courses: Course[], q: Query, times: Times): Course
         a.section.localeCompare(b.section) ||
         a.id.localeCompare(b.id),
     );
+}
+
+/** With majors picked, keeps the courses that belong to any of them. */
+// Apart from searchCourses so the page script, at its size limit, leaves it out until it is used.
+export function ofMajors(
+  courses: Course[],
+  picked: string[],
+  majorsOf: Record<string, string[]>,
+): Course[] {
+  if (!picked.length) return courses;
+  return courses.filter((c) => majorsOf[c.code]?.some((m) => picked.includes(m)));
 }

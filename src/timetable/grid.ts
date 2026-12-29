@@ -2,6 +2,7 @@ import type { Course } from "./catalog";
 import type { AddResult } from "./plan";
 import { clashes } from "./plan";
 import { DAYS, type Day, parseSlot, type Span, slotRange, type Times } from "./schedule";
+import { DAY_NAME } from "./terms";
 
 export type Block = {
   id: string;
@@ -19,18 +20,8 @@ export function blocksOf(plan: Course[], times: Times): Block[] {
     c.slots.flatMap((text) => {
       const slot = parseSlot(text);
       if (!slot) return [];
-      const r = slotRange(slot, times);
-      return [
-        {
-          id: c.id,
-          code: c.code,
-          day: r.day,
-          start: r.start,
-          end: r.end,
-          super: slot.super,
-          practice: !!c.practice?.includes(text),
-        },
-      ];
+      const practice = !!c.practice?.includes(text);
+      return [{ id: c.id, code: c.code, ...slotRange(slot, times), super: slot.super, practice }];
     }),
   );
 }
@@ -101,16 +92,11 @@ export function periodRows(times: Times, shape: { start: number; end: number }):
   return tops.map((row, i) => ({ ...row, end: tops[i + 1]?.start ?? shape.end }));
 }
 
-const DAY_FULL: Record<Day, string> = {
-  M: "Monday",
-  TU: "Tuesday",
-  W: "Wednesday",
-  TH: "Thursday",
-  F: "Friday",
-  SA: "Saturday",
-};
 /** Minutes since midnight as "13:20". */
 export const clock = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+
+export const clockRange = (at: { start: number; end: number }) =>
+  `${clock(at.start)} to ${clock(at.end)}`;
 
 /** What to tell the student when `course` cannot join `plan`. Empty when it can. */
 export function refusalMessage(
@@ -128,8 +114,7 @@ export function refusalMessage(
   const mine = blocksOf([course], times);
   for (const b of blocksOf([other], times)) {
     const hit = mine.find((m) => m.day === b.day && m.start < b.end && b.start < m.end);
-    if (hit)
-      return `Clashes with ${other.code} on ${DAY_FULL[b.day]}, ${clock(b.start)} to ${clock(b.end)}.`;
+    if (hit) return `Clashes with ${other.code} on ${DAY_NAME[b.day]}, ${clockRange(b)}.`;
   }
   return `Clashes with ${other.code}.`;
 }

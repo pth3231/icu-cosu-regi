@@ -11,7 +11,7 @@ const COOKIE = "session"; // sent as __Host-session
 const DAY = 24 * 60 * 60;
 const IDLE = 7 * DAY; // renewed while the student keeps using the site ...
 const LONGEST = 30 * DAY; // ... but a new sign-in is needed this long after the last one
-const HOST_COOKIE = { prefix: "host", path: "/", secure: true, sameSite: "Lax" } as const;
+export const HOST_COOKIE = { prefix: "host", path: "/", secure: true, sameSite: "Lax" } as const;
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 /** A signing key for each cookie, so a value signed for one is never accepted as another. */
@@ -54,8 +54,6 @@ export async function startSession(
 
 const endSession = (c: Context<SessionEnv>) => {
   deleteCookie(c, COOKIE, HOST_COOKIE);
-  // Back must not show the last user's pages. Never "storage": it holds guest plans and drafts.
-  c.header("Clear-Site-Data", '"cache"');
 };
 
 /** Signs this browser out, then ends the account's sessions everywhere else (one row written). */
@@ -113,7 +111,8 @@ export const guard = (refuse: (c: Context<SessionEnv>) => Response | Promise<Res
     }
     const now = nowSeconds();
     const exp = Math.min(now + IDLE, session.start + LONGEST);
-    if (exp - session.exp >= DAY) await writeSession(c, user, session.start, exp, now);
+    if (exp - session.exp >= DAY || user.role !== session.role)
+      await writeSession(c, user, session.start, exp, now);
     c.set("user", user);
     await next();
   });
@@ -122,3 +121,7 @@ export const guard = (refuse: (c: Context<SessionEnv>) => Response | Promise<Res
 export const requireUser = guard((c) => c.text("Sign in required", 401));
 // For pages: sends the visitor to sign in.
 export const requireUserPage = guard((c) => c.redirect("/auth/login", 302));
+
+/** False once the signed-in account has sent too many changes this minute (limit in wrangler.jsonc). */
+export const mayWrite = async (c: Context<SessionEnv>) =>
+  (await c.env.WRITES.limit({ key: String(c.get("user").id) })).success;

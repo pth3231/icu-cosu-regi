@@ -22,13 +22,24 @@ describe("/privacy", () => {
     }
   });
 
-  it("lists saved timetables and records as stored today", async () => {
+  it("lists saved timetables, records, ratings and posts as stored today", async () => {
     const html = await (await app.request("/privacy", {}, env)).text();
     expect(html).toContain(
       "The courses you record as taken: term, code, title, credits, and passed or not passed. No grades.",
     );
     expect(html).toContain("Your saved timetables.");
-    expect(html).toContain("Later: your course ratings.");
+    expect(html).toContain("Your course ratings: the course, the professor and your scores.");
+    expect(html).not.toContain("Later:");
+    expect(html).toContain("The comments and replies you write, and when you sent them.");
+  });
+
+  it("says who can learn the writer of a rating or a post, and what gives a writer away", async () => {
+    const html = (await (await app.request("/privacy", {}, env)).text()).replace(/\s+/g, " ");
+    expect(html).toContain("No page shows who wrote a rating, a comment or a reply.");
+    expect(html).toContain("only the month");
+    expect(html).toContain("when a comment appears or a score moves");
+    expect(html).toContain("a score where everyone agrees tells what each of them gave");
+    expect(html).toContain("The replies of others stay");
   });
 
   it("says how long a sign-in lasts and what stays in the browser", async () => {
@@ -48,8 +59,8 @@ describe("/privacy", () => {
     expect(html).toContain("what you save here");
   });
 
-  it("is linked from the home page", async () => {
+  it("is linked beside the sign-in button on the home page", async () => {
     const html = await (await app.request("/", {}, env)).text();
-    expect(html).toContain('href="/privacy"');
+    expect(html).toMatch(/href="\/auth\/login"(?:(?!<\/div>).)*href="\/privacy"/s);
   });
 });

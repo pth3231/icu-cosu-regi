@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { noAssets } from "./helpers/assets";
-import { createTestDb } from "./helpers/db";
+import { createTestDb, noLimit } from "./helpers/db";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -40,6 +40,7 @@ beforeAll(async () => {
   env = {
     DB: db,
     SESSION_SECRET: "test-secret-test-secret-test-secret",
+    WRITES: noLimit,
     GOOGLE_CLIENT_ID: "client-1",
     GOOGLE_CLIENT_SECRET: "client-secret-1",
     ICU_EMAIL_DOMAIN: "icu.ac.jp",
@@ -88,6 +89,12 @@ describe("professor role request", () => {
     ]);
     const html = await (await call("/professor", { headers: { cookie } })).text();
     expect(html).toContain("pending");
+  });
+
+  it("counts a line break as one character, as the form field does", async () => {
+    const note = `${"a".repeat(495)}\r\n\r\nend`; // 502 sent, 500 as typed
+    await ask(await signInAs("ann@icu.ac.jp", "student"), { note });
+    expect((await requests())[0]?.note).toBe(note.replaceAll("\r\n", "\n"));
   });
 
   it("works without a note and cuts a long note to 500 characters", async () => {

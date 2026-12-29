@@ -67,7 +67,7 @@ jobs:
         run: .github/scripts/open-catalog-pr.sh
         env:
           GH_TOKEN: ${{ secrets.CATALOG_BOT_TOKEN }}
-          TARGET: ${{ vars.CATALOG_TARGET_BRANCH || 'main' }}
+          TARGET: main
           ISSUE: "89"
           VERDICT: ${{ needs.scrape.outputs.verdict }}
           REPO: ${{ github.repository }}

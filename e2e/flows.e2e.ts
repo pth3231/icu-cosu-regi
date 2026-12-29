@@ -46,8 +46,7 @@ test.describe("layout", () => {
         [...document.querySelectorAll("a, button, input, select, textarea")]
           .filter((el) => {
             const r = el.getBoundingClientRect();
-            const inFooterText = el.closest("footer");
-            return r.width > 0 && r.height > 0 && !inFooterText;
+            return r.width > 0 && r.height > 0;
           })
           .filter((el) => el.getBoundingClientRect().height < 43.5)
           .map((el) => `${el.tagName} ${el.textContent?.trim().slice(0, 20)}`),
@@ -202,6 +201,7 @@ test.describe("admin period times", () => {
     await page.getByRole("button", { name: "Save times" }).click();
     const summary = page.getByRole("alert");
     await expect(summary).toContainText("Nothing was saved");
+    await expect(summary).toBeFocused();
     await expect(end).toHaveValue("13:30");
     await expect(end).toHaveAccessibleDescription(/at least 30 minutes after the start/);
     await summary.getByRole("link", { name: /^Super 4/ }).click();
@@ -227,15 +227,31 @@ test.describe("admin period times", () => {
   });
 });
 
-test("static files carry the same security headers as pages", async ({ request }) => {
+test("static files carry the same security headers as pages, and how long to keep them", async ({
+  request,
+}) => {
   const page = (await request.get("/")).headers();
   const names = Object.keys(page).filter((n) => /^(content-security|cross|perm|ref|x-)/.test(n));
   expect(names.length).toBeGreaterThan(8);
-  for (const path of ["/app.css", "/timetable.js", "/catalog/index.json"]) {
+  const html = await (await request.get("/timetable")).text();
+  const built = html.match(/\/assets\/[^"]+/g) ?? [];
+  expect(built).toHaveLength(3); // styles, script, and the script of the major filter
+  const files: Record<string, string> = {
+    "/timetable": "public, max-age=0, must-revalidate",
+    "/catalog/index.json": "public, max-age=0, must-revalidate",
+    "/catalog/2026A.json": "public, max-age=0, stale-while-revalidate=86400",
+  };
+  for (const path of built) files[path] = "public, max-age=31536000, immutable";
+  for (const [path, kept] of Object.entries(files)) {
     const file = await request.get(path);
     expect(file.status(), path).toBe(200);
+    expect(file.headers()["cache-control"], path).toBe(kept);
     for (const name of names) expect(file.headers()[name], `${path} ${name}`).toBe(page[name]);
   }
+  // Of a file that is gone, only the answer that it is gone: nothing a browser would keep for a year.
+  const gone = await request.get("/assets/timetable-00000000.js");
+  expect(gone.status()).toBe(404);
+  expect(gone.headers()["cache-control"]).toBeUndefined();
 });
 
 test.describe("leaving an account", () => {
@@ -258,7 +274,10 @@ test.describe("leaving an account", () => {
     await page.getByRole("main").getByRole("button", { name: "Sign out" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Plan your ICU term");
 
-    await page.evaluate(() => history.go(-2));
+    // Later, so that the page answers before it goes: otherwise the call itself can fail.
+    await page.evaluate(() => {
+      setTimeout(() => history.go(-2));
+    });
     await expect(page).toHaveURL("/timetable");
     await expect(page.locator("#timetable")).toHaveAttribute("data-signed-in", "false");
     // The account page now sends the visitor to sign-in, and Google does not resolve here.
@@ -272,3 +291,19 @@ async function newPage(browser: Browser) {
   const context = await browser.newContext();
   return context.newPage();
 }
+
+test("the laptop header leads to the profile, which names the app and links privacy", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "laptop", "the header navigation shows from 768 px");
+  await devLogin(page, `acct-${run}@icu.ac.jp`, "student");
+  await page.setViewportSize({ width: 768, height: 800 });
+  const header = page.getByRole("banner");
+  await header.getByRole("link", { name: "Account" }).click();
+  await expect(page).toHaveURL("/account");
+  const main = page.getByRole("main");
+  await expect(main.getByText("ICU Course Registration")).toBeVisible();
+  await expect(main.getByRole("link", { name: "Privacy" })).toBeVisible();
+  await expect(header.getByRole("button", { name: "Switch account" })).toBeHidden();
+  await expect(main.getByRole("button", { name: "Switch account" })).toBeVisible();
+});
