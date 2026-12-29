@@ -146,6 +146,23 @@ describe("sending a report", () => {
     expect(await res.text()).toContain("Kept text</textarea>");
   });
 
+  it("gives the text back when the course is not listed or the list cannot be read", async () => {
+    const gone = await report({ id: "99999", detail: "Kept text" });
+    expect(gone.status).toBe(404);
+    expect(await gone.text()).toContain("Kept text</textarea>");
+
+    const { ASSETS } = env;
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    env.ASSETS = { fetch: async () => new Response("broken") } as unknown as Fetcher;
+    const broken = await report({ detail: "Kept text" });
+    env.ASSETS = ASSETS;
+    expect(broken.status).toBe(503);
+    expect(await broken.text()).toContain("Kept text</textarea>");
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
+    expect(await rows()).toEqual([]);
+  });
+
   it("escapes what was typed", async () => {
     await report({ detail: "<script>alert(1)</script>" });
     const { html } = await get(QUEUE, root);
@@ -158,8 +175,13 @@ describe("sending a report", () => {
     expect(both.map((res) => res.status).sort()).toEqual([303, 409]);
     expect(await rows()).toHaveLength(1);
     expect(await counted()).toEqual({ course_reports: 1 });
+    expect(await (await report({ detail: "Kept text" })).text()).toContain("Kept text</textarea>");
+    // Someone else's report does not count, and the admin can send one too.
+    expect((await get(NEW, root)).html).toContain('action="/reports"');
+    expect((await report({}, root)).status).toBe(303);
     // Once decided, the same course can be reported again.
     await decide(await firstId(), "reject");
+    expect((await get(NEW, ann)).html).toContain('action="/reports"');
     expect((await report()).status).toBe(303);
   });
 

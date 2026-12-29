@@ -181,7 +181,12 @@ reports.post("/", limitBody, requireUserReport, async (c) => {
     return keepTyped(c, 400, why, typed);
   }
   const course = await findCourse(c, typed);
-  if (course instanceof Response) return course;
+  if (course instanceof Response) {
+    const why = (
+      <p>This course is not listed, or the course list cannot be read. Try again later.</p>
+    );
+    return keepTyped(c, course.status as ContentfulStatusCode, why, typed);
+  }
   const target = { term: typed.term, id: typed.id };
   const done = await addReport(
     c.env.DB,
@@ -191,8 +196,8 @@ reports.post("/", limitBody, requireUserReport, async (c) => {
     detail,
   );
   if (done === "open") {
-    const text = "Your earlier report of this course is still waiting for the admin.";
-    return refuse(c, 409, "Nothing was saved", text);
+    const why = <p>Your earlier report of this course is still waiting for the admin.</p>;
+    return keepTyped(c, 409, why, typed);
   }
   if (done === "limit") {
     const why = <p>You have reached the daily limit for reports. Copy your text for tomorrow.</p>;
