@@ -167,7 +167,8 @@ To restore, in this order:
 2. Create the tables: `npx wrangler d1 migrations apply DB --remote`.
 3. Empty the list of applied migrations, which the export brings along: `npx wrangler d1 execute DB --remote --command "DELETE FROM d1_migrations"`.
 4. Import: `npx wrangler d1 execute DB --remote --file <file>`.
-5. `npx wrangler d1 migrations list DB --remote` must say there is nothing to apply. Compare a few row counts, then deploy.
+5. `npx wrangler d1 migrations list DB --remote` must say there is nothing to apply. Compare a few row counts.
+6. Accounts that their users deleted after the export are back. If the old database can still be read, compare its `users.id` with the new one and delete every account that only the new one has, posts first, as `deleteUser` in `src/db/users.ts` does. Then deploy.
 
 `tests/restore.test.ts` runs steps 2 to 5 on local databases. Restore an export of the preview database once by hand before relying on this, because the remote export is a different program. Never restore from `plan_courses_old` or `records_old`: they hold the state of one moment, not later saves.
 

@@ -101,8 +101,7 @@ export const sessionMiddleware = createMiddleware<SessionEnv>(async (c, next) =>
   await next();
 });
 
-// Reloads the user row, so an ended session and a deleted or demoted user are blocked at once. The
-// key is random for each account, so a row id that SQLite reuses after a delete does not match.
+// Reloads the user row, so an ended session and a deleted or demoted user are blocked at once.
 export const guard = (refuse: (c: Context<SessionEnv>) => Response | Promise<Response>) =>
   createMiddleware<SessionEnv>(async (c, next) => {
     const session = c.get("session");
