@@ -39,6 +39,11 @@ describe("home page", () => {
     expect(primary(html)).toEqual(["/timetable Open the timetable"]);
   });
 
+  it("opens the ratings from a signed-in student's home page, not a guest's (#209)", async () => {
+    expect(main(await home(await studentCookie()))).toContain('href="/ratings"');
+    expect(await home()).not.toContain('href="/ratings');
+  });
+
   it("says when the course list was last updated, from the published list", async () => {
     const index = JSON.parse(readFileSync("public/catalog/index.json", "utf8")) as {
       terms: { updated: string }[];
@@ -59,10 +64,9 @@ describe("home page", () => {
   });
 
   it("promises only what is live", async () => {
+    expect(await home()).not.toMatch(/rating/i);
     for (const cookie of ["", await studentCookie()]) {
-      expect(await home(cookie)).not.toMatch(
-        /soon|on the way|graduation|rating|check your credits/i,
-      );
+      expect(await home(cookie)).not.toMatch(/soon|on the way|graduation|check your credits/i);
     }
   });
 

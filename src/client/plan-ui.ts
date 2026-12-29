@@ -110,6 +110,7 @@ export function openDetail(c: Course) {
     ...rows.flatMap(([k, v]) => (v ? [el("dt", "", k), el("dd", "", v)] : [])),
   );
   dlg.dataset.id = c.id;
+  $<HTMLAnchorElement>("tt-detail-ratings").href = `/ratings/course/${c.code}?term=${state.term}`;
   $("tt-detail-remove").textContent = planIds().includes(c.id) ? "Remove from plan" : "Add to plan";
   dlg.showModal();
 }
