@@ -34,7 +34,7 @@ graduation.get("/", requireUserPage, async (c) => {
   // Course titles are typed by people: without "<" none of them can close the script block.
   const data = JSON.stringify({ rules, passed }).replaceAll("<", "\\u003c");
   return c.html(
-    <Layout title="Graduation check" user={user} tab="records" script="/graduation.js">
+    <Layout title="Graduation check" user={user} tab="records" script="src/client/graduation.ts">
       <h1 class="text-2xl font-bold tracking-tight">Graduation check</h1>
       <p class="mt-1 font-medium">
         Not an official check. Confirm with ICU before you rely on it.{" "}
@@ -58,7 +58,7 @@ graduation.get("/", requireUserPage, async (c) => {
         class="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_1.6fr]"
       >
         <form id="grad-choices" autocomplete="off" class="panel flex min-w-0 flex-col gap-4">
-          <h2 class="text-lg font-semibold">Your choices</h2>
+          <h2 class="text-lg font-bold">Your choices</h2>
           <label class="font-medium">
             Entry year
             <select
@@ -108,7 +108,7 @@ graduation.get("/", requireUserPage, async (c) => {
           </p>
         </form>
         <section class="flex min-w-0 flex-col gap-4">
-          <h2 class="text-lg font-semibold">Your recorded courses</h2>
+          <h2 class="text-lg font-bold">Your recorded courses</h2>
           <p id="grad-status" role="status" class="rounded-2xl bg-sunken px-4 py-3 font-medium" />
           <div id="grad-result" hidden class="flex flex-col gap-4">
             <ul id="grad-notes" class="flex flex-col gap-2 text-ink-soft empty:hidden" />

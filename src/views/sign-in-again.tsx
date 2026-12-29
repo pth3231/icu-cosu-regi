@@ -1,6 +1,6 @@
 /** Above a posted form that was not saved: how to send what was typed after all. */
 export const SignInAgain = ({ otherAccount = false }: { otherAccount?: boolean }) => (
-  <div role="alert" class="tt-error">
+  <div role="alert" class="tt-error" tabindex={-1} autofocus>
     <p>
       {otherAccount ? "This page belongs to another account" : "You were signed out"}, so nothing
       was saved. Keep this page open, sign in{otherAccount && " to that account"} in a new tab, then

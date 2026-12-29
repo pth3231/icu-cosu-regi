@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readSelects } from "../scripts/catalog/html";
-import { readMajors, readPrev, search } from "../scripts/catalog/job";
+import { readMajors, readPrev, SEARCH, search, searchForm } from "../scripts/catalog/job";
 import { buildMajors, findMajors } from "../scripts/catalog/majors";
 import { ParseError, parseCatalogs } from "../scripts/catalog/parse";
 import { type Majors, validateMajors } from "../src/timetable/majors";
@@ -62,6 +62,23 @@ const written = async (r: ReturnType<typeof run>) => {
   const { files } = await r.done;
   return JSON.parse(files.find((f) => f.path.endsWith("majors.json"))?.content ?? "null") as Majors;
 };
+
+describe("searchForm", () => {
+  const get = (page: { url: string; status: number }) => ({
+    get: async () => ({ html: "<form></form>", ...page }),
+  });
+
+  it("returns the search page", async () => {
+    await expect(searchForm(get({ url: SEARCH, status: 200 }))).resolves.toBe("<form></form>");
+  });
+
+  it.each([
+    ["an error page", { url: SEARCH, status: 503 }],
+    ["another site", { url: "https://login.example.com/", status: 200 }],
+  ])("refuses %s", async (_, page) => {
+    await expect(searchForm(get(page))).rejects.toThrow(ParseError);
+  });
+});
 
 describe("readSelects", () => {
   it("reads names, values and decoded labels", () => {

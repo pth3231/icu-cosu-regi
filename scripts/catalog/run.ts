@@ -1,18 +1,16 @@
 // The update, without any network or files: pages in, verdict, report and files to write out.
 import type { Catalog } from "../../src/timetable/catalog.ts";
+import { currentTerm } from "../../src/timetable/terms.ts";
 import { ChangeListError, crossCheck, parseChangeList, renderCrossCheck } from "./changes.ts";
 import { diffCatalogs } from "./diff.ts";
-import { checkRun, foundPersonalData } from "./gates.ts";
+import { checkRun, foundPersonalData, type Verdict } from "./gates.ts";
 import { ParseError, parseCatalogs } from "./parse.ts";
 import { renderReport } from "./report.ts";
 
 export type YearPage = { year: number; html: string; optional: boolean };
 
 /** ICU's academic year starts in April, so January to March belong to the year before. `date` is YYYY-MM-DD. */
-export function academicYear(date: string): number {
-  const year = Number(date.slice(0, 4));
-  return Number(date.slice(5, 7)) >= 4 ? year : year - 1;
-}
+export const academicYear = (date: string) => Number(currentTerm(date).slice(0, 4));
 
 export const INDEX_PATH = "public/catalog/index.json";
 
@@ -87,3 +85,7 @@ export function buildUpdate(input: {
   }
   return { verdict, results, report, files, skipped };
 }
+
+/** A failed job emails the owner. A run for review with nothing to write would otherwise be silent. */
+export const failsRun = (r: { verdict: Verdict; files: unknown[] }) =>
+  r.verdict === "reject" || (r.verdict === "review" && r.files.length === 0);

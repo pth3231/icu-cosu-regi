@@ -404,11 +404,11 @@ describe("credits", () => {
     const passed = [
       took("BIO201"),
       took("BIO202", 3, { counted: false }),
-      ...third(3).map((c) => ({ ...c, counted: false })),
+      ...third(6).map((c) => ({ ...c, counted: false })),
     ];
     const report = check(passed, RULES, profile());
-    // Left out: 3 + 3 thirds = 4.
-    expect(report.leftOut).toBe(4);
+    // Left out: 3 + 6 thirds = 5. Unrounded, the thirds add up to a little less.
+    expect(report.leftOut).toBe(5);
     expect(report.total).toMatchObject({ earned: 3, courses: [passed[0]] });
     expect(codesIn(report, areaOf("bio"))).toEqual(["BIO201"]);
     expect(line(report, "pe")).toMatchObject({ earned: 0, courses: [] });
@@ -498,6 +498,18 @@ describe("lines and choices left out", () => {
     expect(ids(check([], rules, profile()))).toEqual([areaOf("bio")]);
   });
 
+  it("gives no course to a line with a minimum of 0, so the next one can have it", () => {
+    const rules: Rules = {
+      ...withLists({ foundation: ["BIO101"], area: ["BIO101", "GEN101"] }),
+      lines: [{ id: "ge0", label: "General", min: 0, match: { codes: [], prefixes: ["GEN"] } }],
+      patterns: { ...RULES.patterns, single: [{ foundation: 0, area: 3, thesis: 9 }] },
+    };
+    expect(codesIn(check([took("GEN101")], rules, profile()), areaOf("bio"))).toEqual(["GEN101"]);
+    // The area is full, so a foundation of 0 would have the larger gap.
+    const both = check([took("GEN101", 6), took("BIO101")], rules, profile());
+    expect(codesIn(both, areaOf("bio"))).toEqual(["BIO101", "GEN101"]);
+  });
+
   it("adds no line for a track that has none", () => {
     const report = check([took("ELA060")], RULES, profile({ track: "other" }));
     expect(ids(report)).toEqual(
@@ -571,9 +583,12 @@ describe("entryYearOf", () => {
     expect(entryYearOf("2025A")).toBe(2025);
   });
 
-  it.each([undefined, "", "S", "soon"])("gives null for %j", (enrolled) => {
-    expect(entryYearOf(enrolled)).toBeNull();
-  });
+  it.each([undefined, "", "S", "soon", "2025", "2025X", "2025SA", "12025S"])(
+    "gives null for %j",
+    (enrolled) => {
+      expect(entryYearOf(enrolled)).toBeNull();
+    },
+  );
 });
 
 describe("parseProfile", () => {
@@ -594,6 +609,7 @@ describe("parseProfile", () => {
     "5",
     '"single"',
     '{"entryYear":"2025"}',
+    '{"entryYear":2025.5}',
     '{"track":5}',
     '{"pattern":"triple"}',
     '{"pattern":"toString"}',

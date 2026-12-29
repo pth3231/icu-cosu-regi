@@ -6,10 +6,10 @@ import app from "../../src/index";
 import type { Course } from "../../src/timetable/catalog";
 import { canAdd } from "../../src/timetable/plan";
 import { OFFICIAL, timeRows } from "../../src/timetable/schedule";
+import { timetablePage } from "../../src/views/timetable";
 import { fixtureAssets } from "./assets";
-import { createTestDb } from "./db";
-
-export type Use = { requests: number; read: number; written: number };
+import { createTestDb, noLimit } from "./db";
+import { countRows, type Use } from "./rows";
 
 const ORIGIN = "http://localhost:8787";
 const TERM = "2026A";
@@ -25,45 +25,25 @@ function pickCourses(all: Course[], n: number): Course[] {
   return plan;
 }
 
-/** Counts what D1 reports for every statement. `raw`, `exec` and the rest are missing on purpose: using one fails loudly instead of going uncounted. */
-function countRows(db: D1Database, use: Use): D1Database {
-  const real = new WeakMap<object, D1PreparedStatement>();
-  const add = <T>(r: D1Result<T>) => {
-    use.read += r.meta.rows_read;
-    use.written += r.meta.rows_written;
-    return r;
-  };
-  const wrap = (s: D1PreparedStatement) => {
-    const counted = {
-      bind: (...values: unknown[]) => wrap(s.bind(...values)),
-      all: async () => add(await s.all()),
-      run: async () => add(await s.run()),
-      first: async (column?: string) => {
-        const row = add(await s.all<Record<string, unknown>>()).results[0];
-        return row === undefined ? null : column ? row[column] : row;
-      },
-    } as unknown as D1PreparedStatement;
-    real.set(counted, s);
-    return counted;
-  };
-  return {
-    prepare: (sql: string) => wrap(db.prepare(sql)),
-    batch: async (list: D1PreparedStatement[]) =>
-      (await db.batch(list.map((s) => real.get(s) as D1PreparedStatement))).map(add),
-  } as unknown as D1Database;
-}
-
 /** Other people's data, so a query that scans a whole table shows in the counts. */
 async function fill(db: D1Database) {
   const users = "WITH RECURSIVE n(i) AS (SELECT 1001 UNION ALL SELECT i + 1 FROM n WHERE i < 1100)";
-  const courses = "c(k) AS (SELECT 1 UNION ALL SELECT k + 1 FROM c WHERE k < 8)";
+  const list = (item: string) =>
+    `(SELECT json_group_array(${item}) FROM json_each('[1,2,3,4,5,6,7,8]'))`;
+  const entry = `json_object('code', 'C' || value, 'title', 'T', 'credits', 3, 'creditsCounted', json('true'), 'result', 'passed')`;
   await db.batch(
     [
       `${users} INSERT INTO users (id, email, google_sub) SELECT i, 'u' || i || '@icu.ac.jp', 'sub' || i FROM n`,
-      `${users} INSERT INTO plans (user_id, term, slot, updated_at) SELECT i, '${TERM}', 1, 'x' FROM n`,
-      `${users}, ${courses} INSERT INTO plan_courses SELECT i, '${TERM}', 1, 'c' || k FROM n, c`,
-      `${users} INSERT INTO record_terms SELECT i, '2025A', 'x' FROM n`,
-      `${users}, ${courses} INSERT INTO records SELECT i, '2025A', 'C' || k, 'T', 3, 1, 'passed' FROM n, c`,
+      `${users} INSERT INTO plans (user_id, term, slot, updated_at, course_ids) SELECT i, '${TERM}', 1, 'x', ${list("'c' || value")} FROM n`,
+      `${users} INSERT INTO record_terms (user_id, term, updated_at, entries) SELECT i, '2025A', 'x', ${list(entry)} FROM n`,
+      // Ten ratings of each of ten classes by one instructor.
+      `${users} INSERT INTO ratings SELECT i, CASE WHEN i % 10 THEN 'C' || i % 10 ELSE 'GEX001' END, 'SAMPLE, Aiko', 8, 7, 4 FROM n`,
+      // Another instructor: three pages of comments on one class, one comment on each of 50 others, ten replies.
+      `${users} INSERT INTO posts (id, author_id, course_code, instructor, depth, body)
+       SELECT i, i, CASE WHEN i % 2 THEN 'C' || i ELSE 'TALK1' END, 'TALK, Taro', 0, 'text' FROM n`,
+      `INSERT INTO posts (id, author_id, course_code, instructor, depth, parent_id, parent_depth, body)
+       SELECT i + 1000, i, course_code, instructor, 1, id, 0, 'text' FROM
+         (SELECT value AS i FROM json_each('[1001,1002,1003,1004,1005,1006,1007,1008,1009,1010]')), posts WHERE id = 1002`,
       `INSERT INTO professor_requests (user_id) SELECT id FROM users WHERE id <= 1005`,
     ].map((sql) => db.prepare(sql)),
   );
@@ -79,6 +59,7 @@ export async function measureActions() {
       DB: countRows(db, use),
       ASSETS: fixtureAssets(FIXTURES),
       SESSION_SECRET: "test-secret-test-secret-test-secret",
+      WRITES: noLimit,
       GOOGLE_CLIENT_ID: "client-1",
       GOOGLE_CLIENT_SECRET: "client-secret-1",
       ICU_EMAIL_DOMAIN: "icu.ac.jp",
@@ -141,7 +122,7 @@ export async function measureActions() {
       globalThis.fetch = async () => Response.json({ id_token: token });
       try {
         const path = `/auth/callback?code=abc&state=${asked.get("state")}`;
-        return cookie(await send("GET", path, cookie(login, "oauth")), "__Host-session");
+        return cookie(await send("GET", path, cookie(login, "__Host-oauth")), "__Host-session");
       } finally {
         globalThis.fetch = realFetch;
       }
@@ -170,15 +151,16 @@ export async function measureActions() {
       const res = await send("PUT", `/api/plans/${TERM}/${slot}`, ann, body);
       base[slot] = ((await res.json()) as { updatedAt: string }).updatedAt;
     };
-    await action("journey: guest plans", () => send("GET", "/timetable", ""));
-    // What the page sends when the student pauses over a second after each course.
+    // The page itself is a static file. This is the one call it makes.
+    const visit = (who: string) => send("GET", "/api/me", who);
+    await action("journey: guest plans", () => visit(""));
+    // The most the page sends at a steady pace: tests/client-plans.test.ts holds it to 4 saves.
     await action("journey: signed-in student builds one 8-course plan", async () => {
-      await action("open the timetable, signed in", () => send("GET", "/timetable", ann));
-      await action("load saved plans, none yet", () => send("GET", "/api/plans", ann));
-      for (let n = 1; n <= ids.length; n++)
+      await action("open the timetable, signed in", () => visit(ann));
+      for (const n of [1, 2, 3, 8])
         await action(`save a plan after adding course ${n}`, () => save(1, ids.slice(0, n)));
     });
-    await action("save an 8-course plan again", () => save(1, ids));
+    await action("save an 8-course plan again, nothing changed", () => save(1, ids));
     await action("remove one of 8 courses", () => save(1, ids.slice(0, 7)));
     await save(1, ids);
     await save(2, ids);
@@ -188,7 +170,7 @@ export async function measureActions() {
       send("DELETE", `/api/plans/${TERM}/3?base=${encodeURIComponent(base[3] ?? "")}`, ann),
     );
 
-    const recordForm = async (intent: "save" | "delete") => {
+    const recordForm = async (intent: "save" | "delete", title = "Sample course") => {
       const stored = await db
         .prepare("SELECT updated_at FROM record_terms WHERE user_id = ? AND term = ?")
         .bind(annId, "2025A")
@@ -200,21 +182,54 @@ export async function measureActions() {
       });
       for (let i = 0; i < 8; i++) {
         form.append(`code.${i}`, `GEX00${i}`);
-        form.append(`title.${i}`, "Sample course");
+        form.append(`title.${i}`, title);
         form.append(`credits.${i}`, "3");
         form.append(`counted.${i}`, "on");
         form.append(`result.${i}`, "passed");
       }
       return form;
     };
-    const saveRecord = async () => send("POST", "/records/2025A", ann, await recordForm("save"));
-    await action("save a new record term of 8 courses", saveRecord);
-    await action("save that record term again", saveRecord);
+    const saveRecord = async (title?: string) =>
+      send("POST", "/records/2025A", ann, await recordForm("save", title));
+    await action("save a new record term of 8 courses", () => saveRecord());
+    await action("save that record term again, nothing changed", () => saveRecord());
+    await action("change a course of that record term", () => saveRecord("Another title"));
     await action("open the records page, 1 term", () => send("GET", "/records", ann));
     await action("open a term to edit", () => send("GET", "/records/2025A", ann));
     await action("fill a new term from a plan", () => send("GET", `/records/${TERM}?from=1`, ann));
     await action("delete a record term", async () =>
       send("POST", "/records/2025A", ann, await recordForm("delete")),
+    );
+
+    const pairing = { code: "GEX001", name: "SAMPLE, Aiko", term: TERM };
+    const own = { ...pairing, user: String(await idOf("ann@icu.ac.jp")) };
+    const rate = (teaching: string) => {
+      const form = { ...own, teaching, attitude: "7", difficulty: "4" };
+      return send("POST", "/ratings/pairing", ann, new URLSearchParams(form));
+    };
+    await action("rate a class with 10 ratings", () => rate("9"));
+    await action("change that rating", () => rate("8"));
+    await action("delete that rating", () =>
+      send("POST", "/ratings/pairing/delete", ann, new URLSearchParams(own)),
+    );
+
+    const talk = { code: "TALK1", name: "TALK, Taro" };
+    const newest = async () =>
+      db.prepare("SELECT id FROM posts WHERE author_id = ?").bind(annId).first<number>("id");
+    await action("comment on a class with 50 comments", () =>
+      send(
+        "POST",
+        "/ratings/comments",
+        ann,
+        new URLSearchParams({ ...talk, user: own.user, body: "text" }),
+      ),
+    );
+    const comment = `/ratings/posts/${await newest()}`;
+    await action("reply to a comment", () =>
+      send("POST", `${comment}/reply`, ann, new URLSearchParams({ user: own.user, body: "text" })),
+    );
+    await action("delete a comment", () =>
+      send("POST", `${comment}/delete`, ann, new URLSearchParams({ user: own.user })),
     );
 
     await action("open the professor page", () => send("GET", "/professor", ann));
@@ -228,9 +243,26 @@ export async function measureActions() {
     );
     const admin = await signIn(env.ADMIN_EMAIL);
     await action("admin: list 6 requests", () => send("GET", "/admin/requests", admin));
+    // Not Ann: she opens the pages below as a student.
     await action("admin: approve a request", () =>
-      send("POST", `/admin/requests/${annId}/approve`, admin),
+      send("POST", "/admin/requests/1001/approve", admin),
     );
+    const pat = await signIn("pat@icu.ac.jp");
+    const patId = String(await idOf("pat@icu.ac.jp"));
+    await db.prepare("UPDATE users SET role = 'professor' WHERE id = ?").bind(patId).run();
+    const setName = (name: string) => {
+      const form = new URLSearchParams({ name, term: TERM });
+      return send("POST", `/admin/professors/${patId}/name`, admin, form);
+    };
+    await action("admin: link a professor to a name", () => setName("SAMPLE, Ben"));
+    await action("reply under a name", () => {
+      const form = new URLSearchParams({ user: patId, body: "text", showName: "yes" });
+      return send("POST", "/ratings/posts/1003/reply", pat, form);
+    });
+    await action("open a class with 50 comments as a professor", () =>
+      send("GET", `/ratings/pairing?${new URLSearchParams(talk)}`, pat),
+    );
+    await action("admin: remove a name shown on 1 reply", () => setName(""));
     const two = (n: number) => String(n).padStart(2, "0");
     const clock = (m: number) => `${two(Math.floor(m / 60))}:${two(m % 60)}`;
     const times = new URLSearchParams(
@@ -243,8 +275,8 @@ export async function measureActions() {
       }),
     );
     await action("admin: save period times", () => send("POST", "/admin/times", admin, times));
-    await action("open the timetable, edited period times", () => send("GET", "/timetable", ""));
-    await action("save an 8-course plan again, edited period times", () => save(1, ids));
+    await action("open the timetable, edited period times", () => visit(""));
+    await action("change an 8-course plan, edited period times", () => save(1, ids.slice(1)));
     await action("admin: back to official times", () =>
       send("POST", "/admin/times/reset", admin, new URLSearchParams({ confirm: "yes" })),
     );
@@ -257,23 +289,35 @@ export async function measureActions() {
       send("POST", "/admin/rules/2025", admin, rules),
     );
 
-    const pages: Record<string, string> = {};
+    const pages: Record<string, string> = { "/timetable": String(timetablePage()) };
     const open = async (path: string, who: string) => {
       pages[path] = await action(`open ${path}`, async () => (await send("GET", path, who)).text());
     };
     await action("open / as a guest", () => send("GET", "/", ""));
     const paths = [
       "/",
-      "/timetable",
       "/account",
       "/records",
       "/records/2025A",
       "/graduation",
       "/professor",
+      "/ratings",
+      `/ratings/course/${pairing.code}?term=${TERM}`,
+      `/ratings/professor?${new URLSearchParams({ name: pairing.name, term: TERM })}`,
+      `/ratings/pairing?${new URLSearchParams(pairing)}`,
+      `/ratings/course/${talk.code}`,
+      `/ratings/professor?${new URLSearchParams({ name: talk.name })}`,
+      `/ratings/pairing?${new URLSearchParams(talk)}`,
       "/privacy",
     ];
     for (const p of paths) await open(p, ann);
-    const adminPaths = ["/admin/requests", "/admin/times", "/admin/rules", "/admin/rules/2025"];
+    const adminPaths = [
+      "/admin/requests",
+      "/admin/professors",
+      "/admin/times",
+      "/admin/rules",
+      "/admin/rules/2025",
+    ];
     for (const p of adminPaths) await open(p, admin);
     return { actions, pages };
   } finally {

@@ -32,12 +32,13 @@ Do not start a step until the one before it works.
 | `users` | `id`, `email` (unique, case-insensitive), `google_sub` (unique), `role`, `session_key` (random, replaced at sign-out), `created_at` |
 | `professor_requests` | `user_id`, `status`, `note` (optional), `created_at`, `decided_at` |
 
-Not saved: name, picture, OAuth tokens, IP address, user agent. `google_sub` is Google's stable ID, so it survives email renames.
+Not saved: name, picture, OAuth tokens, IP address. The user agent is not in the database, but the host keeps it for up to 7 days in the traces of 1 in 10 requests. Its log entry for each request, which can hold the headers and with them the IP address, is turned off (`invocation_logs` in `wrangler.jsonc`). `google_sub` is Google's stable ID, so it survives email renames.
 
 **Sessions.** A signed cookie, `__Host-session`, holding user id, session key, role, sign-in time and expiry. `HttpOnly`, `Secure`, `SameSite=Lax`.
-- **Lifetime.** 7 days, renewed at most once a day while the student uses the site, and never past 30 days after the sign-in.
+- **Lifetime.** 7 days, renewed at most once a day while the student uses the site and when the role changed, and never past 30 days after the sign-in.
 - **Ending it.** The session key is a random value on the user row. Signing out or switching account replaces it, which ends every session of that account on every device. Only a session that is itself valid can do it. If the database cannot be written, this browser is still signed out and the page says that other devices may not be.
-- **Checking it.** `/`, `/timetable` and `/privacy` trust the cookie for their header only. Every route that shows or writes personal data loads the user row, so an ended session and a deleted or demoted user are refused immediately. The key is in that row: no extra read.
+- **Checking it.** `/` and `/privacy` trust the cookie for their header only. `/timetable` is a static file that reads no session: its header comes from `GET /api/me`, which loads the user row. Every route that shows or writes personal data loads the user row, so an ended session and a deleted or demoted user are refused immediately. The key is in that row: no extra read.
+- **`__Host-oauth`.** The signed cookie of a sign-in under way, for 10 minutes.
 - **Signing.** Each cookie has its own key, `SESSION_SECRET` plus its purpose, so a value signed for one is never accepted as another. Changing the secret signs everyone out.
 - **`__Host-user`.** A second cookie that the page's script can read. It holds only the user id, or 0 after a sign-out, for 30 days. An open timetable compares it with its own account and reloads when someone else has taken over the browser, unless that would lose the only copy of an unsaved plan. The server never trusts it.
 - **Local development.** Browsers accept `Secure` and `__Host-` cookies on `http://localhost`, checked in Chromium. Another host name over plain http cannot sign in.
@@ -47,7 +48,7 @@ Not saved: name, picture, OAuth tokens, IP address, user agent. `google_sub` is 
 
 **Switching accounts.** Sign out as above, then redirect to Google with `prompt=select_account`. Two accounts at once need two browser profiles.
 
-**Admin.** The account whose email equals `ADMIN_EMAIL` becomes admin on first sign-in. It must be an ICU address, because the domain check applies to everyone.
+**Admin.** The account whose email equals `ADMIN_EMAIL` becomes admin on first sign-in. It must be an ICU address, because the domain check applies to everyone. Changing `ADMIN_EMAIL` does not demote the old admin; do that by hand: `npx wrangler d1 execute DB --remote --command "UPDATE users SET role = 'student' WHERE email = '<old address>'"`.
 
 **Local development.** A fake-login route that exists only when `ENVIRONMENT=dev`. It must never be enabled in production, and a test asserts it is absent when the variable is not `dev`.
 
@@ -146,7 +147,27 @@ Add `.github/workflows/deploy.yml`:
 Rules for safe deploys:
 - Migrations run before the new code, so they must be backward compatible with the code still serving. Add columns and tables first, remove them in a later release.
 - If the migration step fails, the deploy does not run.
-- Rollback: `npx wrangler rollback` for the Worker. D1 Time Travel restores the database (retention on the free plan is short, so keep your own export too).
+- Rollback: `npx wrangler rollback` for the Worker. D1 Time Travel restores the database (retention on the free plan is short, so keep your own export too, see below).
+
+### Backup and restore
+
+Take the export just before each release to `main`. It holds student data: keep it outside the repository, and delete it when it is no longer needed.
+
+```sh
+npx wrangler d1 export DB --remote --no-schema --output <file outside the repository>
+```
+
+`--no-schema` is needed: the tables come from `migrations/`. A full export taken while the views of `0009_one_row.sql` exist (until #236) cannot be imported, because it lists the triggers before their views ("no such table: main.plan_courses"). If a full export is all there is, move its two `CREATE VIEW` statements above the first `CREATE TRIGGER` and import it into an empty database, without steps 2 and 3.
+
+To restore, in this order:
+
+1. Check out the commit that was live when the export was taken. Its migrations must be the ones the export lists under `d1_migrations`. Create an empty database (`npx wrangler d1 create <name>`) and put its id in `wrangler.jsonc`.
+2. Create the tables: `npx wrangler d1 migrations apply DB --remote`.
+3. Empty the two tables that the migrations fill, because the export brings their rows along: `npx wrangler d1 execute DB --remote --command "DELETE FROM d1_migrations; DELETE FROM grad_rules"`.
+4. Import: `npx wrangler d1 execute DB --remote --file <file>`.
+5. `npx wrangler d1 migrations list DB --remote` must say there is nothing to apply. Compare a few row counts, then deploy.
+
+`tests/restore.test.ts` runs steps 2 to 5 on local databases. Restore an export of the preview database once by hand before relying on this, because the remote export is a different program. Never restore from `plan_courses_old` or `records_old`: they hold the state of one moment, not later saves.
 
 Optional later: a staging Worker deployed from `develop` with its own D1 database and OAuth redirect URI.
 

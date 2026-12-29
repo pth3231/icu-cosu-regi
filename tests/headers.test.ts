@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { noAssets } from "./helpers/assets";
-import { createTestDb } from "./helpers/db";
+import { createTestDb, noLimit } from "./helpers/db";
 
 const ORIGIN = "http://localhost:8787";
 let env: Bindings;
@@ -28,6 +28,7 @@ beforeAll(async () => {
   dispose = t.dispose;
   env = {
     SESSION_SECRET: "test-secret-test-secret-test-secret",
+    WRITES: noLimit,
     DB: t.db,
     ASSETS: noAssets,
     ENVIRONMENT: "dev",
@@ -37,14 +38,18 @@ beforeAll(async () => {
 });
 afterAll(() => dispose());
 
-/** The headers public/_headers gives to every static file. */
-const staticHeaders = () => {
-  const [pattern, ...lines] = readFileSync("public/_headers", "utf8").trimEnd().split("\n");
-  expect(pattern).toBe("/*");
-  return lines.map((line) => {
-    const [, name = "", value = ""] = /^ {2}([\w-]+): (.+)$/.exec(line) ?? [];
-    return [name.toLowerCase(), value] as const;
-  });
+/** The headers public/_headers gives to the static files of one pattern. */
+const staticHeaders = (wanted: string) => {
+  const blocks = readFileSync("public/_headers", "utf8")
+    .trimEnd()
+    .split(/\n(?=\/)/);
+  const [, ...lines] = blocks.map((b) => b.split("\n")).find(([p]) => p === wanted) ?? [];
+  return lines
+    .filter((line) => !line.startsWith("#"))
+    .map((line) => {
+      const [, name = "", value = ""] = /^ {2}([\w-]+): (.+)$/.exec(line) ?? [];
+      return [name.toLowerCase(), value] as const;
+    });
 };
 
 describe("security headers", () => {
@@ -86,7 +91,7 @@ describe("security headers", () => {
     const broken = { ...env, DB: undefined } as unknown as Bindings;
     const responses = [
       await get("/"),
-      await get("/timetable"),
+      await get("/api/me"),
       await get("/account"),
       await get("/account", admin),
       await get("/api/plans"),
@@ -99,7 +104,7 @@ describe("security headers", () => {
     expect(responses.map((r) => r.status)).toEqual([
       200, 200, 302, 200, 401, 302, 200, 404, 500, 403,
     ]);
-    const expected = staticHeaders();
+    const expected = staticHeaders("/*");
     expect(expected.length).toBeGreaterThan(8);
     for (const res of responses)
       for (const [name, value] of expected)
@@ -116,8 +121,12 @@ describe("caching of personal data", () => {
       await get("/account", admin, broken),
       await get("/admin/requests", admin),
       await get("/admin/times", admin),
+      await get("/admin/professors", admin),
       await get("/professor", admin),
       await get("/records", admin),
+      await get("/api/me"),
+      await get("/api/me", admin),
+      await get("/api/me", admin, broken),
       await get("/api/plans"),
       await get("/api/plans", admin),
       await get("/api/nope", admin),
@@ -127,22 +136,44 @@ describe("caching of personal data", () => {
   });
 
   it("leaves public pages alone", async () => {
-    for (const path of ["/", "/timetable", "/privacy"])
+    for (const path of ["/", "/privacy"])
       expect((await get(path)).headers.get("cache-control"), path).toBeNull();
   });
 
-  // Never "storage": that would delete guest plans and drafts that are not saved yet.
-  it("empties the browser's page cache, and only that, when a session ends", async () => {
+  it("never lets a page drawn for a signed-in visitor be stored", async () => {
+    for (const path of ["/", "/privacy", "/nope"])
+      expect((await get(path, admin)).headers.get("cache-control"), path).toBe("private, no-store");
+  });
+
+  // Emptying the whole cache makes signing out slow; the no-store above keeps pages out of it.
+  it("does not empty the browser cache when a session ends", async () => {
     for (const path of ["/auth/logout", "/auth/switch"])
-      expect((await post(path, admin)).headers.get("clear-site-data"), path).toBe('"cache"');
+      expect((await post(path, admin)).headers.get("clear-site-data"), path).toBeNull();
+  });
+});
+
+describe("caching of static files", () => {
+  it("keeps built files for good, because their name changes with their content", () => {
+    expect(staticHeaders("/assets/*")).toEqual([
+      ["cache-control", "public, max-age=31536000, immutable"],
+    ]);
+  });
+
+  // The list of terms (index.json) is left out: a new term must show at once.
+  it("shows a course list from the browser's copy for a day while a newer one is fetched", () => {
+    expect(staticHeaders("/catalog/2*")).toEqual([
+      ["cache-control", "public, max-age=0, stale-while-revalidate=86400"],
+    ]);
   });
 });
 
 describe("logs", () => {
-  it("leave out query strings, in production and in previews", () => {
+  // The host's entry for each request holds its headers, and with them the IP address.
+  it("leave out query strings and request entries, in production and in previews", () => {
     const config = readFileSync("wrangler.jsonc", "utf8");
     const blocks = config.match(/"observability"/g);
     expect(blocks).toHaveLength(2);
     expect(config.match(/"redact_query_string": true/g)).toHaveLength(2);
+    expect(config.match(/"invocation_logs": false/g)).toHaveLength(2);
   });
 });

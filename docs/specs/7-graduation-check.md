@@ -56,7 +56,7 @@ Nothing here blocks the build.
 
 ## Data model
 
-One migration, `migrations/0010_grad_rules.sql`. It only adds a table. 0009 belongs to #224; the two do not depend on each other.
+One migration, `migrations/0010_grad_rules.sql`. It only adds and fills a table, so it can run after later numbers that are already live (0011). A restore must empty it first, see "Backup and restore" in `docs/ideas/3-auth-and-deployment.md`.
 
 ```sql
 CREATE TABLE grad_rules (
@@ -171,7 +171,7 @@ export function validateMajors(input: unknown): { ok: true; data: Majors } | { o
 export function codesOfMajor(data: Majors, id: string): { foundation: string[]; area: string[] }; // by first digit: 1; 2 and 3
 ```
 
-`src/timetable/filter.ts`: `Query` gains `majors?: string[]` and `majorsOf?: Record<string, string[]>`. With a non-empty `majors`, a course passes when `majorsOf[code]` holds any of them. It combines with text, language and slot.
+`src/timetable/filter.ts`: `ofMajors(courses, picked, majorsOf)`. With a non-empty `picked`, a course passes when `majorsOf[code]` holds any of them. It combines with text, language and slot by running on the list before `searchCourses`.
 
 `src/grad/rules.ts`:
 
@@ -237,7 +237,7 @@ The page builds `Completed[]` from the records of Milestone 5: entries with `res
 | Action | Worker requests | D1 rows read | D1 rows written |
 |---|---|---|---|
 | Use the major filter | 0 (one static file per visit) | 0 | 0 |
-| Open the graduation check | 1 | rules (about 20) and own records (at most about 1,200) | 0 |
+| Open the graduation check | 1 | rules (about 20) and own records (at most 40) | 0 |
 | Change a choice | 0 | 0 | 0 |
 | Admin view or save | 1 | about 20 | 0 or 1 |
 
@@ -256,7 +256,7 @@ Order: 1 and 3 (#235), 2 (#127), then 4, 5, 6, 7. Item 6 also needs Milestone 5 
 
 ### 2. Major filter on the timetable (STANDARD)
 
-- Files: `src/routes/timetable.tsx`, `src/client/timetable.ts`, `src/client/styles.css`, `e2e/timetable.e2e.ts`.
+- Files: `src/views/timetable.tsx`, `src/client/timetable.ts`, `src/client/styles.css`, `e2e/timetable.e2e.ts`.
 - Depends on: 1.
 - Done when: without `majors` in the index there is no control and no request for the file; with it, several majors filter the list; the screen rules hold; accessibility audit score 100; no console messages.
 - Tests first (mocked `index.json` and `majors.json`): hidden and not fetched; two majors picked then cleared; broken file shows the message; keyboard; 375 px.
