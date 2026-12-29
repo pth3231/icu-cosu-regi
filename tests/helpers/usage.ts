@@ -345,9 +345,9 @@ export async function measureActions() {
       "/admin/professors",
       "/admin/times",
       "/admin/moderation",
+      "/admin/course-reports",
     ])
       await open(p, admin);
-    await open("/admin/course-reports", admin);
     await action("delete an account", () =>
       send("POST", "/account/delete", ann, new URLSearchParams({ user: own.user, confirm: "yes" })),
     );

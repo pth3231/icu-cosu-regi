@@ -255,7 +255,7 @@ export async function listForReview(
   return { reported: reported?.results ?? [], hidden: hidden?.results ?? [] };
 }
 
-/** How much waits for the admin: each queue as its own page lists it. */
+/** How much waits for the admin, by the rules of each review page but without its limit of 50. */
 export const countWaiting = async (db: D1Database) =>
   (await db
     .prepare(

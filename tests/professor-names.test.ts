@@ -101,7 +101,7 @@ describe("the admin page", () => {
     expect(main).not.toMatch(/<option value="(STAFF|TBA)">/);
   });
 
-  it("is linked from the requests page", async () => {
+  it("is linked from the admin page", async () => {
     expect(await (await get("/admin", root)).text()).toContain('href="/admin/professors"');
   });
 

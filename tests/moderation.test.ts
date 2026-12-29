@@ -215,7 +215,7 @@ describe("the admin page", () => {
     expect((await get(PAGE, bob)).html).toContain(BAD);
   });
 
-  it("is linked from the requests page", async () => {
+  it("is linked from the admin page", async () => {
     expect((await get("/admin", root)).html).toContain('href="/admin/moderation"');
   });
 

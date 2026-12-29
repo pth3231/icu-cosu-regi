@@ -14,6 +14,12 @@ const get = (path: string, cookie = "") =>
   app.request(`${ORIGIN}${path}`, { headers: { cookie } }, env);
 const signInAs = async (role: string) => (await devSignIn(env, `${role}@icu.ac.jp`, role)).cookie;
 const home = async () => (await get("/admin", await signInAs("admin"))).text();
+/** Read from the routes, so a new admin page is tested without a change here. */
+const pages = [
+  ...new Set(
+    app.routes.filter((r) => r.method === "GET" && r.path.startsWith("/admin/")).map((r) => r.path),
+  ),
+];
 /** The text of the link to `path` on the admin page, without its markup. */
 const linkText = (html: string, path: string) =>
   new RegExp(`<a href="${path}"[^>]*>(.*?)</a>`, "s")
@@ -52,13 +58,7 @@ describe("GET /admin", () => {
   });
 
   it("links every admin page", async () => {
-    // Read from the routes, so a new admin page fails here until it is linked.
-    const pages = new Set(
-      app.routes
-        .filter((r) => r.method === "GET" && r.path.startsWith("/admin/"))
-        .map((r) => r.path),
-    );
-    expect(pages.size).toBeGreaterThanOrEqual(5);
+    expect(pages.length).toBeGreaterThanOrEqual(5);
     const html = await home();
     for (const path of pages) expect(linkText(html, path), path).toBeTruthy();
   });
@@ -67,8 +67,9 @@ describe("GET /admin", () => {
     const admin = await signInAs("admin");
     const html = await home();
     expect(html.match(/<a href="\/admin"[^>]*aria-current="page"/g)).toHaveLength(2);
-    for (const path of ["requests", "moderation", "course-reports", "professors", "times"]) {
-      const page = await (await get(`/admin/${path}`, admin)).text();
+    expect(html).not.toContain("Requests"); // the old name of the link, also in its icon
+    for (const path of pages) {
+      const page = await (await get(path, admin)).text();
       expect(page, path).toMatch(/<a href="\/admin" [^>]*>Admin tools<\/a>/);
     }
     expect(await (await get("/", admin)).text()).toMatch(
