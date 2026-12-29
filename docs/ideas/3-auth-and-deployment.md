@@ -163,7 +163,7 @@ To restore, in this order:
 
 1. Check out the commit that was live when the export was taken. Its migrations must be the ones the export lists under `d1_migrations`. Create an empty database (`npx wrangler d1 create <name>`) and put its id in `wrangler.jsonc`.
 2. Create the tables: `npx wrangler d1 migrations apply DB --remote`.
-3. Empty the list of applied migrations, which the export brings along: `npx wrangler d1 execute DB --remote --command "DELETE FROM d1_migrations"`.
+3. Empty the two tables that the migrations fill, because the export brings their rows along: `npx wrangler d1 execute DB --remote --command "DELETE FROM d1_migrations; DELETE FROM grad_rules"`.
 4. Import: `npx wrangler d1 execute DB --remote --file <file>`.
 5. `npx wrangler d1 migrations list DB --remote` must say there is nothing to apply. Compare a few row counts, then deploy.
 

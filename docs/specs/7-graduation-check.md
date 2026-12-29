@@ -56,7 +56,7 @@ Nothing here blocks the build.
 
 ## Data model
 
-One migration, `migrations/0010_grad_rules.sql`. It only adds a table. 0009 belongs to #224; the two do not depend on each other.
+One migration, `migrations/0010_grad_rules.sql`. It only adds and fills a table, so it can run after later numbers that are already live (0011). A restore must empty it first, see "Backup and restore" in `docs/ideas/3-auth-and-deployment.md`.
 
 ```sql
 CREATE TABLE grad_rules (
