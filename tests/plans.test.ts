@@ -4,7 +4,6 @@ import { saveTimes } from "../src/db/period-times";
 import type { Bindings } from "../src/env";
 import app from "../src/index";
 import { OFFICIAL } from "../src/timetable/schedule";
-import { currentTerm, jstDate } from "../src/timetable/terms";
 import { fixtureAssets } from "./helpers/assets";
 import { createTestDb, noLimit } from "./helpers/db";
 
@@ -573,8 +572,12 @@ describe("a page that belongs to another account", () => {
 });
 
 describe("terms older than seven academic years", () => {
-  const year = Number(currentTerm(jstDate(Date.now())).slice(0, 4));
+  const year = 2026; // the fixture catalog is of this year
   const body = { name: "", courseIds: ["30001"] };
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${year}-10-01T03:00:00Z`) });
+  });
+  afterEach(() => vi.useRealTimers());
 
   it("refuses to save them, or a term far ahead", async () => {
     const cookie = await signInAs("old@icu.ac.jp", "student");

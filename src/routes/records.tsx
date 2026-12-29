@@ -20,18 +20,18 @@ import {
 import { loadCatalog } from "../timetable/load";
 import { formatCredits } from "../timetable/plan";
 import { displayName } from "../timetable/store";
-import { currentTerm, jstDate, termLabel, termOrder } from "../timetable/terms";
+import { currentTerm, jstDate, TERM, termLabel, termOrder } from "../timetable/terms";
 import { Layout } from "../views/layout";
 import { MessagePage } from "../views/message";
 import { SignInAgain } from "../views/sign-in-again";
 
 const BLANK_ROWS = 5;
-const TERM = /^(20\d\d|2100)[SAW]$/;
+const isTerm = (v: string) => TERM.test(v) && v >= "2000" && v < "2101"; // years 2000 to 2100
 const FORM = /^application\/x-www-form-urlencoded\b/i;
 
 const thisTerm = () => currentTerm(jstDate(Date.now()));
 const hasStarted = (term: string) => termOrder(term) <= termOrder(thisTerm());
-const canRecord = (term: string) => term === "other" || (TERM.test(term) && hasStarted(term));
+const canRecord = (term: string) => term === "other" || (isTerm(term) && hasStarted(term));
 const label = (term: string) => (term === "other" ? "Transfer and other credits" : termLabel(term));
 const creditText = (n: number) => `${formatCredits(n)} ${n === 1 ? "credit" : "credits"}`;
 
@@ -217,7 +217,7 @@ records.get("/", requireUserPage, async (c) => {
 
 records.get("/open", requireUserPage, (c) => {
   const term = `${c.req.query("year") ?? ""}${c.req.query("season") ?? ""}`;
-  if (!TERM.test(term)) {
+  if (!isTerm(term)) {
     return refuse(c, 400, "Unknown term", "Choose a year from 2000 to 2100 and a season.");
   }
   if (!hasStarted(term)) {

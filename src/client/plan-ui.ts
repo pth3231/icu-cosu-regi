@@ -27,10 +27,9 @@ import {
   say,
 } from "./dom";
 import {
-  calendarText,
   closeCalendar,
   closeSheet,
-  downloadFile,
+  downloadCalendar,
   openCalendar,
   openSheet,
   toolOpener,
@@ -312,9 +311,7 @@ export function wireDraft() {
   });
   onClick("tt-save-now", () => void plans.flush());
   onClick("tt-open-calendar", openCalendar);
-  onClick("tt-cal-download", () =>
-    downloadFile(`icu-${state.term}-plan${slotNo()}.ics`, calendarText, "text/calendar"),
-  );
+  onClick("tt-cal-download", downloadCalendar);
   onClick("tt-cal-close", closeCalendar);
   onClick("tt-open-sheet", openSheet);
   onClick("tt-sheet-print", () => window.print());

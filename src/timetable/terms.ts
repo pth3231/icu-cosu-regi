@@ -13,6 +13,8 @@ export const DAY_NAME: Record<Day, string> = {
 export const shortDay = (day: Day) => DAY_NAME[day].slice(0, 3);
 
 export type Letter = keyof typeof SEASON;
+/** An academic year and a season: 2026A. */
+export const TERM = /^\d{4}[SAW]$/;
 const letter = (term: string) => term.slice(4) as Letter;
 
 export const termLabel = (term: string) => `${term.slice(0, 4)} ${SEASON[letter(term)]}`;

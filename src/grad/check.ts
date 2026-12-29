@@ -1,5 +1,6 @@
 // Graduation check: compares a student's passed courses with one year's rules. Pure functions, no imports from browser or Worker.
 import { isObject } from "../timetable/catalog";
+import { TERM } from "../timetable/terms";
 import type { Line, Pattern, Rules } from "./rules";
 
 export type Completed = {
@@ -45,8 +46,7 @@ const gap = (s: Slot) => round(s.min - sum(s.courses));
 
 /** Academic year of an enrolled term such as 2025S. Null for anything else. */
 export function entryYearOf(enrolled: string | undefined): number | null {
-  const m = /^(\d{4})[SAW]$/.exec(enrolled ?? "");
-  return m ? Number(m[1]) : null;
+  return enrolled && TERM.test(enrolled) ? Number(enrolled.slice(0, 4)) : null;
 }
 
 /** The choices that are saved and valid. Anything else is left out. */

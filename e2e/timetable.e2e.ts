@@ -339,6 +339,7 @@ test.describe("timetable page: terms", () => {
     page,
     context,
   }, info) => {
+    await page.clock.setFixedTime(new Date("2026-10-01T03:00:00Z")); // the first list is picked by the device's date
     await openPlanPage(page);
     await expect(page.locator("#tt-list li[data-id]").first()).toBeVisible();
     await context.setOffline(true);
@@ -4513,6 +4514,7 @@ test.describe("timetable page: drawing and memory (#230)", () => {
       const term = /\/catalog\/(2026[SAW])\.json$/.exec(r.url())?.[1];
       if (term) lists.push(term);
     });
+    await page.clock.setFixedTime(new Date("2026-10-01T03:00:00Z")); // the first list is picked by the device's date
     await openPlanPage(page);
     await showCourses(page, info);
     const open = async (term: string) => {

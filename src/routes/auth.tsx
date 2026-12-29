@@ -102,7 +102,8 @@ auth.get("/callback", async (c) => {
       grant_type: "authorization_code",
       code_verifier: saved.verifier,
     }),
-  });
+    signal: AbortSignal.timeout(8000),
+  }).catch((err: Error) => ({ ok: false as const, status: err.name })); // no answer
   const body = tokenRes.ok
     ? ((await tokenRes.json().catch(() => null)) as { id_token?: string })
     : null;

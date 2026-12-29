@@ -39,14 +39,13 @@ import {
 } from "../ratings/rules";
 import type { Course } from "../timetable/catalog";
 import { loadCatalog } from "../timetable/load";
-import { currentTerm, jstDate } from "../timetable/terms";
+import { currentTerm, jstDate, TERM } from "../timetable/terms";
 import { Layout } from "../views/layout";
 import { HOME, MessagePage } from "../views/message";
 import { SignInAgain } from "../views/sign-in-again";
 
 const MAX_BODY = 16 * 1024;
 const CODE = /^[A-Z0-9]{1,10}$/;
-const TERM = /^\d{4}[SAW]$/;
 const POST_ID = /^\d{1,16}$/;
 const PAGE = /^([1-9]\d{0,2}|1000)$/;
 const MAX_POST = 1000;

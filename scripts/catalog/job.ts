@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { type Catalog, validateCatalog } from "../../src/timetable/catalog.ts";
 import { type Majors, validateMajors } from "../../src/timetable/majors.ts";
+import { TERM } from "../../src/timetable/terms.ts";
 import type { Verdict } from "./gates.ts";
 import { readForms } from "./html.ts";
 import { ParseError } from "./parse.ts";
@@ -79,7 +80,7 @@ export function reason(e: unknown, other: string): string {
 
 export function readPrev(dir = DIR): Catalog[] {
   const out: Catalog[] = [];
-  for (const f of readdirSync(dir).filter((n) => /^\d{4}[SAW]\.json$/.test(n))) {
+  for (const f of readdirSync(dir).filter((n) => TERM.test(n.replace(/\.json$/, "")))) {
     const v = validateCatalog(JSON.parse(readFileSync(`${dir}/${f}`, "utf8")));
     if (!v.ok) fail(`Existing catalog file ${f} is not valid. Fix the repository first.`);
     out.push(v.catalog);

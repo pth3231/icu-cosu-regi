@@ -1,7 +1,8 @@
 // The browser's copy of the plans (localStorage) and the rules for merging it with the account's
 // saved plans. Pure: storage and network live in src/client. No imports from the browser or Worker.
 import { isObject } from "./catalog";
-import { sortTerms, termAge, termOrder } from "./terms";
+import { MAX_COURSES } from "./plan";
+import { sortTerms, TERM, termAge, termOrder } from "./terms";
 
 export type Draft = {
   name: string;
@@ -35,14 +36,11 @@ export type PlanRef = { term: string; slot: number };
 export type Conflict = PlanRef & { server: ServerPlan };
 
 export const NAME_MAX = 24;
-const MAX_IDS = 20;
-const KEY = /^(\d{4}[SAW])\/([1-3])$/;
-const TERM = /^\d{4}[SAW]$/;
 const MAX_TERMS = 60;
-const ENROLLED = /^\d{4}[SA]$/; // a student enrols in April or September, never in December
 
 export const emptyStore = (): Store => ({ v: 1, active: null, plans: {} });
 export const planKey = (term: string, slot: number) => `${term}/${slot}`;
+const refOf = (key: string): PlanRef => ({ term: key.slice(0, 5), slot: Number(key.slice(6)) });
 export const displayName = (slot: number, name: string) => name || `Plan ${slot}`;
 
 const blank = (): Draft => ({ name: "", courseIds: [], savedAt: null, dirty: false });
@@ -159,7 +157,7 @@ export function pending(s: Store): PlanRef[] {
   return Object.entries(s.plans)
     .filter(([, d]) => d.dirty)
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([k]) => ({ term: k.slice(0, 5), slot: Number(k.slice(6)) }));
+    .map(([k]) => refOf(k));
 }
 
 /**
@@ -270,14 +268,12 @@ export function reconcile(
 
   for (const [key, d] of Object.entries(plans)) {
     if (seen.has(key)) continue;
-    const m = KEY.exec(key);
-    if (!m) continue;
     if (d.orderOnly && d.savedAt !== null)
       delete plans[key]; // a new order is no reason to restore a plan deleted elsewhere
     else if (d.dirty && isBlank(d)) plans[key] = { ...d, savedAt: null, dirty: false };
     else if (d.dirty) {
       plans[key] = { ...d, savedAt: null }; // the account has no copy: the save creates one
-      upload.push({ term: m[1] as string, slot: Number(m[2]) });
+      upload.push(refOf(key));
     } else if (d.savedAt !== null) delete plans[key]; // removed from the account on another device
   }
   return { store: { ...s, plans }, upload, conflicts };
@@ -316,13 +312,13 @@ export function parseStore(text: string | null): Store {
   const plans: Record<string, Draft> = {};
   for (const [key, v] of Object.entries(o.plans)) {
     const d = v as Partial<Draft> | null;
-    if (!KEY.test(key) || !isObject(d)) continue;
+    if (!TERM.test(key.slice(0, 5)) || !/^\/[1-3]$/.test(key.slice(5)) || !isObject(d)) continue;
     const ids = d.courseIds;
     if (
       typeof d.name !== "string" ||
       [...d.name].length > NAME_MAX ||
       !Array.isArray(ids) ||
-      ids.length > MAX_IDS ||
+      ids.length > MAX_COURSES ||
       !ids.every((id) => typeof id === "string" && id.length > 0 && id.length <= 32) ||
       !(d.savedAt === null || typeof d.savedAt === "string") ||
       typeof d.dirty !== "boolean"
@@ -352,6 +348,9 @@ export function parseStore(text: string | null): Store {
   return { v: 1, active, plans, ...(terms ? { terms } : {}) };
 }
 
+/** A student enrols in April or September, never in December. */
+const isEnrollable = (v: unknown) => typeof v === "string" && TERM.test(v) && !v.endsWith("W");
+
 const isTermList = (v: unknown): v is string[] =>
   Array.isArray(v) &&
   v.length <= MAX_TERMS &&
@@ -363,8 +362,7 @@ function readTerms(v: unknown): TermSettings | undefined {
   if (!isObject(v)) return undefined;
   const t = v as Partial<Record<keyof TermSettings, unknown>>;
   if (!isTermList(t.added) || !isTermList(t.removed)) return undefined;
-  if (t.enrolled !== undefined && (typeof t.enrolled !== "string" || !ENROLLED.test(t.enrolled)))
-    return undefined;
+  if (t.enrolled !== undefined && !isEnrollable(t.enrolled)) return undefined;
   return {
     added: t.added,
     removed: t.removed,
@@ -481,7 +479,7 @@ export function setEnrolled(s: Store, term: string | null): Store {
     const { enrolled: _cleared, ...rest } = t;
     return { ...s, terms: rest };
   }
-  if (!ENROLLED.test(term)) return s;
+  if (!isEnrollable(term)) return s;
   // Saying "I started in this term" also brings it back if it had been removed.
   return { ...s, terms: { ...t, removed: t.removed.filter((r) => r !== term), enrolled: term } };
 }
