@@ -204,3 +204,77 @@ test("a student comments, a professor replies, and each deletes only their own p
   await expect(professor.getByText("Removed by its author")).toHaveCount(0);
   expect(messages).toEqual([]);
 });
+
+test("the admin links a professor to a name, who shows it on one reply until it is removed", async ({
+  browser,
+}, info) => {
+  const messages: string[] = [];
+  const open = async (email: string, role: string) => {
+    const page = await (await browser.newContext()).newPage();
+    page.on("console", (m) => messages.push(m.text()));
+    page.on("pageerror", (e) => messages.push(e.message));
+    await devLogin(page, `${email}-${run}-${info.project.name}@icu.ac.jp`, role);
+    return page;
+  };
+  const student = await open("asks", "student");
+  const professor = await open("named", "professor");
+  const admin = await open("root", "admin");
+  const { terms } = await (await student.request.get("/catalog/index.json")).json();
+  const term: string = terms[0].term;
+  const { courses } = await (await student.request.get(`/catalog/${term}.json`)).json();
+  const course = courses.find((c: Course) => c.instructors[0] && c.instructors[0] !== "STAFF");
+  const url = `/ratings/pairing?${new URLSearchParams({ code: course.code, name: course.instructors[0], term })}`;
+  // A name can be linked once, and the viewports and earlier runs share the database. Long names, for the layout.
+  const names: string[] = [
+    ...new Set<string>(courses.flatMap((c: Course) => c.instructors)),
+  ].filter((n) => !["STAFF", "TBA", course.instructors[0]].includes(n));
+  const longest = names.sort((a, b) => b.length - a.length);
+  const pick = (Number.parseInt(run, 36) % 50) * 2 + (info.project.name === "phone" ? 0 : 1);
+  const name = longest[pick] ?? "";
+
+  const question = `Question ${run} ${info.project.name}`;
+  await student.goto(url);
+  await student.getByLabel("Your comment").fill(question);
+  await student.getByRole("button", { name: "Post your comment" }).click();
+  await expect(student).toHaveURL(/#p\d+$/);
+  const thread = `[id="${new URL(student.url()).hash.slice(1)}"]`;
+
+  await admin.goto("/admin/requests");
+  await admin.getByRole("link", { name: "Professor names" }).click();
+  const card = admin
+    .getByRole("listitem")
+    .filter({ hasText: `named-${run}-${info.project.name}@icu.ac.jp` });
+  await expectGoodLayout(admin);
+  await card.getByLabel("Name in the course list").fill(name);
+  await card.getByLabel("Term that lists the name").fill(term);
+  await card.getByRole("button", { name: "Link the name" }).click();
+  await expect(card.getByText(`Name: ${name}`)).toBeVisible();
+
+  const reply = async (text: string, showName: boolean) => {
+    await professor.goto(url);
+    await professor.locator(thread).getByText("Reply to this comment").click();
+    const choice = professor.locator(thread).getByRole("checkbox", { name: `reply: ${name}` });
+    await expect(choice).not.toBeChecked();
+    if (showName) await choice.check();
+    await expectGoodLayout(professor);
+    await professor.locator(thread).getByLabel("Your reply").fill(text);
+    await professor.locator(thread).getByRole("button", { name: "Post your reply" }).click();
+    await expect(professor.locator(thread).getByText(text)).toBeVisible();
+  };
+  await reply("With my name", true);
+  await reply("Without my name", false);
+  const replies = student.locator(thread).getByRole("listitem");
+  await student.reload();
+  await expect(replies.filter({ hasText: "With my name" })).toContainText(name);
+  await expect(replies.filter({ hasText: "Without my name" })).not.toContainText(name);
+  await expectGoodLayout(student);
+
+  await card.getByText("Remove the name", { exact: true }).click();
+  await expectGoodLayout(admin);
+  await card.getByRole("button", { name: "Remove the name now" }).click();
+  await expect(card.getByRole("button", { name: "Link the name" })).toBeVisible();
+  await student.reload();
+  await expect(replies).toHaveCount(2);
+  await expect(student.locator(thread)).not.toContainText(name);
+  expect(messages).toEqual([]);
+});

@@ -243,9 +243,26 @@ export async function measureActions() {
     );
     const admin = await signIn(env.ADMIN_EMAIL);
     await action("admin: list 6 requests", () => send("GET", "/admin/requests", admin));
+    // Not Ann: she opens the pages below as a student.
     await action("admin: approve a request", () =>
-      send("POST", `/admin/requests/${annId}/approve`, admin),
+      send("POST", "/admin/requests/1001/approve", admin),
     );
+    const pat = await signIn("pat@icu.ac.jp");
+    const patId = String(await idOf("pat@icu.ac.jp"));
+    await db.prepare("UPDATE users SET role = 'professor' WHERE id = ?").bind(patId).run();
+    const setName = (name: string) => {
+      const form = new URLSearchParams({ name, term: TERM });
+      return send("POST", `/admin/professors/${patId}/name`, admin, form);
+    };
+    await action("admin: link a professor to a name", () => setName("SAMPLE, Ben"));
+    await action("reply under a name", () => {
+      const form = new URLSearchParams({ user: patId, body: "text", showName: "yes" });
+      return send("POST", "/ratings/posts/1003/reply", pat, form);
+    });
+    await action("open a class with 50 comments as a professor", () =>
+      send("GET", `/ratings/pairing?${new URLSearchParams(talk)}`, pat),
+    );
+    await action("admin: remove a name shown on 1 reply", () => setName(""));
     const two = (n: number) => String(n).padStart(2, "0");
     const clock = (m: number) => `${two(Math.floor(m / 60))}:${two(m % 60)}`;
     const times = new URLSearchParams(
@@ -285,7 +302,7 @@ export async function measureActions() {
       "/privacy",
     ];
     for (const p of paths) await open(p, ann);
-    for (const p of ["/admin/requests", "/admin/times"]) await open(p, admin);
+    for (const p of ["/admin/requests", "/admin/professors", "/admin/times"]) await open(p, admin);
     return { actions, pages };
   } finally {
     await dispose();

@@ -26,6 +26,7 @@ describe("app", () => {
     ["POST", "/admin/times"],
     ["POST", "/admin/times/reset"],
     ["POST", "/admin/requests/1/approve"],
+    ["POST", "/admin/professors/1/name"],
     ["POST", "/auth/logout"],
     ["POST", "/nope"],
   ])("refuses a body over 64 KB without reading it whole: %s %s", async (method, path) => {
