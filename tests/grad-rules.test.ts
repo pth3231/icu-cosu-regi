@@ -208,4 +208,24 @@ describe("parseRules", () => {
     expectRefused(put(`patterns.${pattern}`, parts(n - 1)));
     expectRefused(put(`patterns.${pattern}`, parts(n + 1)));
   });
+
+  it.each([
+    ["total", 0, "total must be a number from 1 to 300"],
+    ["lines.0.label", "", "lines.0.label must be text of 1 to 80 characters"],
+    ["thesis", ["sth391"], "thesis.0 must be a course code such as BIO101"],
+    ["foundation", [], "foundation must be an object"],
+    ["majors.1.id", "bio", "majors repeats the id bio"],
+    ["majors.0.area", undefined, "majors.0.area is missing"],
+    ["majors.0.note", "x", "majors.0.note is not a known key"],
+  ])("says where and why %s is refused", (path, value, reason) => {
+    expect(parseRules(put(path, value))).toEqual({ ok: false, errors: [reason] });
+  });
+
+  it("does not call missing ids repeated", () => {
+    const noIds = majors(2).map(({ id: _, ...m }) => m);
+    expect(parseRules(put("majors", noIds))).toEqual({
+      ok: false,
+      errors: ["majors.0.id is missing", "majors.1.id is missing"],
+    });
+  });
 });

@@ -1,4 +1,5 @@
 // Graduation rules for one entry year. Pure functions, shared by the browser and the Worker (no imports from either).
+import { isObject } from "../timetable/catalog";
 
 export type Match = { codes: string[]; prefixes: string[] };
 export type Line = { id: string; label: string; min: number; match: Match };
@@ -21,9 +22,6 @@ type Check = (value: unknown, path: string, errors: string[]) => void;
 const CODE = /^[A-Z]{2,5}\d{3}$/;
 const PREFIX = /^[A-Z]{2,5}$/;
 const MAX_CODES = 500;
-
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
 
 const number =
   (lo: number, hi: number): Check =>
@@ -56,8 +54,9 @@ const list =
     for (const [i, x] of v.entries()) item(x, `${path}.${i}`, errors);
     if (unique) {
       const ids = v.map((x) => (isObject(x) ? x.id : undefined));
+      // An id that is missing or not text has its own error.
       for (const id of new Set(ids.filter((id, i) => ids.indexOf(id) !== i)))
-        errors.push(`${path} repeats the id ${String(id)}`);
+        if (typeof id === "string") errors.push(`${path} repeats the id ${id}`);
     }
   };
 

@@ -3,9 +3,13 @@ import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
 import { guard, requireUser, requireUserPage } from "../auth/session";
 import { readTimeRows, resetTimes, saveTimes } from "../db/period-times";
+import { listProfessors, setName } from "../db/professor-names";
 import { decide, listPending } from "../db/professor-requests";
 import type { Env } from "../env";
+import { isPerson } from "../ratings/rules";
+import type { Catalog } from "../timetable/catalog";
 import { clock } from "../timetable/grid";
+import { loadCatalog } from "../timetable/load";
 import {
   checkTimes,
   OFFICIAL,
@@ -15,12 +19,24 @@ import {
   timeRows,
   timesFrom,
 } from "../timetable/schedule";
+import { currentTerm, jstDate } from "../timetable/terms";
 import { Layout } from "../views/layout";
+import { MessagePage } from "../views/message";
 import { SignInAgain } from "../views/sign-in-again";
 
-const adminOnly = createMiddleware<Env>(async (c, next) =>
-  c.get("user").role === "admin" ? next() : c.text("Admins only", 403),
-);
+const adminOnly = createMiddleware<Env>(async (c, next) => {
+  const user = c.get("user");
+  if (user.role === "admin") return next();
+  return c.html(
+    <MessagePage
+      title="Admins only"
+      text="Your account cannot open this page."
+      user={user}
+      link={{ href: "/timetable", text: "Back to the timetable" }}
+    />,
+    403,
+  );
+});
 
 export const admin = new Hono<Env>();
 
@@ -39,12 +55,12 @@ admin.get("/requests", requireUserPage, adminOnly, async (c) => {
               <p class="mt-1 break-words text-sm text-ink-soft">{r.note ?? "No note"}</p>
               <div class="mt-3 flex gap-3">
                 <form method="post" action={`/admin/requests/${r.userId}/approve`}>
-                  <button type="submit" class="btn btn-primary">
+                  <button type="submit" class="btn btn-primary" aria-label={`Approve ${r.email}`}>
                     Approve
                   </button>
                 </form>
                 <form method="post" action={`/admin/requests/${r.userId}/reject`}>
-                  <button type="submit" class="btn btn-quiet">
+                  <button type="submit" class="btn btn-quiet" aria-label={`Reject ${r.email}`}>
                     Reject
                   </button>
                 </form>
@@ -53,9 +69,14 @@ admin.get("/requests", requireUserPage, adminOnly, async (c) => {
           ))}
         </ul>
       )}
-      <a href="/admin/times" class="btn btn-quiet mt-6">
-        Period times
-      </a>
+      <div class="mt-6 flex flex-wrap gap-3">
+        <a href="/admin/professors" class="btn btn-quiet">
+          Professor names
+        </a>
+        <a href="/admin/times" class="btn btn-quiet">
+          Period times
+        </a>
+      </div>
     </Layout>,
   );
 });
@@ -147,7 +168,7 @@ const TimesPage = ({
   <Layout title="Period times" user={user} tab="role">
     <h1 class="text-2xl font-bold tracking-tight">Period times</h1>
     {done && (
-      <p role="status" class="mt-2 font-medium text-ok">
+      <p role="status" class="mt-4 rounded-2xl bg-sunken px-4 py-3 font-medium">
         {done}
       </p>
     )}
@@ -162,8 +183,8 @@ const TimesPage = ({
       Professor requests
     </a>
     {errors.length > 0 && (
-      <div role="alert" class="panel mt-4">
-        <h2 class="font-semibold text-danger">Nothing was saved. Fix these times:</h2>
+      <div role="alert" class="tt-error" tabindex={-1} autofocus>
+        <h2 class="text-lg font-bold">Nothing was saved. Fix these times:</h2>
         <ul>
           {errors.map((e) => (
             <li>
@@ -215,10 +236,16 @@ const TimesPage = ({
       </button>
     </form>
     <form method="post" action="/admin/times/reset" class="panel mt-8 max-w-xl">
-      <h2 class="font-semibold">Reset</h2>
+      <h2 class="text-lg font-bold">Reset</h2>
       <label class="flex min-h-11 items-center gap-3">
-        <input type="checkbox" name="confirm" value="yes" required class="size-5 flex-none" />I want
-        the official times back
+        <input
+          type="checkbox"
+          name="confirm"
+          value="yes"
+          required
+          class="size-5 flex-none accent-ink"
+        />
+        I want the official times back
       </label>
       <button type="submit" class="btn btn-quiet mt-2">
         Reset times
@@ -282,4 +309,136 @@ admin.post("/times/reset", requireUser, adminOnly, async (c) => {
   if (form.get("confirm") !== "yes") return c.text("Bad request", 400);
   await resetTimes(c.env.DB);
   return c.redirect("/admin/times?done=reset", 303);
+});
+
+const MAX_NAME = 2048; // a name of 100 characters, each at most 9 bytes once encoded
+const TERM = /^\d{4}[SAW]$/;
+
+/** Every person the term lists as an instructor, sorted. */
+const peopleOf = ({ courses }: Catalog) =>
+  [...new Set(courses.flatMap((course) => course.instructors))].filter(isPerson).sort();
+
+admin.get("/professors", requireUserPage, adminOnly, async (c) => {
+  const term = currentTerm(jstDate(Date.now()));
+  const [professors, loaded] = await Promise.all([
+    listProfessors(c.env.DB),
+    loadCatalog(c.env.ASSETS, c.req.url, term),
+  ]);
+  return c.html(
+    <Layout title="Professor names" user={c.get("user")} tab="role">
+      <h1 class="text-2xl font-bold tracking-tight">Professor names</h1>
+      <p class="mt-2 max-w-prose text-ink-soft">
+        Check who a professor is before you link a name. A professor with a name can choose to show
+        it on a reply.
+      </p>
+      <a href="/admin/requests" class="btn btn-quiet mt-3">
+        Professor requests
+      </a>
+      {professors.length === 0 ? (
+        <p class="mt-4 text-ink-soft">No professors yet.</p>
+      ) : (
+        <ul class="mt-4 grid gap-4 md:grid-cols-2">
+          {professors.map(({ id, email, name }) => (
+            <li class="panel min-w-0">
+              <p class="font-medium wrap-anywhere">{email}</p>
+              {name ? (
+                <>
+                  <p class="mt-1 text-ink-soft wrap-anywhere">Name: {name}</p>
+                  <details>
+                    <summary class="w-fit py-3 font-medium">Remove the name</summary>
+                    <form method="post" action={`/admin/professors/${id}/name`}>
+                      <input type="hidden" name="name" value="" />
+                      <input type="hidden" name="term" value={term} />
+                      <p class="text-ink-soft">
+                        The replies that show this name lose it. This cannot be undone.
+                      </p>
+                      <button
+                        type="submit"
+                        class="btn btn-quiet mt-2"
+                        aria-label={`Remove the name now from ${email}`}
+                      >
+                        Remove the name now
+                      </button>
+                    </form>
+                  </details>
+                </>
+              ) : (
+                <form
+                  method="post"
+                  action={`/admin/professors/${id}/name`}
+                  aria-label={`Name of ${email}`}
+                  class="mt-3 grid gap-3"
+                >
+                  <label class="font-medium">
+                    Name in the course list
+                    <input
+                      name="name"
+                      required
+                      maxlength={100}
+                      list="names"
+                      autocomplete="off"
+                      class="field mt-1 font-normal"
+                    />
+                  </label>
+                  <label class="font-medium">
+                    Term that lists the name
+                    <input
+                      name="term"
+                      value={term}
+                      required
+                      pattern="[0-9]{4}[SAW]"
+                      title="For example 2026A"
+                      class="field mt-1 font-normal"
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    class="btn btn-primary"
+                    aria-label={`Link the name to ${email}`}
+                  >
+                    Link the name
+                  </button>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <datalist id="names">
+        {loaded.ok && peopleOf(loaded.catalog).map((name) => <option value={name} />)}
+      </datalist>
+    </Layout>,
+  );
+});
+
+admin.post("/professors/:id{[0-9]+}/name", requireUser, adminOnly, async (c) => {
+  const refuse = (status: 400 | 404 | 409 | 503, text: string) =>
+    c.html(
+      <MessagePage
+        title="Nothing was changed"
+        text={text}
+        user={c.get("user")}
+        tab="role"
+        link={{ href: "/admin/professors", text: "Back to professor names" }}
+      />,
+      status,
+    );
+  const form = await readForm(c, ["name", "term"], MAX_NAME);
+  if (form instanceof Response) return form;
+  const name = form.get("name") ?? "";
+  const term = form.get("term") ?? "";
+  if (!TERM.test(term)) return refuse(400, "Write the term like 2026A.");
+  if (name) {
+    const loaded = await loadCatalog(c.env.ASSETS, c.req.url, term);
+    if (!loaded.ok && loaded.reason === "catalog_unavailable") {
+      return refuse(503, "The course list cannot be read. Try again later.");
+    }
+    if (!loaded.ok || !peopleOf(loaded.catalog).includes(name)) {
+      return refuse(400, `The course list of ${term} has no instructor with exactly this name.`);
+    }
+  }
+  const result = await setName(c.env.DB, Number(c.req.param("id")), name);
+  if (result === "taken") return refuse(409, "This name is linked to another professor.");
+  if (result === "missing") return refuse(404, "This account is not a professor.");
+  return c.redirect("/admin/professors", 303);
 });

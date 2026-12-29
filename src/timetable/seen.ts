@@ -1,4 +1,4 @@
-import type { Course } from "./catalog";
+import { type Course, isObject, isStrings } from "./catalog";
 
 /** The counted facts of a course as the student last saw them. */
 export type Snap = {
@@ -25,19 +25,10 @@ export type Change = {
   }[];
 };
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-const isStrings = (v: unknown): v is string[] =>
-  Array.isArray(v) && v.every((x) => typeof x === "string");
 const isSnap = (v: unknown): v is Snap =>
-  isRecord(v) &&
-  typeof v.code === "string" &&
-  typeof v.title === "string" &&
-  typeof v.room === "string" &&
-  typeof v.credits === "string" &&
-  isStrings(v.slots) &&
-  isStrings(v.practice) &&
-  isStrings(v.instructors);
+  isObject(v) &&
+  isStrings([v.code, v.title, v.room, v.credits]) &&
+  [v.slots, v.practice, v.instructors].every(isStrings);
 
 const empty = (): Seen => ({ v: 1, courses: {} });
 
@@ -87,9 +78,9 @@ export function parseSeen(text: string | null): Seen {
   } catch {
     return empty();
   }
-  if (!isRecord(data) || data.v !== 1 || !isRecord(data.courses)) return empty();
+  if (!isObject(data) || data.v !== 1 || !isObject(data.courses)) return empty();
   for (const entry of Object.values(data.courses)) {
-    if (!isRecord(entry) || !(entry.snap === null || isSnap(entry.snap))) return empty();
+    if (!isObject(entry) || !(entry.snap === null || isSnap(entry.snap))) return empty();
     if (entry.gone !== undefined && entry.gone !== "new" && entry.gone !== "seen") return empty();
   }
   return { v: 1, courses: data.courses as Record<string, Entry> };
@@ -110,16 +101,10 @@ export function updateSeen(seen: Seen, term: string, planned: string[], catalog:
     const key = prefix + id;
     const entry = courses[key];
     const current = catalog.find((c) => c.id === id);
-    if (!current) {
-      courses[key] = {
-        snap: entry?.snap ?? null,
-        gone: entry?.gone === "seen" ? "seen" : "new",
-      };
-    } else if (!entry) {
-      courses[key] = { snap: snapOf(current) };
-    } else if (entry.gone) {
-      courses[key] = entry.snap ? { snap: entry.snap } : { snap: snapOf(current) };
-    }
+    // A snapshot already there stays: it is what the course is compared with.
+    courses[key] = current
+      ? { snap: entry?.snap ?? snapOf(current) }
+      : { snap: entry?.snap ?? null, gone: entry?.gone ?? "new" };
   }
   return { v: 1, courses };
 }

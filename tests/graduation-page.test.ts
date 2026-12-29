@@ -69,11 +69,17 @@ describe("GET /graduation", () => {
   it("holds the passed courses of the signed-in student and nobody else's", async () => {
     const ann = await signInAs("ann");
     const ben = await signInAs("ben");
-    await saveTerm(db, ann.id, "2025S", [
-      entry({ code: "BIO101", title: "Ann passed", credits: 1 / 3, creditsCounted: false }),
-      entry({ code: "BIO102", title: "Ann failed", result: "not_passed" as Entry["result"] }),
-    ]);
-    await saveTerm(db, ben.id, "2025S", [entry({ code: "CHM101", title: "Ben passed" })]);
+    await saveTerm(
+      db,
+      ann.id,
+      "2025S",
+      [
+        entry({ code: "BIO101", title: "Ann passed", credits: 1 / 3, creditsCounted: false }),
+        entry({ code: "BIO102", title: "Ann failed", result: "not_passed" as Entry["result"] }),
+      ],
+      "",
+    );
+    await saveTerm(db, ben.id, "2025S", [entry({ code: "CHM101", title: "Ben passed" })], "");
 
     const res = await open(ann.cookie, `/graduation?user=${ben.id}`);
     expect(res.status).toBe(200);
@@ -91,7 +97,7 @@ describe("GET /graduation", () => {
   it("keeps a title with a closing script tag as text", async () => {
     const ann = await signInAs("ann");
     const title = "</script><script>alert(1)</script><!--";
-    await saveTerm(db, ann.id, "2025S", [entry({ title })]);
+    await saveTerm(db, ann.id, "2025S", [entry({ title })], "");
     const html = await (await open(ann.cookie)).text();
     expect(html).not.toContain("<script>alert");
     expect(block(html)).not.toContain("<");
@@ -124,7 +130,7 @@ describe("GET /graduation", () => {
 
   it("shows the error page, never cached and without courses, when the rules cannot be read", async () => {
     const ann = await signInAs("ann");
-    await saveTerm(db, ann.id, "2025S", [entry({ title: "Private title" })]);
+    await saveTerm(db, ann.id, "2025S", [entry({ title: "Private title" })], "");
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     await db.prepare("ALTER TABLE grad_rules RENAME TO away").run();
     try {

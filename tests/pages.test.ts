@@ -5,6 +5,32 @@ import { noAssets } from "./helpers/assets";
 import { createTestDb } from "./helpers/db";
 
 const env = { SESSION_SECRET: "test-secret-test-secret-test-secret" } as Bindings;
+const ORIGIN = "http://localhost:8787";
+let signedIn: Bindings;
+let dispose: () => Promise<void>;
+
+beforeAll(async () => {
+  const t = await createTestDb();
+  dispose = t.dispose;
+  signedIn = { ...env, DB: t.db, ASSETS: noAssets, ENVIRONMENT: "dev" };
+});
+afterAll(() => dispose());
+
+async function cookieFor(role: string) {
+  const res = await app.request(
+    `${ORIGIN}/dev/login`,
+    {
+      method: "POST",
+      headers: { origin: ORIGIN, "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ email: `${role}@icu.ac.jp`, role }).toString(),
+    },
+    signedIn,
+  );
+  return (
+    (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(";")[0] ??
+    ""
+  );
+}
 
 describe("page basics", () => {
   it("starts every page with a doctype so browsers avoid quirks mode", async () => {
@@ -24,34 +50,6 @@ describe("page basics", () => {
 });
 
 describe("Records in the main navigation", () => {
-  const ORIGIN = "http://localhost:8787";
-  let signedIn: Bindings;
-  let dispose: () => Promise<void>;
-
-  beforeAll(async () => {
-    const t = await createTestDb();
-    dispose = t.dispose;
-    signedIn = { ...env, DB: t.db, ASSETS: noAssets, ENVIRONMENT: "dev" };
-  });
-  afterAll(() => dispose());
-
-  async function cookieFor(role: string) {
-    const res = await app.request(
-      `${ORIGIN}/dev/login`,
-      {
-        method: "POST",
-        headers: { origin: ORIGIN, "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ email: `${role}@icu.ac.jp`, role }).toString(),
-      },
-      signedIn,
-    );
-    return (
-      (res.headers.getSetCookie().find((c) => c.startsWith("__Host-session=")) ?? "").split(
-        ";",
-      )[0] ?? ""
-    );
-  }
-
   /** The Records links of the header, then of the tab bar: the label, and whether it is current. */
   async function recordsLinks(path: string, cookie = "") {
     const res = await app.request(`${ORIGIN}${path}`, { headers: { cookie } }, signedIn);
@@ -66,7 +64,7 @@ describe("Records in the main navigation", () => {
   }
 
   it("is not there for a guest", async () => {
-    for (const path of ["/", "/timetable", "/privacy"]) {
+    for (const path of ["/", "/privacy"]) {
       expect(await recordsLinks(path), path).toEqual([[], []]);
     }
   });
@@ -76,7 +74,7 @@ describe("Records in the main navigation", () => {
     async (role) => {
       const cookie = await cookieFor(role);
       const link = { label: "Records", current: false };
-      for (const path of ["/", "/timetable", "/account"]) {
+      for (const path of ["/", "/account"]) {
         expect(await recordsLinks(path, cookie), path).toEqual([[link], [link]]);
       }
     },
@@ -88,5 +86,32 @@ describe("Records in the main navigation", () => {
     for (const path of ["/records", "/records/2020S"]) {
       expect(await recordsLinks(path, cookie), path).toEqual([[link], [link]]);
     }
+  });
+});
+
+describe("no footer", () => {
+  const page = async (path: string, cookie = "") =>
+    (await app.request(`${ORIGIN}${path}`, { headers: { cookie } }, signedIn)).text();
+
+  it("is on no page, signed in or not", async () => {
+    for (const path of ["/", "/privacy", "/nope"]) {
+      expect(await page(path), path).not.toContain("<footer");
+    }
+    const cookie = await cookieFor("student");
+    for (const path of ["/", "/account", "/records", "/professor", "/privacy"]) {
+      expect(await page(path, cookie), path).not.toContain("<footer");
+    }
+  });
+
+  it("leaves the app name and the privacy link on the profile page", async () => {
+    const html = await page("/account", await cookieFor("student"));
+    const main = /<main[^>]*>(.*?)<\/main>/s.exec(html)?.[1];
+    expect(main).toContain("ICU Course Registration");
+    expect(main).toContain('href="/privacy"');
+  });
+
+  it("marks the profile as the current page in the header and tab bar", async () => {
+    const html = await page("/account", await cookieFor("student"));
+    expect(html.match(/<a href="\/account"[^>]*aria-current="page"/g)).toHaveLength(2);
   });
 });

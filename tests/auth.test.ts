@@ -4,8 +4,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { cookieSecret } from "../src/auth/session";
 import type { Bindings } from "../src/env";
 import app from "../src/index";
+import { timetablePage } from "../src/views/timetable";
 import { noAssets } from "./helpers/assets";
-import { createTestDb } from "./helpers/db";
+import { createTestDb, noLimit } from "./helpers/db";
 
 let db: D1Database;
 let dispose: () => Promise<void>;
@@ -28,6 +29,7 @@ beforeAll(async () => {
   env = {
     DB: db,
     SESSION_SECRET: "test-secret-test-secret-test-secret",
+    WRITES: noLimit,
     GOOGLE_CLIENT_ID: "client-1",
     GOOGLE_CLIENT_SECRET: "client-secret-1",
     ICU_EMAIL_DOMAIN: "icu.ac.jp",
@@ -45,7 +47,7 @@ afterEach(() => vi.restoreAllMocks());
 async function startLogin(query = "") {
   const res = await call(`/auth/login${query}`);
   const url = new URL(res.headers.get("location") ?? "");
-  return { res, url, oauth: cookieOf(res, "oauth") };
+  return { res, url, oauth: cookieOf(res, "__Host-oauth") };
 }
 
 const goodClaims = (nonce: string, change: Record<string, unknown> = {}) => ({
@@ -88,8 +90,8 @@ describe("GET /auth/login", () => {
 
   it("keeps its secrets in a short-lived HttpOnly cookie, never in the URL", async () => {
     const { res, url } = await startLogin();
-    const header = res.headers.getSetCookie().find((c) => c.startsWith("oauth=")) ?? "";
-    for (const part of ["HttpOnly", "Secure", "SameSite=Lax", "Path=/auth", "Max-Age=600"]) {
+    const header = res.headers.getSetCookie().find((c) => c.startsWith("__Host-oauth=")) ?? "";
+    for (const part of ["HttpOnly", "Secure", "SameSite=Lax", "Path=/;", "Max-Age=600"]) {
       expect(header).toContain(part);
     }
     expect(url.href).not.toContain("client-secret-1");
@@ -105,6 +107,25 @@ describe("GET /auth/login", () => {
 });
 
 describe("GET /auth/callback", () => {
+  it("refuses a sign-in started more than 10 minutes ago, without asking Google", async () => {
+    const { url, oauth } = await startLogin();
+    const fetchMock = mockToken(
+      jwt(goodClaims(url.searchParams.get("nonce") ?? "", { exp: Date.now() / 1000 + 900 })),
+    );
+    const back = () =>
+      call(`/auth/callback?code=abc&state=${url.searchParams.get("state")}`, {
+        headers: { cookie: oauth },
+      });
+    const start = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(start + 601_000);
+    const res = await back();
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain("cancelled or expired");
+    expect(fetchMock).not.toHaveBeenCalled();
+    clock.mockReturnValue(start + 590_000);
+    expect((await back()).status).toBe(302);
+  });
+
   it("signs in a valid ICU account: creates the user, sets the session, goes home", async () => {
     const { url, oauth } = await startLogin();
     const nonce = url.searchParams.get("nonce") ?? "";
@@ -115,7 +136,7 @@ describe("GET /auth/callback", () => {
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("/");
     expect(cookieOf(res, "__Host-session")).toMatch(/^__Host-session=/);
-    expect(res.headers.getSetCookie().some((c) => /^oauth=;|oauth=.*Max-Age=0/.test(c))).toBe(true);
+    expect(res.headers.getSetCookie().some((c) => /^__Host-oauth=;.*Max-Age=0/.test(c))).toBe(true);
     expect(await count()).toBe(1);
 
     const [tokenUrl, init] = fetchMock.mock.calls[0] ?? [];
@@ -208,9 +229,12 @@ describe("GET /auth/callback", () => {
   it("answers 502 when Google's token endpoint fails, without leaking details", async () => {
     const { url, oauth } = await startLogin();
     mockToken("", 500);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const res = await call(`/auth/callback?code=abc&state=${url.searchParams.get("state")}`, {
       headers: { cookie: oauth },
     });
+    expect(log.mock.calls).toEqual([["token exchange failed: 500"]]); // the status, nothing else
+    log.mockRestore();
     expect(res.status).toBe(502);
     expect(await res.text()).not.toContain("client-secret-1");
   });
@@ -227,7 +251,7 @@ describe("where a sign-in ends", () => {
   };
 
   it("returns to the timetable, which sends unsaved plans, from every sign-in link there", async () => {
-    const html = await (await call("/timetable")).text();
+    const html = String(timetablePage()).replace(/<template.*?<\/template>/gs, ""); // as a guest sees it
     const links = [...html.matchAll(/href="\/auth\/login([^"]*)"/g)].map((m) =>
       (m[1] ?? "").replaceAll("&amp;", "&"),
     );
@@ -246,7 +270,7 @@ describe("where a sign-in ends", () => {
       `/auth/callback?error=access_denied&state=${url.searchParams.get("state")}`,
       { headers: { cookie: oauth } },
     );
-    expect(await res.text()).toContain('href="/auth/login?from=timetable">');
+    expect(await res.text()).toContain('href="/auth/login?from=timetable"');
   });
 });
 

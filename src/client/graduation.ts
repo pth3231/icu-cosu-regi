@@ -13,7 +13,7 @@ import { parseRules, type Rules } from "../grad/rules";
 import { formatCredits } from "../timetable/plan";
 import { parseStore } from "../timetable/store";
 import { termLabel } from "../timetable/terms";
-import { accountKey } from "./plans";
+import { keyOf } from "./plans";
 
 const $ = <T = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -35,7 +35,7 @@ function read(key: string) {
   }
 }
 const saved = parseProfile(read(KEY));
-const enrolledYear = entryYearOf(parseStore(read(accountKey(user))).terms?.enrolled);
+const enrolledYear = entryYearOf(parseStore(read(keyOf(user))).terms?.enrolled);
 
 function save() {
   try {
@@ -135,7 +135,7 @@ function row(l: LineResult) {
         "flex min-h-11 flex-wrap items-center gap-3 py-2",
         el("span", "grad-name min-w-0 grow basis-56 font-semibold wrap-anywhere", l.label),
         el("span", "", `${formatCredits(l.earned)} of ${credits(l.min)}`),
-        el("span", `rounded-full border px-2 py-0.5 text-sm font-semibold ${look}`, state),
+        el("span", `rounded-full border px-2 py-1 text-xs font-semibold ${look}`, state),
       ),
       el(
         "div",
