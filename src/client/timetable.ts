@@ -150,8 +150,9 @@ function wire() {
   onDismiss(termsDialog(), closeTerms);
   const cards = $("tt-list");
   const hovered = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>("li[data-id]");
-  cards.addEventListener("mouseover", (e) => previewCard(hovered(e)));
-  cards.addEventListener("focusin", (e) => previewCard(hovered(e)));
+  const preview = (e: Event) => previewCard(hovered(e));
+  cards.addEventListener("mouseover", preview);
+  cards.addEventListener("focusin", preview);
   cards.addEventListener("mouseleave", () => previewCard(null));
   cards.addEventListener("focusout", (e) => {
     if (!cards.contains(e.relatedTarget as Node | null)) previewCard(null);

@@ -74,8 +74,8 @@ function makeDraggable(root: HTMLElement, o: DragOptions) {
       ghost.ariaHidden = "true";
       ghost.style.width = `${r.width}px`;
       ghost.style.height = `${r.height}px`;
-      ghost.appendChild(copy);
-      document.body.appendChild(ghost);
+      ghost.append(copy);
+      document.body.append(ghost);
       ghost.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`;
       item.classList.add("tt-dragging");
     }

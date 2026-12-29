@@ -30,7 +30,7 @@ export async function open(refilter: typeof Refilter) {
     box.value = id;
     const label = el("label", "flex min-h-11 items-center gap-3");
     label.replaceChildren(box, name);
-    panel.appendChild(label);
+    panel.append(label);
     return box;
   });
   panel.insertAdjacentElement("afterbegin", el("legend", "sr-only", "Majors"));

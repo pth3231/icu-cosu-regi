@@ -17,18 +17,21 @@ function card(c: Course): HTMLLIElement {
     el("span", "tt-code", c.section ? `${c.code} ${c.section}` : c.code),
     el("span", "tt-meta", `${formatCredits((c.creditsCounted && c.credits) || 0)} cr`),
   );
-  if (c.lang) head.appendChild(el("span", "tt-meta", { E: "EN", J: "JP", O: "Other" }[c.lang]));
+  if (c.lang) head.append(el("span", "tt-meta", { E: "EN", J: "JP", O: "Other" }[c.lang]));
   const title = el("p", "tt-title");
   const open = button("tt-title-btn", c.title);
   open.ariaLabel = `Details ${c.code} ${c.title}`;
-  title.appendChild(open);
-  li.replaceChildren(head, title);
+  title.append(open);
   const sub = [c.titleJa, c.instructors.join(", ")].filter(Boolean).join(" · ");
-  if (sub) li.appendChild(el("p", "tt-sub", sub));
-  li.appendChild(el("p", "tt-slots", formatSlots(c.slots, c.practice)));
   const b = button("btn tt-add");
   b.dataset.add = c.id;
-  li.appendChild(b);
+  li.replaceChildren(
+    head,
+    title,
+    ...(sub ? [el("p", "tt-sub", sub)] : []),
+    el("p", "tt-slots", formatSlots(c.slots, c.practice)),
+    b,
+  );
   return li;
 }
 

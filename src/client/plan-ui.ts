@@ -90,7 +90,7 @@ function afterChange(message: string) {
 
 export function openDetail(c: Course) {
   const dlg = $<HTMLDialogElement>("tt-detail");
-  $("tt-detail-title").textContent = `${c.code}${c.section ? ` ${c.section}` : ""} ${c.title}`;
+  $("tt-detail-title").textContent = [c.code, c.section, c.title].filter(Boolean).join(" ");
   const rows: [string, string][] = [
     ["Japanese title", c.titleJa],
     ["Instructors", c.instructors.join(", ")],
@@ -106,13 +106,9 @@ export function openDetail(c: Course) {
     ["Mode", c.mode],
     ["Note", c.note],
   ];
-  const dl = $("tt-detail-body");
-  dl.replaceChildren();
-  for (const [k, v] of rows) {
-    if (!v) continue;
-    dl.appendChild(el("dt", "", k));
-    dl.appendChild(el("dd", "", v));
-  }
+  $("tt-detail-body").replaceChildren(
+    ...rows.flatMap(([k, v]) => (v ? [el("dt", "", k), el("dd", "", v)] : [])),
+  );
   dlg.dataset.id = c.id;
   $("tt-detail-remove").textContent = planIds().includes(c.id) ? "Remove from plan" : "Add to plan";
   dlg.showModal();

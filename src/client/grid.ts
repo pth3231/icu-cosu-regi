@@ -141,10 +141,10 @@ export function renderPlan(ghost?: { course: Course; ok: boolean }) {
   // CSS shows it while the picked cell has a strip.
   const only = $("tt-super-only");
   const table = el("table", "tt-grid") as HTMLTableElement;
-  table.appendChild(el("caption", "sr-only", `Weekly timetable, ${termLabel(state.term)}`));
+  table.append(el("caption", "sr-only", `Weekly timetable, ${termLabel(state.term)}`));
   const head = el("tr");
   head.style.height = `${HEAD}px`;
-  head.appendChild(el("td", "tt-corner"));
+  head.append(el("td", "tt-corner"));
   // Super periods do not follow the rows. Their own start and end times get lines and a column.
   const marks = new Map<number, { edge: "start" | "end"; days: Set<Day> }>();
   for (const b of [...blocks, ...ghostBlocks]) {
@@ -163,24 +163,24 @@ export function renderPlan(ghost?: { course: Course; ok: boolean }) {
   for (const d of shape.days) {
     const th = el("th", "tt-day", shortDay(d));
     (th as HTMLTableCellElement).scope = "col";
-    head.appendChild(th);
+    head.append(th);
   }
   const thead = el("thead");
-  thead.appendChild(head);
-  table.appendChild(thead);
+  thead.append(head);
+  table.append(thead);
   const body = el("tbody");
   for (const row of rows) {
     const tr = el("tr", row.label === "Lunch" ? "tt-lunch" : "");
     tr.style.height = `${(row.end - row.start) * px}px`;
     const th = el("th", "tt-period");
-    th.appendChild(el(row.label === "Lunch" ? "span" : "b", "", row.label));
+    th.append(el(row.label === "Lunch" ? "span" : "b", "", row.label));
     if (row.label !== "Lunch") {
       // The row also covers the break after the class, so print the class times, not the row's.
       const at = slotRange({ day: "M", period: Number(row.label), super: false }, times);
-      for (const t of [at.start, at.end]) th.appendChild(el("span", "tt-time", clock(t)));
+      for (const t of [at.start, at.end]) th.append(el("span", "tt-time", clock(t)));
     }
     (th as HTMLTableCellElement).scope = "row";
-    tr.appendChild(th);
+    tr.append(th);
     for (const d of shape.days) {
       const td = el("td", "tt-cell");
       if (row.label !== "Lunch") {
@@ -192,7 +192,7 @@ export function renderPlan(ghost?: { course: Course; ok: boolean }) {
             state.slot?.day === d && state.slot.period === period && !state.slot.super,
           );
           b.ariaLabel = `${formatPeriod(d, period)}: show courses that fit`;
-          td.appendChild(b);
+          td.append(b);
         }
         // A super class has its own times, so it gets its own strip in the cell.
         if (parseSlot(`*${period}/${d}`) && !takenAt(blocks, { day: d, period, super: true })) {
@@ -204,18 +204,18 @@ export function renderPlan(ghost?: { course: Course; ok: boolean }) {
           );
           b.ariaLabel = `Super ${clockRange(at)}, ${formatPeriod(d, period)}: show super courses that fit`;
           b.title = clockRange(at);
-          td.appendChild(b);
+          td.append(b);
           if (state.slot?.day === d && state.slot.period === period) {
             Object.assign(only.dataset, b.dataset, { super: String(!state.slot.super) });
             only.ariaPressed = b.ariaPressed;
           }
         }
       }
-      tr.appendChild(td);
+      tr.append(td);
     }
-    body.appendChild(tr);
+    body.append(tr);
   }
-  table.appendChild(body);
+  table.append(body);
 
   const layer = el("div", "tt-blocks");
   layer.style.top = `${HEAD}px`;
@@ -240,7 +240,7 @@ export function renderPlan(ghost?: { course: Course; ok: boolean }) {
     (code.firstChild as ChildNode).after(el("wbr"));
     // The space keeps the text "CODE Super" for the accessible-name check; flex layout ignores it.
     btn.replaceChildren(code, ...(b.super ? [" ", el("span", "tt-block-tag", "Super")] : []));
-    layer.appendChild(btn);
+    layer.append(btn);
   }
   for (const b of ghostBlocks) {
     const g = el(
@@ -249,7 +249,7 @@ export function renderPlan(ghost?: { course: Course; ok: boolean }) {
       ghost?.ok ? "Fits" : "",
     );
     place(g, b, shape);
-    layer.appendChild(g);
+    layer.append(g);
   }
   if (preview) {
     // Drawn as plain boxes, not buttons: the card is only previewed, and it is not added.
@@ -257,7 +257,7 @@ export function renderPlan(ghost?: { course: Course; ok: boolean }) {
     for (const b of previewBlocks) {
       const p = el("div", `tt-block tt-preview tt-c${colour}`, preview.code);
       place(p, b, shape);
-      layer.appendChild(p);
+      layer.append(p);
     }
   }
   // A clash: placed courses fade back, and a small pop-up says what is in the way.
@@ -271,32 +271,32 @@ export function renderPlan(ghost?: { course: Course; ok: boolean }) {
     pop.dataset.edge = col === 0 ? "start" : col === shape.days.length - 1 ? "end" : "";
     pop.style.left = `${((col + 0.5) / shape.days.length) * 100}%`;
     pop.style.top = `${Math.max((clash.start - shape.start) * px, 34)}px`;
-    layer.appendChild(pop);
+    layer.append(pop);
   }
   const inner = el("div", "tt-gridinner");
   if (lastGrid.key !== key) inner.classList.add("tt-swap");
   lastGrid = { key, ids: new Set(blocks.map((b) => b.id)) };
   inner.classList.toggle("tt-marked", marks.size > 0); // leaves room for the times beside the table
   const sheet = el("div", "tt-sheet");
-  sheet.appendChild(table);
-  inner.appendChild(sheet);
+  sheet.append(table);
+  inner.append(sheet);
   // Lines sit over the table and under the blocks.
   for (const [at, { edge, days }] of [...marks].sort((x, y) => x[0] - y[0])) {
     const line = el("div", "tt-superline");
     line.dataset.edge = edge;
     line.style.top = `${HEAD + (at - shape.start) * px}px`;
-    line.appendChild(el("span", "", clock(at)));
+    line.append(el("span", "", clock(at)));
     // The dashes cover only the day cells that hold a super class.
     for (const d of days) {
       const dash = el("i", "tt-superdash");
       const width = `(100% - var(--tt-mark)) / ${shape.days.length}`;
       dash.style.left = `calc(${width} * ${shape.days.indexOf(d)})`;
       dash.style.width = `calc(${width})`;
-      line.appendChild(dash);
+      line.append(dash);
     }
-    inner.appendChild(line);
+    inner.append(line);
   }
-  inner.appendChild(layer);
+  inner.append(layer);
   // The grid is rebuilt (also when its size changes): the focused course or cell stays focused.
   const wrap = $("tt-gridwrap");
   const held = wrap.contains(document.activeElement) ? document.activeElement?.ariaLabel : null;
