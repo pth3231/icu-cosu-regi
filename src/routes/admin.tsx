@@ -1,12 +1,14 @@
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
+import type { Child } from "hono/jsx";
 import { guard, requireUser, requireUserPage } from "../auth/session";
 import { readTimeRows, resetTimes, saveTimes } from "../db/period-times";
+import { listForReview, type ReviewAction, type ReviewPost, reviewPost } from "../db/posts";
 import { listProfessors, setName } from "../db/professor-names";
 import { decide, listPending } from "../db/professor-requests";
 import type { Env } from "../env";
-import { isPerson } from "../ratings/rules";
+import { FLAG_REASONS, isPerson } from "../ratings/rules";
 import type { Catalog } from "../timetable/catalog";
 import { clock } from "../timetable/grid";
 import { loadCatalog } from "../timetable/load";
@@ -70,6 +72,9 @@ admin.get("/requests", requireUserPage, adminOnly, async (c) => {
         </ul>
       )}
       <div class="mt-6 flex flex-wrap gap-3">
+        <a href="/admin/moderation" class="btn btn-quiet">
+          Reported comments
+        </a>
         <a href="/admin/professors" class="btn btn-quiet">
           Professor names
         </a>
@@ -442,3 +447,122 @@ admin.post("/professors/:id{[0-9]+}/name", requireUser, adminOnly, async (c) => 
   if (result === "missing") return refuse(404, "This account is not a professor.");
   return c.redirect("/admin/professors", 303);
 });
+
+const reasonsText = (reasons: string) =>
+  Object.entries(FLAG_REASONS)
+    .filter(([key]) => reasons.split(",").includes(key))
+    .map(([, text]) => text)
+    .join(", ");
+
+const ReviewButton = ({
+  post,
+  action,
+  children,
+}: {
+  post: ReviewPost;
+  action: ReviewAction;
+  children: string;
+}) => (
+  <form method="post" action={`/admin/posts/${post.id}/${action}`}>
+    <button
+      type="submit"
+      class={`btn ${action === "hide" ? "btn-primary" : "btn-quiet"}`}
+      aria-label={`${children}: ${post.kind} by ${post.email}`}
+    >
+      {children}
+    </button>
+  </form>
+);
+
+const ReviewList = ({
+  title,
+  posts,
+  children,
+}: {
+  title: string;
+  posts: ReviewPost[];
+  /** The buttons of a post. */
+  children: (post: ReviewPost) => Child;
+}) => (
+  <>
+    <h2 class="mt-8 text-lg font-bold">{title}</h2>
+    <ul class="mt-3 grid gap-4 md:grid-cols-2">
+      {posts.map((post) => (
+        <li class="panel min-w-0">
+          <p class="font-medium wrap-anywhere">{post.email}</p>
+          <p class="mt-1 text-sm text-ink-soft wrap-anywhere">
+            {post.kind === "comment" ? "Comment" : "Reply"} on {post.code}, {post.name}
+          </p>
+          <p class="mt-3 whitespace-pre-wrap wrap-anywhere">{post.body}</p>
+          <p class="mt-3 text-sm text-ink-soft">
+            {post.reports} {post.reports === 1 ? "report" : "reports"}
+            {post.reasons && `: ${reasonsText(post.reasons)}`}
+          </p>
+          <div class="mt-3 flex flex-wrap gap-3">{children(post)}</div>
+        </li>
+      ))}
+    </ul>
+  </>
+);
+
+admin.get("/moderation", requireUserPage, adminOnly, async (c) => {
+  const { reported, hidden } = await listForReview(c.env.DB);
+  return c.html(
+    <Layout title="Reported comments" user={c.get("user")} tab="role">
+      <h1 class="text-2xl font-bold tracking-tight">Reported comments</h1>
+      <p class="mt-2 max-w-prose text-ink-soft">
+        Hiding takes the text off every page. Dismissing keeps it, and the same people cannot report
+        it again.
+      </p>
+      <a href="/admin/requests" class="btn btn-quiet mt-3">
+        Professor requests
+      </a>
+      {reported.length + hidden.length === 0 && <p class="panel mt-4">Nothing to review</p>}
+      {reported.length > 0 && (
+        <ReviewList title="Reported" posts={reported}>
+          {(post) => (
+            <>
+              <ReviewButton post={post} action="hide">
+                Hide
+              </ReviewButton>
+              <ReviewButton post={post} action="dismiss">
+                Dismiss
+              </ReviewButton>
+            </>
+          )}
+        </ReviewList>
+      )}
+      {hidden.length > 0 && (
+        <ReviewList title="Hidden" posts={hidden}>
+          {(post) => (
+            <ReviewButton post={post} action="unhide">
+              Show again
+            </ReviewButton>
+          )}
+        </ReviewList>
+      )}
+    </Layout>,
+  );
+});
+
+admin.post(
+  "/posts/:id{[0-9]{1,16}}/:action{hide|unhide|dismiss}",
+  requireUser,
+  adminOnly,
+  async (c) => {
+    const action = c.req.param("action") as ReviewAction;
+    if (await reviewPost(c.env.DB, Number(c.req.param("id")), action)) {
+      return c.redirect("/admin/moderation", 303);
+    }
+    return c.html(
+      <MessagePage
+        title="Nothing was changed"
+        text="This comment or reply is gone."
+        user={c.get("user")}
+        tab="role"
+        link={{ href: "/admin/moderation", text: "Back to reported comments" }}
+      />,
+      404,
+    );
+  },
+);

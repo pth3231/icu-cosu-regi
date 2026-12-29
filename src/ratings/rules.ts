@@ -96,3 +96,11 @@ export function cleanBody(raw: unknown, max: number): string | null {
   if ([...text].some((c) => UNSAFE(c.charCodeAt(0)))) return null;
   return text;
 }
+
+/** Why a post is reported. The table post_flags holds the same keys. */
+export const FLAG_REASONS = {
+  abuse: "Insult or abuse",
+  personal_info: "Personal information",
+  other: "Something else",
+};
+export type FlagReason = keyof typeof FLAG_REASONS;

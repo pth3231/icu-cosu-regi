@@ -278,3 +278,67 @@ test("the admin links a professor to a name, who shows it on one reply until it 
   await expect(student.locator(thread)).not.toContainText(name);
   expect(messages).toEqual([]);
 });
+
+test("a student reports a comment, and the admin hides it, shows it again and dismisses a report", async ({
+  browser,
+}, info) => {
+  const messages: string[] = [];
+  const open = async (email: string, role: string) => {
+    const page = await (await browser.newContext()).newPage();
+    page.on("console", (m) => messages.push(m.text()));
+    page.on("pageerror", (e) => messages.push(e.message));
+    await devLogin(page, `${email}-${run}-${info.project.name}@icu.ac.jp`, role);
+    return page;
+  };
+  const writer = await open("rude", "student");
+  const student = await open("reports", "student");
+  const professor = await open("agrees", "professor");
+  const admin = await open("judge", "admin");
+  const { terms } = await (await writer.request.get("/catalog/index.json")).json();
+  const term: string = terms[0].term;
+  const { courses } = await (await writer.request.get(`/catalog/${term}.json`)).json();
+  const course = courses.find((c: Course) => c.instructors[0] && c.instructors[0] !== "STAFF");
+  const url = `/ratings/pairing?${new URLSearchParams({ code: course.code, name: course.instructors[0], term })}`;
+
+  const text = `Rude ${run} ${info.project.name}\n${"wide".repeat(60)}`;
+  await writer.goto(url);
+  await writer.getByLabel("Your comment").fill(text);
+  await writer.getByRole("button", { name: "Post your comment" }).click();
+  await expect(writer).toHaveURL(/#p\d+$/);
+  const thread = `[id="${new URL(writer.url()).hash.slice(1)}"]`;
+  await expect(writer.locator(thread).getByText("Report this comment")).toHaveCount(0);
+
+  const report = async (page: Page) => {
+    await page.goto(url);
+    const post = page.locator(thread);
+    await post.getByText("Report this comment", { exact: true }).click();
+    await post.getByLabel("Reason").selectOption("Insult or abuse");
+    await expectGoodLayout(page);
+    await post.getByRole("button", { name: "Report this comment now" }).click();
+    await expect(post.getByText("You reported this comment")).toBeInViewport();
+  };
+  await report(student);
+
+  await admin.goto("/admin/requests");
+  await admin.getByRole("link", { name: "Reported comments" }).click();
+  const card = admin.getByRole("listitem").filter({ hasText: `Rude ${run} ${info.project.name}` });
+  await expect(card).toContainText(`rude-${run}-${info.project.name}@icu.ac.jp`);
+  await expect(card).toContainText("1 report: Insult or abuse");
+  await expectGoodLayout(admin);
+  await card.getByRole("button", { name: "Hide" }).click();
+  await expect(card.getByRole("button", { name: "Show again" })).toBeVisible();
+  await expectGoodLayout(admin);
+  await student.reload();
+  await expect(student.locator(thread)).toContainText("Hidden by the admin");
+  await expect(student.getByText(`Rude ${run}`)).toHaveCount(0);
+
+  await card.getByRole("button", { name: "Show again" }).click();
+  await expect(card).toHaveCount(0);
+  await report(professor);
+  await admin.reload();
+  await card.getByRole("button", { name: "Dismiss" }).click();
+  await expect(card).toHaveCount(0);
+  await student.reload();
+  await expect(student.locator(thread)).toContainText(`Rude ${run} ${info.project.name}`);
+  expect(messages).toEqual([]);
+});
