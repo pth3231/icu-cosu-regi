@@ -60,9 +60,7 @@ describe("home page", () => {
 
   it("promises only what is live", async () => {
     for (const cookie of ["", await studentCookie()]) {
-      expect(await home(cookie)).not.toMatch(
-        /soon|on the way|graduation|rating|check your credits/i,
-      );
+      expect(await home(cookie)).not.toMatch(/soon|on the way|rating|check your credits/i);
     }
   });
 

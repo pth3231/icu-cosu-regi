@@ -297,6 +297,14 @@ export async function measureActions() {
       send("POST", "/admin/times/reset", admin, new URLSearchParams({ confirm: "yes" })),
     );
 
+    const saved = await db
+      .prepare("SELECT body, source_url AS source FROM grad_rules WHERE entry_year = 2025")
+      .first<{ body: string; source: string }>();
+    const rules = new URLSearchParams({ intent: "save", ...saved });
+    await action("admin: save graduation rules", () =>
+      send("POST", "/admin/rules/2025", admin, rules),
+    );
+
     const pages: Record<string, string> = { "/timetable": String(timetablePage()) };
     const open = async (path: string, who: string) => {
       pages[path] = await action(`open ${path}`, async () => (await send("GET", path, who)).text());
@@ -307,6 +315,7 @@ export async function measureActions() {
       "/account",
       "/records",
       "/records/2025A",
+      "/graduation",
       "/professor",
       "/ratings",
       `/ratings/course/${pairing.code}?term=${TERM}`,
@@ -318,8 +327,15 @@ export async function measureActions() {
       "/privacy",
     ];
     for (const p of paths) await open(p, ann);
-    for (const p of ["/admin/requests", "/admin/professors", "/admin/times", "/admin/moderation"])
-      await open(p, admin);
+    const adminPaths = [
+      "/admin/requests",
+      "/admin/professors",
+      "/admin/times",
+      "/admin/moderation",
+      "/admin/rules",
+      "/admin/rules/2025",
+    ];
+    for (const p of adminPaths) await open(p, admin);
     return { actions, pages };
   } finally {
     await dispose();

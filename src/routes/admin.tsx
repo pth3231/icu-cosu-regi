@@ -26,7 +26,8 @@ import { Layout } from "../views/layout";
 import { MessagePage } from "../views/message";
 import { SignInAgain } from "../views/sign-in-again";
 
-const adminOnly = createMiddleware<Env>(async (c, next) => {
+/** Put it after `requireUser` or `requireUserPage`, which load the user's current role. */
+export const adminOnly = createMiddleware<Env>(async (c, next) => {
   const user = c.get("user");
   if (user.role === "admin") return next();
   return c.html(

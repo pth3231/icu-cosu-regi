@@ -56,7 +56,7 @@ Nothing here blocks the build.
 
 ## Data model
 
-One migration, `migrations/0008_grad_rules.sql`. It only adds a table. If another migration has taken a number first (the hardening plan adds some), use the next free one.
+One migration, `migrations/0010_grad_rules.sql`. It only adds and fills a table, so it can run after later numbers that are already live (0011). A restore must empty it first, see "Backup and restore" in `docs/ideas/3-auth-and-deployment.md`.
 
 ```sql
 CREATE TABLE grad_rules (
@@ -64,7 +64,7 @@ CREATE TABLE grad_rules (
   body       TEXT NOT NULL CHECK (json_valid(body) AND length(body) <= 65536),
   source_url TEXT NOT NULL CHECK (source_url LIKE 'https://%' AND length(source_url) <= 300),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
+) STRICT, WITHOUT ROWID; -- otherwise a missing year is saved as the next free number
 
 INSERT INTO grad_rules (entry_year, body, source_url) VALUES (2025, '{
 "total":130,
@@ -157,7 +157,7 @@ The major filter adds no route. CSRF is the app-wide check.
 | GET `/admin/rules` | none | 200 list of years and an "add year" form; 302; 403 |
 | GET `/admin/rules/open?year=&from=` (registered before `/:year`) | year 2008 to 2100, `from` optional | 303 to the year; 400 bad input; 302; 403 |
 | GET `/admin/rules/:year` | `from=<year>` fills an empty year | 200 editor; 404 bad year or unknown `from`; 302; 403 |
-| POST `/admin/rules/:year` | form, at most 256 KB (quotes and commas grow to three characters in a form): `intent` = `save`, `delete` or `add-major`; `body` at most 64 KB; `source` https, at most 300; `major` and `into` for `add-major` | 303 to the year (`save`) or the list (`delete`); 200 editor with merged text, not saved (`add-major`); 400 unknown field or intent; 401; 403 (not admin or cross-site); 404 bad year or nothing to delete; 413; 422 editor with typed text and errors (invalid rules or source, unknown major, no major file); 500, nothing changed |
+| POST `/admin/rules/:year` | form, at most 256 KB (quotes and commas grow to three characters in a form): `intent` = `save`, `delete` or `add-major`; `body` at most 64 KB; `source` https, at most 300; `major` and `into` for `add-major` | 303 to the year (`save`) or the list (`delete`); 200 editor with merged text, not saved (`add-major`); 400 unknown field or intent; 401 editor with the typed text when the session ended; 403 (not admin or cross-site); 404 bad year or nothing to delete; 413; 422 editor with typed text and errors (invalid rules or source, a name twice in one object, unknown major, no major file); 500, nothing changed, editor with the typed text (`save`, `add-major`) |
 
 `add-major` reads `majors.json` through `ASSETS`, and adds the 100-level codes of `major` to the `foundation` of rule major `into`, and 200 and 300-level codes to `area`. It never removes codes. The button shows only when the file exists. Last save wins (mark with a `shortcut:` comment).
 
@@ -279,7 +279,7 @@ Order: 1 and 3 (#235), 2 (#127), then 4, 5, 6, 7. Item 6 also needs Milestone 5 
 
 ### 5. Rules table (SENSITIVE: migration)
 
-- Files: `migrations/0008_grad_rules.sql`, `src/db/grad-rules.ts`, `tests/grad-db.test.ts`.
+- Files: `migrations/0010_grad_rules.sql`, `src/db/grad-rules.ts`, `tests/grad-db.test.ts`.
 - Depends on: 4.
 - Done when: the migration applies to an empty and a current database; both seeded rows pass `parseRules`; constraints refuse bad year, bad JSON and a non-https source.
 - Tests first: seed, upsert, delete, each constraint.
@@ -296,4 +296,5 @@ Order: 1 and 3 (#235), 2 (#127), then 4, 5, 6, 7. Item 6 also needs Milestone 5 
 - Files: `src/routes/admin-rules.tsx`, `src/routes/admin.tsx` (export the admin guard), `src/index.tsx`, `src/routes/home.tsx`, `tests/admin-rules.test.ts`, `e2e/flows.e2e.ts`.
 - Depends on: 4, 5 (and 1 for add-major).
 - Done when: every response in the table is produced; invalid input changes nothing; typed text survives an error.
+- The route checks the body's size in bytes, a whole-number year and no NUL characters. The table's limits count characters.
 - Tests first: student and professor 403; signed out; cross-site 403; save, copy year, delete; 413; 422 keeps text; add-major with and without the file.

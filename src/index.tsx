@@ -6,8 +6,10 @@ import { secureHeaders } from "hono/secure-headers";
 import { sessionMiddleware } from "./auth/session";
 import type { Env } from "./env";
 import { admin } from "./routes/admin";
+import { adminRules } from "./routes/admin-rules";
 import { auth } from "./routes/auth";
 import { dev } from "./routes/dev";
+import { graduation } from "./routes/graduation";
 import { account, home } from "./routes/home";
 import { me } from "./routes/me";
 import { plans } from "./routes/plans";
@@ -55,6 +57,7 @@ for (const path of [
   "/account/*",
   "/admin/*",
   "/api/*",
+  "/graduation/*",
   "/professor/*",
   "/ratings/*",
   "/records/*",
@@ -73,7 +76,9 @@ app.use(async (c, next) => {
   await next();
   if (signedIn) c.header("Cache-Control", "private, no-store");
 });
-// A larger body is refused before it is read whole, on every route.
+// Before the limit below: its form may be larger, and it sets its own limit.
+app.route("/admin/rules", adminRules);
+// A larger body is refused before it is read whole, on every other route.
 app.use(
   bodyLimit({
     maxSize: MAX_BODY,
@@ -93,6 +98,7 @@ app.use(
 app.route("/admin", admin);
 app.route("/auth", auth);
 app.route("/dev", dev);
+app.route("/graduation", graduation);
 app.route("/api/me", me);
 app.route("/api/plans", plans);
 app.route("/privacy", privacy);

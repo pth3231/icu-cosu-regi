@@ -53,7 +53,8 @@ window.addEventListener("storage", () => {
 const rejected = new Map<string, { sig: string; message: string }>(); // plan key -> why the account refused it
 const waiting = new Set<string>(); // plan keys whose conflict the student has not answered yet
 
-const keyOf = (id?: string | number) => (id ? `${GUEST_KEY}:u${id}` : GUEST_KEY);
+/** Where this browser keeps the plans of an account, or of a guest. */
+export const keyOf = (id?: string | number) => (id ? `${GUEST_KEY}:u${id}` : GUEST_KEY);
 /** The term this browser was left on, before "init" reads the plans. Throws when storage is blocked. */
 export const lastTerm = (id?: number) =>
   parseStore(localStorage.getItem(keyOf(id))).active?.term ?? "";
@@ -120,7 +121,7 @@ function forgetAccounts() {
   const kept = browserUser(); // its session ended with no sign-out: another tab may still show it
   let waits = false;
   for (const k of Object.keys(localStorage)) {
-    const [, kind, id] = /^icu:(timetable|seen):v1:u(\d+)$/.exec(k) ?? [];
+    const [, kind, id] = /^icu:(\w+):v1:u(\d+)$/.exec(k) ?? [];
     if (!id) continue;
     const copy = kind === "timetable" ? unsavedOnly(parseStore(localStorage.getItem(k))) : null;
     if (copy && pending(copy).length > 0) waits = true;
