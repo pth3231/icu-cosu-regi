@@ -69,6 +69,7 @@ it("brings back every row, and both releases can go on", { timeout: 60_000 }, as
         // Ids are random: a reply can come before its comment in the export.
         "INSERT INTO posts (id, author_id, course_code, instructor, depth, body) VALUES (9, 1, 'A1', 'B', 0, 'Why?')",
         "INSERT INTO posts (id, author_id, course_code, instructor, depth, parent_id, parent_depth, body) VALUES (5, 2, 'A1', 'B', 1, 9, 0, 'So.')",
+        "INSERT INTO post_flags VALUES (5, 1, 'other', NULL)",
         "INSERT INTO professor_requests (user_id, note) VALUES (2, 'It''s' || char(13, 10) || 'CREATE VIEW')",
       ].map((sql) => db.prepare(sql)),
     );
